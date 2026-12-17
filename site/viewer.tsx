@@ -244,7 +244,7 @@ function ImportPanel({ mode, done, close }: { mode: Mode; done: Opened; close: (
     </div>
     <div class="import-fields">
       {mode === 'evolu' ? <label>Viewer key
-        <input ref={key} type="password" autoComplete="off" autoCapitalize="off" spellcheck={false} disabled={busy}
+        <input ref={key} type="password" autoComplete="one-time-code" data-1p-ignore="true" data-lpignore="true" autoCapitalize="off" spellcheck={false} disabled={busy}
           placeholder="Paste your viewer key" onKeyDown={e => { if (e.key === 'Enter') fromEvolu() }} />
       </label> : <>
         <label>Markdown or JSON

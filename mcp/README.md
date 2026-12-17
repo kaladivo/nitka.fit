@@ -7,7 +7,7 @@ Register `https://mcp.nitka.fit/mcp` as a remote MCP server with OAuth and **dyn
 | ChatGPT | [Add a custom MCP server](https://developers.openai.com/plugins/deploy/connect-chatgpt) in Plugins | `https://chatgpt.com/connector_platform_oauth_redirect` |
 | Claude | [Add a custom connector](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp), then select automatic registration | `https://claude.ai/api/mcp/auth_callback` |
 
-Start from **Settings → Connections** in the tracker to copy the public URL and find an editable opening prompt. Use the same browser profile that holds your record. A standalone PWA or in-app browser may have separate storage. If you see an unexpected empty profile, close the request and open or restore the right profile before pairing.
+Start from **Settings → Connections** in the tracker to copy the public URL and find an editable opening prompt. Use the same browser profile that holds your record. A standalone PWA or in-app browser may have separate storage. If the record is empty, wait for sync. To switch accounts, close the request, log out in Settings and log in with the right recovery secret before pairing.
 
 ## Run locally
 
