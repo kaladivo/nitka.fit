@@ -1,4 +1,5 @@
 import type { ProfileStore } from '../../shared/types'
+import { watchUpdates, type Update } from './updates'
 
 declare global {
   interface Window {
@@ -6,9 +7,9 @@ declare global {
   }
 }
 
-export function startOffline() {
+export function startOffline(ready: (update: Update) => void, failed: () => void) {
   if (!__DEV__ && 'serviceWorker' in navigator) {
-    return navigator.serviceWorker.register('/sw.js')
+    return watchUpdates(navigator.serviceWorker, document, window, ready, failed)
   }
 }
 export async function open(phrase?: string) {

@@ -4,6 +4,7 @@ import type { Activity, FitnessRecord, ProfileStore, Session } from '../../share
 import { Action, colors, fonts, Icon, Mark, styles, Tap } from './ui'
 import { type Entry, entries, id, schedule, timestamp, upsert, ymd } from './record'
 import { closeConsent, isConsent, open, startOffline } from './platform'
+import { updateAction, type Update } from './updates'
 import Connections from './Connections'
 import Week from './Week'
 import Live from './Live'
@@ -21,13 +22,14 @@ export default function App() {
   const [store, setStore] = useState<ProfileStore>()
   const [error, setError] = useState(false)
   const [offlineError, setOfflineError] = useState(false)
+  const [update, setUpdate] = useState<Update>()
   function load() {
     setError(false)
     open().then(setStore).catch(() => setError(true))
   }
   useEffect(() => {
-    startOffline()?.catch(() => setOfflineError(true))
     load()
+    return startOffline(setUpdate, () => setOfflineError(true))
   }, [])
   async function restore(phrase: string) {
     await store?.close()
@@ -41,7 +43,7 @@ export default function App() {
   }
   return <View style={{ flex: 1, width: '100%', maxWidth: 580, marginHorizontal: 'auto', backgroundColor: colors.bg }}>
     {offlineError && <Text style={[styles.hint, {padding: 10}]}>Couldn’t install offline support. Reopen Nitka while online to try again.</Text>}
-    {store ? <Tracker store={store} restore={restore} /> :
+    {store ? <Tracker store={store} restore={restore} update={update} /> :
       <View style={[styles.page, { alignItems: 'center', justifyContent: 'center' }]}>
         <Mark size={87} />
         {error ? <>
@@ -53,14 +55,37 @@ export default function App() {
   </View>
 }
 
-function Tracker({ store, restore }: { store: ProfileStore; restore: (phrase: string) => Promise<void> }) {
+function UpdateBanner() {
+  const [dismissed, dismiss] = useState(false)
+  if (dismissed) return null
+  return <View style={{ ...styles.row, backgroundColor: colors.ink, paddingLeft: 20, paddingRight: 10, gap: 9 }}>
+    <Icon name="download" color={colors.accent} size={17} />
+    <Text accessibilityLiveRegion="polite" style={[styles.grow, styles.detail, { color: colors.bg, paddingVertical: 9 }]}>
+      Nitka will update after your session.
+    </Text>
+    <Tap label="Dismiss update notice" onPress={() => dismiss(true)} style={styles.touch}>
+      <Icon name="x" color={colors.bg} size={18} />
+    </Tap>
+  </View>
+}
+
+function Tracker({ store, restore, update }: { store: ProfileStore; restore: (phrase: string) => Promise<void>; update?: Update }) {
   const [record, setRecord] = useState(() => store.snapshot())
   const pending = useRef(0)
+  const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [tab, setTab] = useState<Tab>('Plan')
   const [date, select] = useState(() => ymd())
   const [screen, setScreen] = useState<Screen | undefined>(() => isConsent() ? { kind: 'connections' } : undefined)
   const all = entries(record)
+  const onPlan = !screen && tab === 'Plan'
+  const action = updateAction(update, record.sessions, onPlan && !saving && !error)
+  useEffect(() => {
+    if (!action || action === 'defer' || pending.current) return
+    if (action === 'reload') window.location.reload()
+    else action.postMessage('SKIP_WAITING')
+  }, [action])
+
   useEffect(() => {
     function refresh() {
       if (!pending.current) setRecord(store.snapshot())
@@ -73,11 +98,15 @@ function Tracker({ store, restore }: { store: ProfileStore; restore: (phrase: st
   async function save(next: FitnessRecord) {
     setRecord(next)
     pending.current++
+    setSaving(true)
     try { await store.save(next, record) }
     catch {
       setError('Couldn’t save your last change. Check the record and try again.')
     } finally {
-      if (!--pending.current) setRecord(store.snapshot())
+      if (!--pending.current) {
+        setRecord(store.snapshot())
+        setSaving(false)
+      }
     }
   }
 
@@ -145,6 +174,7 @@ function Tracker({ store, restore }: { store: ProfileStore; restore: (phrase: st
   }
 
   return <>
+    {action === 'defer' && (onPlan || screen?.kind === 'live') && <UpdateBanner />}
     {!!error && <Tap onPress={() => setError('')} style={{ ...styles.row, padding: 14 }}>
       <Text style={[styles.hint, styles.grow]} accessibilityRole="alert">{error}</Text>
       <Icon name="x" />
