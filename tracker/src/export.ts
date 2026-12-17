@@ -35,9 +35,20 @@ export function archive(record: FitnessRecord) {
 }
 
 export function download(record: FitnessRecord) {
-  const url = URL.createObjectURL(new Blob([new Uint8Array(archive(record))], { type: 'application/zip' }))
+  saveZip('nitka-' + ymd() + '.zip', new Blob([new Uint8Array(archive(record))], { type: 'application/zip' }))
+}
+
+export async function downloadPlugin() {
+  const name = 'nitka-plugin.zip'
+  const response = await fetch('/' + name)
+  if (!response.ok || response.headers.get('content-type')?.includes('text/html')) throw new Error('Plugin unavailable')
+  saveZip(name, await response.blob())
+}
+
+function saveZip(name: string, file: Blob) {
+  const url = URL.createObjectURL(file)
   const link = document.createElement('a')
-  link.download = 'nitka-' + ymd() + '.zip'
+  link.download = name
   link.href = url
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 30_000)

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Linking, ScrollView, Text, View } from 'react-native'
 import type { Connection, ProfileStore } from '../../shared/types'
+import { downloadPlugin } from './export'
 import { isConsent } from './platform'
 import { Action, colors, Field, fonts, Icon, Mark, Row, styles, Tap } from './ui'
 import {
@@ -96,6 +97,16 @@ function Settings({ store }: Pick<Props, 'store'>) {
   const [prompt, setPrompt] = useState('Help me plan my first week in Nitka. Read my fitness context and ask if I already have a plan. Ask for anything missing, then save my goals and schedule my sessions.')
   useEffect(() => store.subscribe(() => setLinks(store.connections)), [store])
 
+  function launch(name: Assistant) {
+    setError('')
+    Linking.openURL(providers[name].url).catch(() => setError('Couldn’t open ' + name))
+  }
+
+  function download() {
+    setError('')
+    downloadPlugin().catch(() => setError('Couldn’t download the plugin. Try again or use manual setup below.'))
+  }
+
   async function remove(link: Connection) {
     setDisconnecting(link.id)
     setError('')
@@ -119,17 +130,23 @@ function Settings({ store }: Pick<Props, 'store'>) {
       {links.map(link => <ConnectionRow key={link.id} link={link} disconnecting={disconnecting} remove={remove} />)}
     </View>}
     {!!error && <Text accessibilityRole="alert" style={styles.hint}>{error}</Text>}
+    <View style={{ gap: 8 }}>
+      <Action title="Download ChatGPT plugin" icon="download" onPress={download} />
+      <Text style={styles.detail}>In ChatGPT on the web, choose Plugins → Add ZIP file and select nitka-plugin.zip. Sign in and approve access in the browser you use for Nitka.</Text>
+      <Tap label="Open ChatGPT Plugins" onPress={() => launch('ChatGPT')} style={{ ...styles.row, minHeight: 44, gap: 8 }}>
+        <Text style={styles.strong}>Open ChatGPT Plugins</Text>
+        <Icon name="external-link" size={16} />
+      </Tap>
+    </View>
     <View>
-      <Text style={styles.label}>Add a connection</Text>
+      <Text style={styles.label}>Manual setup</Text>
       {(['ChatGPT', 'Claude'] as const).map(name => <View key={name}>
         <Row title={'Connect ' + name} icon="plus" onPress={() => setProvider(provider === name ? undefined : name)} />
         {provider === name && <View style={{ gap: 12, paddingVertical: 16 }}>
           <Text style={styles.detail}>{providers[name].steps} Approve in the browser you use for Nitka.</Text>
           <Text selectable style={{ color: colors.ink, fontFamily: fonts.mono, fontSize: 14 }}>{service}/mcp</Text>
           <Copy text={service + '/mcp'} label="Copy server URL" />
-          <Action icon="external-link" title={'Open ' + name} onPress={() => {
-            Linking.openURL(providers[name].url).catch(() => setError('Couldn’t open ' + name))
-          }} />
+          <Action icon="external-link" title={'Open ' + name} onPress={() => launch(name)} />
         </View>}
       </View>)}
     </View>

@@ -1,5 +1,8 @@
+import { execFileSync } from 'node:child_process'
 import { copyFileSync, cpSync, rmSync } from 'node:fs'
 
+execFileSync('python3', ['../skill/build.py'], { stdio: 'inherit' })
+copyFileSync('../skill/dist/nitka-plugin.zip', 'public/nitka-plugin.zip')
 rmSync('public/sync', { recursive: true, force: true })
 cpSync('../sync/dist', 'public/sync', { recursive: true })
 // Vercel excludes Expo's default assets/node_modules path from static deployments.

@@ -2,5 +2,6 @@ node_modules/
 .expo/
 dist/
 public/*.woff2
+public/nitka-plugin.zip
 public/sync/
 src/Feather.ttf

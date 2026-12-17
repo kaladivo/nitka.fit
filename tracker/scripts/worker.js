@@ -16,7 +16,7 @@ self.addEventListener('fetch', event => {
   const request = event.request
   const url = new URL(request.url)
   if (request.method !== 'GET' || url.origin !== self.location.origin) return
-  const path = request.mode === 'navigate' ? '/index.html' : url.pathname
+  const path = request.mode === 'navigate' && !urls.includes(url.pathname) ? '/index.html' : url.pathname
   if (urls.includes(path)) {
     event.respondWith(caches.open(cacheName).then(async cache => await cache.match(path) || fetch(request)))
   }
