@@ -1,0 +1,121 @@
+import type { Activity, Exercise, LoggedSet, Session } from '../../../shared/types'
+
+type Result = NonNullable<Session['exercises']>[number] & { nitkaSlot?: string }
+type LiveState = {
+  since?: number | null
+  remainderMs?: number
+  restEnd?: number
+  swaps?: { slot: string; name: string }[]
+  added?: Exercise[]
+}
+
+export type LiveSession = Session & { nitkaLive?: LiveState; exercises?: Result[] }
+export type Step = Exercise & { slot: string; planned: string; done: number }
+
+export function running(session: LiveSession) {
+  return session.nitkaLive?.since !== null
+}
+
+function elapsedMs(session: LiveSession, now: number) {
+  const since = session.nitkaLive?.since
+  const baseline = since === undefined ? Date.parse(session.startedAt ?? '') : since
+  const delta = baseline != null && Number.isFinite(baseline) ? Math.max(0, now - baseline) : 0
+  if (since === undefined) return Math.max(delta, (session.durationSeconds ?? 0) * 1000)
+  return (session.durationSeconds ?? 0) * 1000 + (session.nitkaLive?.remainderMs ?? 0) + delta
+}
+
+export function seconds(session: LiveSession, now: number) {
+  return Math.floor(elapsedMs(session, now) / 1000)
+}
+
+export function update(session: LiveSession, changes: Partial<Session>, state: LiveState = {}, now = Date.now()): LiveSession {
+  const elapsed = elapsedMs(session, now)
+  const next: LiveSession = { ...session, durationSeconds: Math.floor(elapsed / 1000), ...changes }
+  if (next.status === 'completed') {
+    delete next.nitkaLive
+    if (next.exercises) next.exercises = next.exercises.map(({ nitkaSlot, ...result }: Result) => result)
+  } else {
+    next.nitkaLive = { ...session.nitkaLive, since: running(session) ? now : null, remainderMs: elapsed % 1000, ...state }
+  }
+  return next
+}
+
+export function toggleTimer(session: LiveSession, now = Date.now()) {
+  return update(session, {}, { since: running(session) ? null : now }, now)
+}
+
+export function clock(total: number) {
+  const pad = (n: number) => String(Math.floor(n)).padStart(2, '0')
+  const hours = Math.floor(total / 3600)
+  return (hours ? hours + ':' : '') + pad(total % 3600 / 60) + ':' + pad(total % 60)
+}
+
+const key = (name: string) => name.trim().toLowerCase()
+export const working = (set: LoggedSet) => !set.isWarmup
+
+export function steps(activity: Activity, session: LiveSession): Step[] {
+  const list = [...activity.exercises ?? [], ...session.nitkaLive?.added ?? []]
+  const seen = new Map<string, number>()
+  return list.map(exercise => {
+    const name = key(exercise.name)
+    const index = seen.get(name) ?? 0
+    seen.set(name, index + 1)
+    const slot = JSON.stringify([name, index])
+    const swap = session.nitkaLive?.swaps?.find(item => item.slot === slot)
+    const done = (session.exercises ?? []).reduce((count, result: Result) => {
+      const match = result.nitkaSlot ? result.nitkaSlot === slot : index === 0 && key(result.name) === name
+      return match ? count + result.sets.filter(working).length : count
+    }, 0)
+    return { ...exercise, planned: exercise.name, name: swap?.name ?? exercise.name, slot, done }
+  })
+}
+
+export function nextStep(list: Step[]) {
+  const first = list.find(step => step.done < step.sets)
+  if (!first?.superset) return first
+  return list.reduce((next, step) => step.superset === first.superset && step.done < step.sets && step.done < next.done ? step : next, first)
+}
+
+export function swap(session: LiveSession, step: Step, name: string) {
+  const swaps = (session.nitkaLive?.swaps ?? []).filter(item => item.slot !== step.slot)
+  if (name !== step.planned) swaps.push({ slot: step.slot, name })
+  return update(session, {}, { swaps })
+}
+
+export function logSet(session: LiveSession, list: Step[], step: Step, set: LoggedSet, now = Date.now()) {
+  const exercises: Result[] = [...session.exercises ?? []]
+  const last = exercises.at(-1)
+  if (last?.nitkaSlot === step.slot && last.name === step.name) {
+    exercises[exercises.length - 1] = { ...last, sets: [...last.sets, set] }
+  } else {
+    exercises.push({ name: step.name, nitkaSlot: step.slot, sets: [set] })
+  }
+  const inRound = step.superset && list.some(other => other.superset === step.superset && other.slot !== step.slot
+    && other.done < other.sets && other.done <= step.done)
+  const rest = set.isWarmup || inRound ? 0 : step.restSec ?? 90
+  return update(session, { exercises }, { restEnd: seconds(session, now) + rest }, now)
+}
+
+export function previousSets(sessions: Session[], name: string) {
+  const previous = sessions.filter(session => session.status === 'completed')
+    .sort((a, b) => Date.parse(b.startedAt ?? '') - Date.parse(a.startedAt ?? ''))
+  for (const session of previous) {
+    const sets = setsFor(session, name)
+    if (sets.length) return sets
+  }
+  return []
+}
+
+export function setsFor(session: Session, name: string) {
+  return (session.exercises ?? []).flatMap(ex => key(ex.name) === key(name) ? ex.sets.filter(working) : [])
+}
+
+export function describe(set: LoggedSet) {
+  const load = set.kgPerHand != null ? set.kgPerHand + ' kg/hand' : set.kg != null ? set.kg + ' kg' : ''
+  return (load ? load + ' × ' : '') + set.reps + ' reps' + (set.rir != null ? ' · ' + set.rir + ' RIR' : '')
+}
+
+export function numeric(text: string, integer = false) {
+  const value = Number(text.trim().replace(',', '.'))
+  return /^\d+(?:[.,]\d*)?$/.test(text.trim()) && Number.isFinite(value) && (!integer || Number.isSafeInteger(value)) ? value : NaN
+}
