@@ -1,0 +1,259 @@
+import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test, { type TestContext } from 'node:test'
+import { getRequestListener } from '@hono/node-server'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { UnauthorizedError, type OAuthClientProvider } from '@modelcontextprotocol/sdk/client/auth.js'
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
+import type { OAuthClientInformationMixed, OAuthTokens } from '@modelcontextprotocol/sdk/shared/auth.js'
+import { emptyRecord, type Connection, type ProfileStore } from '../shared/types.ts'
+import type { withRecord } from '../sync/server.ts'
+import { checkStatus, decide, disconnect, getConsent, providers, type Assistant } from '../tracker/src/connections/api.ts'
+import { createApp } from './app.ts'
+import { hash, issuer, randomKey, resource, Vault } from './vault.ts'
+
+const tracker = 'https://app.nitka.fit'
+const client = () => new Client({ name: 'nitka-integration-test', version: '1' })
+
+async function fixture(t: TestContext, run?: typeof withRecord) {
+  const dir = mkdtempSync(join(tmpdir(), 'nitka-'))
+  const path = join(dir, 'connections.sqlite')
+  const record = emptyRecord()
+  const store: ProfileStore & { connections: Connection[] } = {
+    secret: randomKey(), phrase: randomKey(), connections: [],
+    async setConnections(links) { store.connections = links },
+    subscribe() { return () => {} }, snapshot: () => record,
+    async save() {}, async close() {},
+  }
+  const memory: typeof withRecord = async (secret, callback) => {
+    assert.ok(secret === store.secret)
+    const draft = structuredClone(record)
+    const result = await callback(draft)
+    Object.assign(record, draft)
+    return result
+  }
+  let vault = new Vault(path)
+  let app = createApp(vault, run ?? memory)
+  const server = createServer(getRequestListener(req => app.fetch(req)))
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => {
+    server.close()
+    vault.db.close()
+    rmSync(dir, { recursive: true })
+  })
+  const address = server.address()
+  assert.ok(address && typeof address === 'object')
+  const local = 'http://127.0.0.1:' + address.port
+  const send = globalThis.fetch
+  const request = (input: string | URL, init?: RequestInit) => {
+    const url = new URL(input, issuer)
+    assert.equal(url.origin, issuer)
+    return send(local + url.pathname + url.search, { ...init, redirect: 'manual' })
+  }
+  let cookie = ''
+  t.mock.method(globalThis, 'fetch', (input: string, init: RequestInit) => {
+    assert.equal(init.credentials, 'include')
+    assert.equal(init.redirect, 'error')
+    assert.ok(!String(init.body).includes(store.phrase))
+    return request(input, { ...init, headers: { ...init.headers, cookie, origin: tracker } })
+  })
+
+  async function begin(name: Assistant, method = 'none') {
+    const redirectUrl = providers[name].callback
+    let info: OAuthClientInformationMixed | undefined
+    let tokens: OAuthTokens | undefined
+    let verifier = ''
+    let authorization = new URL(issuer)
+    const state = randomKey()
+    const authProvider: OAuthClientProvider = {
+      redirectUrl,
+      clientMetadata: {
+        client_name: 'Untrusted display name', redirect_uris: [redirectUrl], token_endpoint_auth_method: method,
+        grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'],
+      },
+      state: () => state,
+      clientInformation: () => info,
+      saveClientInformation: value => { info = value },
+      tokens: () => tokens,
+      saveTokens: value => { tokens = value },
+      redirectToAuthorization: url => { authorization = url },
+      saveCodeVerifier: value => { verifier = value },
+      codeVerifier: () => verifier,
+    }
+    const transport = () => new StreamableHTTPClientTransport(new URL(resource), { fetch: request, authProvider })
+    const unauthenticated = transport()
+    await assert.rejects(client().connect(unauthenticated), UnauthorizedError)
+    assert.equal(authorization.pathname, '/authorize')
+    assert.equal(authorization.searchParams.get('resource'), resource)
+    assert.equal(authorization.searchParams.get('code_challenge'), hash(verifier))
+    const result = await request(authorization)
+    assert.equal(result.headers.get('location'), tracker + '/connect')
+    const setCookie = result.headers.get('set-cookie') ?? ''
+    assert.ok(setCookie.includes('HttpOnly') && setCookie.includes('Secure') && setCookie.includes('SameSite=Lax'))
+    cookie = setCookie.split(';')[0]
+    const consent = await getConsent()
+    assert.equal(consent.name, name)
+    const approve = async (allow = true) => {
+      const url = new URL(await decide(store, consent, allow))
+      assert.equal(url.origin + url.pathname, redirectUrl)
+      assert.ok(url.searchParams.get('state') === state)
+      assert.equal(url.searchParams.get('iss'), issuer)
+      assert.ok(!url.href.includes(store.secret))
+      return url
+    }
+    const connect = async () => {
+      const sdk = client()
+      await sdk.connect(transport())
+      t.after(() => sdk.close())
+      return sdk
+    }
+    const finish = async (code: string) => {
+      await unauthenticated.finishAuth(code)
+      await unauthenticated.close()
+      return connect()
+    }
+    return { consent, approve, authorization, cookie, finish, connect, verifier, info: authProvider.clientInformation, tokens: authProvider.tokens }
+  }
+
+  return {
+    store, record, request, begin, path,
+    get vault() { return vault },
+    restart() {
+      vault.db.close()
+      vault = new Vault(path)
+      app = createApp(vault, run ?? memory)
+    },
+  }
+}
+
+test('two SDK clients pair, write, survive restart and disconnect independently', async t => {
+  const f = await fixture(t)
+  const a = await f.begin('ChatGPT', 'client_secret_basic')
+  const first = await a.approve()
+  const chat = f.store.connections[0]
+  assert.equal(await checkStatus(chat), 'pending')
+  const code = first.searchParams.get('code')!
+  const gpt = await a.finish(code)
+  assert.equal(await checkStatus(chat), 'active')
+  const b = await f.begin('Claude')
+  const claude = await b.finish((await b.approve()).searchParams.get('code')!)
+  const second = f.store.connections[1]
+  assert.ok((await gpt.listTools()).tools.some(tool => tool.name === 'updateGoals'))
+  const goals = 'Synthetic goal ' + randomKey()
+  await gpt.callTool({ name: 'updateGoals', arguments: { content: goals } })
+  assert.equal(f.record.goals, goals)
+  const tokenA = (await a.tokens())!.access_token
+  const tokenB = (await b.tokens())!.access_token
+  assert.ok(tokenA !== tokenB)
+  const clientSecret = (await a.info())!.client_secret!
+  const db = readFileSync(f.path)
+  for (const secret of [tokenA, tokenB, chat.revokeKey, second.revokeKey, clientSecret, code, f.store.secret, goals]) {
+    assert.ok(!db.includes(secret))
+  }
+  assert.ok(db.includes(hash(tokenA)))
+  assert.ok(!f.vault.lookup(hash(tokenA)))
+  f.restart()
+  assert.deepEqual((await (await a.connect()).callTool({ name: 'getGoals' })).content, [{ type: 'text', text: goals }])
+  await assert.rejects(disconnect(f.store, { ...chat, revokeKey: second.revokeKey }))
+  assert.equal(f.store.connections.length, 2)
+  await disconnect(f.store, chat)
+  assert.equal(await checkStatus(chat), 'disconnected')
+  assert.equal(f.store.connections.length, 1)
+  assert.ok(!f.vault.connection(chat.id))
+  const rejected = await f.request('/mcp', { headers: { authorization: 'Bearer ' + tokenA } })
+  assert.equal(rejected.status, 401)
+  assert.match(rejected.headers.get('WWW-Authenticate') ?? '', /invalid_token/)
+  assert.deepEqual((await claude.callTool({ name: 'getGoals' })).content, [{ type: 'text', text: goals }])
+  const revoke = await f.request('/revoke', {
+    method: 'POST', body: new URLSearchParams({ client_id: (await b.info())!.client_id, token: tokenB }),
+  })
+  assert.equal(revoke.status, 200)
+  assert.equal(await checkStatus(second), 'disconnected')
+  assert.ok(!f.vault.lookup(tokenB))
+})
+
+test('browser binding, trusted callback, explicit denial and PKCE prevent unauthorized grants', async t => {
+  const f = await fixture(t)
+  const preflight = await f.request('/connections/consent', {
+    method: 'OPTIONS',
+    headers: { origin: tracker, 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'content-type' },
+  })
+  assert.equal(preflight.status, 204)
+  assert.equal(preflight.headers.get('access-control-allow-origin'), tracker)
+  assert.equal(preflight.headers.get('access-control-allow-credentials'), 'true')
+  const invalid = await f.request('/register', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ client_name: 'Claude', redirect_uris: [providers.Claude.callback + '/other'] }),
+  })
+  assert.equal(invalid.status, 400)
+  const a = await f.begin('Claude')
+  const badOrigin = await f.request('/connections/consent', { headers: { origin: 'https://evil.invalid', cookie: a.cookie } })
+  assert.equal(badOrigin.status, 403)
+  assert.equal(badOrigin.headers.get('access-control-allow-origin'), null)
+  const missing = await f.request('/connections/consent', { headers: { origin: tracker } })
+  assert.equal(missing.status, 410)
+  const wrong = new URL(a.authorization)
+  wrong.searchParams.set('redirect_uri', providers.ChatGPT.callback)
+  assert.equal((await f.request(wrong)).status, 400)
+  for (const [field, value] of [['resource', 'https://evil.invalid'], ['code_challenge_method', 'plain'], ['scope', 'other']]) {
+    const url = new URL(a.authorization)
+    url.searchParams.set(field, value)
+    const failure = new URL((await f.request(url)).headers.get('location')!)
+    assert.ok(failure.searchParams.has('error'))
+    assert.equal(failure.searchParams.get('iss'), issuer)
+  }
+  const b = await f.begin('ChatGPT')
+  await assert.rejects(a.approve())
+  const denied = await b.approve(false)
+  assert.equal(denied.searchParams.get('error'), 'access_denied')
+  assert.ok(!denied.searchParams.has('code'))
+  assert.equal(f.store.connections.length, 0)
+  const c = await f.begin('ChatGPT')
+  const code = (await c.approve()).searchParams.get('code')!
+  await assert.rejects(c.approve())
+  const fields = {
+    grant_type: 'authorization_code', code, client_id: (await c.info())!.client_id,
+    redirect_uri: providers.ChatGPT.callback, resource, code_verifier: c.verifier,
+  }
+  const redeem = (extra: Partial<typeof fields>) => f.request('/token', {
+    method: 'POST', body: new URLSearchParams({ ...fields, ...extra }),
+  })
+  for (const input of [{ code_verifier: randomKey() }, { redirect_uri: providers.Claude.callback },
+    { client_id: (await b.info())!.client_id }, { resource: 'https://evil.invalid' }]) {
+    assert.equal((await redeem(input)).status, 400)
+  }
+  assert.equal((await redeem({})).status, 200)
+  assert.equal((await redeem({})).status, 400)
+})
+
+test('disconnect prevents in-flight tool execution, stops pending grants and waits for completion', async t => {
+  const started = Promise.withResolvers<void>()
+  const pending = Promise.withResolvers<void>()
+  const record = emptyRecord()
+  const f = await fixture(t, async (_, callback) => {
+    started.resolve()
+    await pending.promise
+    return callback(record)
+  })
+  const a = await f.begin('Claude', 'client_secret_post')
+  const sdk = await a.finish((await a.approve()).searchParams.get('code')!)
+  const link = f.store.connections[0]
+  const call = sdk.callTool({ name: 'updateProfile', arguments: { content: 'Must not be written' } })
+  await started.promise
+  const stop = disconnect(f.store, link)
+  while (f.vault.connection(link.id)) await new Promise(resolve => setImmediate(resolve))
+  assert.equal(f.store.connections.length, 1)
+  pending.resolve()
+  await assert.rejects(call)
+  await stop
+  assert.equal(record.profile, '')
+  const b = await f.begin('ChatGPT')
+  const code = (await b.approve()).searchParams.get('code')!
+  await disconnect(f.store, f.store.connections[0])
+  await assert.rejects(b.finish(code))
+})

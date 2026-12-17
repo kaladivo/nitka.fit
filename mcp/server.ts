@@ -13,7 +13,6 @@ mkdirSync(directory, { recursive: true, mode: 0o700 })
 const vault = new Vault(join(directory, 'connections.sqlite'))
 const app = createApp(vault, withRecord)
 const listener = getRequestListener(app.fetch, {
-  overrideGlobalObjects: false,
   errorHandler: () => new Response(null, { status: 400 }),
 })
 const server = createServer({ requestTimeout: 30_000, headersTimeout: 15_000 }, listener)
