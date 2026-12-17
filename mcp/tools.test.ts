@@ -150,6 +150,47 @@ test('plan edits and cross-week moves preserve extensions, siblings and actuals'
   assert.deepEqual(JSON.parse(await call('getPlan', { from: date, to: date, format: 'json' })), [record.plans[0]])
 })
 
+test('a complete exercise replacement clears omitted prescriptions and keeps extensions', async () => {
+  const { record, call } = setup()
+  await call('updatePlan', week)
+  Object.assign(record.plans[0].activities[0].exercises![0], { tempo: 'slow', rir: 2, superset: 'A', notes: 'old' })
+  const replacement = { name: 'Push-up', sets: 2, reps: 8 }
+  await call('updatePlan', { id: 'w1', activities: [{ id: 'a1', exercises: [replacement] }] })
+  assert.deepEqual(record.plans[0].activities[0].exercises, [{ ...replacement, tempo: 'slow' }])
+})
+
+test('untagged results count toward the first occurrence and extra sets stay with the last', async () => {
+  const { record, call } = setup()
+  const single = { ...exercise, sets: 1 }
+  await call('updatePlan', { ...week, activities: [{ ...week.activities[0], exercises: [single, single] }] })
+  await call('startSession', start)
+  record.sessions[0].exercises = [{ name: exercise.name, sets: [{ reps: 8 }] }]
+  await call('logSet', { ...first, exercise: 'bench press' })
+  await call('logSet', { ...first, setId: 'extra' })
+  const results = record.sessions[0].exercises
+  assert.deepEqual(results.map(e => e.sets.length), [1, 2])
+  assert.equal(Reflect.get(results[1], 'nitkaSlot'), '["bench press",1]')
+})
+
+test('identical swaps can target both occurrences without replaying an earlier switch', async () => {
+  const { record, call, reject, retry } = setup()
+  await call('updatePlan', { ...week, activities: [{ ...week.activities[0], exercises: [exercise, exercise] }] })
+  await call('startSession', start)
+  const args = { sessionId: 's1', from: 'bench press', to: 'Push-up' }
+  await retry('swapExercise', { ...args, swapId: 'a' })
+  await retry('swapExercise', { ...args, swapId: 'b' })
+  await call('swapExercise', { ...args, swapId: 'a' })
+  await reject('swapExercise', { ...args, to: 'Row', swapId: 'a' })
+  assert.deepEqual(record.sessions[0].exercises?.map(e => Reflect.get(e, 'nitkaSlot')),
+    ['["bench press",0]', '["bench press",1]'])
+  const chained = { sessionId: 's1', from: 'Push-up', to: 'Press' }
+  await call('swapExercise', chained)
+  await call('swapExercise', { ...chained, from: 'Press', to: 'Dumbbell press' })
+  const saved = structuredClone(record)
+  await call('swapExercise', chained)
+  assert.deepEqual(record, saved)
+})
+
 test('skips use the planned date and never invent results', async () => {
   const { record, call, retry, reject } = setup()
   await call('updatePlan', week)
@@ -162,6 +203,9 @@ test('skips use the planned date and never invent results', async () => {
   assert.match(await call('getSessions', { from: date, to: date }), /skipped/)
   assert.equal(await call('getSessions', { to: '2026-12-16', format: 'json' }), '[]')
   assert.match(await call('getPlan', { detail: 'summary' }), /1 completed · 0 in progress · 1 skipped · 1 remaining/)
+  record.plans = []
+  assert.equal(await call('getSessions', { id: 'skip', to: date, format: 'json' }), '[]')
+  assert.match(await call('getSessions', { id: 'skip' }), /unavailable/)
 })
 
 test('spontaneous history excludes warm-ups and marks missing duration as partial', async () => {
@@ -169,9 +213,9 @@ test('spontaneous history excludes warm-ups and marks missing duration as partia
   for (const id of ['s1', 's2']) await call('startSession', { id, startedAt, activity: 'strength' })
   await call('logSet', { ...first, isWarmup: true })
   await call('logSet', { ...first, setId: 'regular' })
-  await call('finishSession', { sessionId: 's1', durationSeconds: 180 })
+  await call('finishSession', { sessionId: 's1', durationSeconds: 30 })
   await call('finishSession', { sessionId: 's2' })
-  assert.match(await call('getSessions', { detail: 'summary' }), /2 completed · 1 working set \(partial\) · 3 min \(partial\)/)
+  assert.match(await call('getSessions', { detail: 'summary' }), /2 completed · 1 working set \(partial\) · 30 s \(partial\)/)
 })
 
 test('measurements preserve repeated readings, units and extension data on correction', async () => {

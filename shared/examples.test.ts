@@ -18,7 +18,9 @@ test('the protocol example is valid in a folder, as individual files and as a sn
   expect(record.goals).toContain('half marathon')
   expect(validateRecord(record)).toEqual([])
   for (const pathFor of [(path: string) => 'examples/' + path, (path: string) => path.split('/').pop()!]) {
-    expect(parseFiles(files.map(f => ({ ...f, path: pathFor(f.path) })))).toEqual({ record, errors })
+    expect(parseFiles(files.map(f => ({ ...f, path: pathFor(f.path) })))).toEqual({
+      record, errors, documents: new Set(['PROFILE.md', 'GOALS.md']),
+    })
   }
 })
 

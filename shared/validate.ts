@@ -65,7 +65,7 @@ function collector() {
     function unique(type: string, id: unknown) {
       if (typeof id !== 'string' || !id.trim() || unsafe.test(id)) throw new Error('Invalid ' + type + ' ID')
       const key = type + ' ' + id
-      if (keys.has(key) || seen.has(key)) throw new Error('Duplicate ' + key)
+      if (keys.has(key) || (type !== 'set' && seen.has(key))) throw new Error('Duplicate ' + key)
       keys.add(key)
     }
     unique(kind, data.id)
@@ -177,5 +177,5 @@ export function parseFiles(files: { path: string; content: string }[]) {
   }
   // Skips use the planned date, even if the session file came first.
   for (const add of sessions) add()
-  return { record: batch.record, errors: batch.errors }
+  return { record: batch.record, errors: batch.errors, documents }
 }

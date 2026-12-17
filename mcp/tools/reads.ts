@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { monday } from '../../shared/dates.ts'
-import { formatMeasurement, formatPlan, formatSession } from '../../shared/format.ts'
+import { duration, formatMeasurement, formatPlan, formatSession } from '../../shared/format.ts'
 import type { FitnessRecord, Session } from '../../shared/types.ts'
 
 export const range = z.strictObject({
@@ -18,6 +18,7 @@ type Range = z.infer<typeof range>
 type View = z.infer<typeof view>
 
 function inRange(date: string, q: Range) {
+  if (!date) return !q.from && !q.to
   return (!q.from || date >= q.from) && (!q.to || date <= q.to)
 }
 
@@ -93,9 +94,7 @@ function sessionSummary(sessions: Session[], date: (s: Session) => string) {
           const values = completed.map(s => s[field]).filter(n => n !== undefined)
           if (!values.length) continue
           const total = values.reduce((a, b) => a + b, 0)
-          const seconds = total % 60
-          const amount = field === 'distanceKm' ? total + ' km'
-            : Math.floor(total / 60) + ' min' + (seconds ? ' ' + seconds + ' s' : '')
+          const amount = field === 'distanceKm' ? total + ' km' : duration(total)
           parts.push(amount + (values.length < completed.length ? ' (partial)' : ''))
         }
       }

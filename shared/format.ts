@@ -19,7 +19,7 @@ const inline = (text: string) => escape(text.replace(/[\r\n\u2028\u2029]+/g, ' '
 const label = (name: string) => inline(name.charAt(0).toUpperCase() + name.slice(1))
 const id = (value: string) => '(' + inline(value) + ')'
 
-function duration(seconds: number) {
+export function duration(seconds: number) {
   const minutes = Math.floor(seconds / 60)
   const rest = seconds % 60
   if (!rest) return minutes + ' min'

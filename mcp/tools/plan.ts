@@ -44,7 +44,9 @@ function mergeExercises(previous: Exercise[], next: Exercise[]) {
   })
   return next.map((item, index) => {
     const original = matched[index] ?? (available.has(previous[index]) ? previous[index] : undefined)
-    return { ...original, ...item }
+    if (!original) return item
+    const { restSec, rir, superset, notes, ...retained } = original
+    return { ...retained, ...item }
   })
 }
 

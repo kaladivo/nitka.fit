@@ -74,6 +74,8 @@ test('identity checks protect whole documents, weeks, activities and logged sets
   expect(parsed.errors).toHaveLength(inputs.length)
   expect(validateRecord(parsed.record)).toEqual([])
   expect(parseFiles([json(sessionFile, duplicate)]).errors[0]).toContain('Duplicate set')
+  const logged = { ...session, exercises: [{ name: 'row', sets: [item] }] }
+  expect(validateRecord({ ...emptyRecord(), sessions: [logged, { ...logged, id: 'later' }] })).toEqual([])
   const other = { ...plan, id: 'different', weekStart: '2026-12-21', activities: [{ ...activity, date: '2026-12-21' }] }
   expect(validateRecord({ ...parsed.record, plans: [...parsed.record.plans, other] })[0]).toContain('Duplicate activity')
   expect(validateRecord({ ...parsed.record, plans: [...parsed.record.plans, { ...other, weekStart }] })[0]).toContain('Duplicate week')

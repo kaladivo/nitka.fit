@@ -92,9 +92,9 @@ export function registerTools(server: McpServer, record: FitnessRecord): void {
     view, getSessions)
   write('startSession', 'Start a session with a unique ID and an offset timestamp. Provide plannedActivityId or a spontaneous activity. Reuse the ID on retry.',
     start, createSession)
-  write('logSet', 'Append one actual set to an ongoing session. Use a unique setId, reused on retry. Specify kg or kgPerHand, never both. Use the current exercise name after a swap.',
+  write('logSet', 'Append one actual set to an ongoing session. Use a setId unique within the session, reused on retry. Specify kg or kgPerHand, never both. Use the current exercise name after a swap.',
     set, logSet)
-  write('swapExercise', 'Switch the remaining sets of an ongoing session from one exercise name to another. Keeps the plan and all logged results.',
+  write('swapExercise', 'Switch the first unfinished matching exercise, preserving the plan and logged sets. Choose a unique swapId for each switch and reuse it on retry. Without swapId, identical from/to pairs count as retries.',
     swap, swapExercise)
   write('finishSession', 'Complete a started session, or correct reported results by ID. Omit unknown metrics.',
     finish, finishSession)
