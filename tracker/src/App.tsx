@@ -214,7 +214,7 @@ function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
       }} />
     if (screen?.kind === 'live' || screen?.kind === 'preview') {
       const current = all.find(entry => screen.sessionId ? entry.session?.id === screen.sessionId : entry.activity.id === screen.activityId)
-      if (!current) return <View style={[styles.page, desktop && styles.desktopPage, { maxWidth: 580, alignSelf: 'center' }]}>
+      if (!current) return <View style={[styles.page, desktop && styles.desktopPage, desktop && { maxWidth: 580 }]}>
         <Text style={styles.body}>This session is no longer available.</Text>
         <Action title="Go back" onPress={close} />
       </View>

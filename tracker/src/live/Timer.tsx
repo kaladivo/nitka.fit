@@ -56,7 +56,7 @@ export default function Timer({ controls, distance, quiet, gps, edit }: {
     {readings}
     {actions}
   </View>
-  return <Frame controls={controls} action={finish} sidebar={sidebar}>
+  return <Frame timer controls={controls} action={finish} sidebar={sidebar}>
     <View style={s.spread}>
       <Text accessibilityRole="header" style={[s.grow, s.title, desktop && s.desktopTitle,
         centered && { textAlign: 'center' }]}>{nameOf(activity)}</Text>

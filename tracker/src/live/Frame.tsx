@@ -14,13 +14,13 @@ export interface Controls {
   finish: () => void
 }
 
-export function Frame({ controls, children, action, sidebar }: {
-  controls: Controls; children: ReactNode; action?: ReactNode; sidebar?: ReactNode
+export function Frame({ controls, children, action, sidebar, timer = false }: {
+  controls: Controls; children: ReactNode; action?: ReactNode; sidebar?: ReactNode; timer?: boolean
 }) {
   const { session, onClose, save, elapsed, finish } = controls
   const desktop = useDesktop()
   const active = running(session)
-  const compact = useWindowDimensions().height <= 700 && !!action
+  const compact = useWindowDimensions().height <= 700 && (desktop ? !timer : !!action)
   const toggle = () => save(toggleTimer(session))
   const button = active && action ? action : <Action title={active ? 'Pause' : 'Resume'} icon={active ? 'pause' : 'play'} onPress={toggle} />
   return <View style={[{ flex: 1, paddingHorizontal: 22, paddingVertical: compact ? 12 : 20 },
@@ -46,10 +46,10 @@ export function Frame({ controls, children, action, sidebar }: {
     <View style={[s.grow, desktop && { flexDirection: 'row', gap: 42, marginTop: compact ? 18 : 32 }]}>
       <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={desktop} style={s.grow}
         contentContainerStyle={[{ flexGrow: 1, paddingVertical: compact ? 12 : 22, gap: compact ? 14 : 20 },
-          desktop && { paddingVertical: 6, paddingHorizontal: 4, justifyContent: action ? 'flex-start' : 'center', gap: compact ? 18 : 28 },
+          desktop && { paddingVertical: 6, paddingHorizontal: 4, justifyContent: timer ? 'center' : 'flex-start', gap: compact ? 18 : 28 },
           desktop && !sidebar && { width: '100%', maxWidth: 740, alignSelf: 'center' }]}>
         {children}
-        {desktop && <View style={(!sidebar || !action) && { width: 280, alignSelf: sidebar || action ? 'flex-start' : 'center' }}>{button}</View>}
+        {desktop && <View style={(!sidebar || timer) && { width: 280, alignSelf: timer && !sidebar ? 'center' : 'flex-start' }}>{button}</View>}
       </ScrollView>
       {desktop && sidebar && <ScrollView keyboardShouldPersistTaps="handled"
         style={{ flexGrow: 0, width: '40%', borderLeftWidth: 1, borderLeftColor: colors.line }}

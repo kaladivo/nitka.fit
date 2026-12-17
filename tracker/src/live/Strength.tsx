@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Text, TextInput, useWindowDimensions, View } from 'react-native'
 import type { LoggedSet } from '../../../shared/types'
 import { id, nameOf, setText } from '../record'
@@ -12,6 +12,9 @@ export default function Strength(controls: Controls) {
   const { activity, record, session, save, finish } = controls
   const [page, setPage] = useState<'log' | 'list' | 'swap' | 'add' | Selection>('log')
   const desktop = useDesktop()
+  useEffect(() => {
+    if (desktop && page === 'list') setPage('log')
+  }, [desktop, page])
   const list = steps(activity, session)
   const step = nextStep(list, session)
   const name = step?.name
