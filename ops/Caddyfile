@@ -1,0 +1,15 @@
+{
+	admin off
+}
+
+mcp.nitka.fit {
+	header {
+		-Server
+		Referrer-Policy no-referrer
+		Cache-Control no-store
+	}
+	reverse_proxy 127.0.0.1:8787
+	handle_errors {
+		respond "Service unavailable" 503
+	}
+}
