@@ -38,6 +38,8 @@ export function CancelSession({ controls, compact }: { controls: Controls; compa
   </>
 }
 
+export const sidebarPadding = 38
+
 export function Frame({ controls, children, action, sidebar, timer = false }: {
   controls: Controls; children: ReactNode; action?: ReactNode; sidebar?: ReactNode; timer?: boolean
 }) {
@@ -84,7 +86,7 @@ export function Frame({ controls, children, action, sidebar, timer = false }: {
       </View>
       {desktop && sidebar && <ScrollView keyboardShouldPersistTaps="handled"
         style={{ flexGrow: 0, width: '40%', borderLeftWidth: 1, borderLeftColor: colors.line }}
-        contentContainerStyle={{ flexGrow: 1, gap: 22, paddingLeft: 38, paddingRight: 8, paddingVertical: 6 }}>
+        contentContainerStyle={{ flexGrow: 1, gap: 22, paddingLeft: sidebarPadding, paddingRight: 8, paddingVertical: 6 }}>
         {sidebar}
       </ScrollView>}
     </View>

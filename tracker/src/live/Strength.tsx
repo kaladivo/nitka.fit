@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react'
 import { Text, useWindowDimensions, View } from 'react-native'
 import { id, nameOf, setText } from '../record'
 import { Action, colors, Field, Icon, Mark, Page, Row, styles as s, Tap, useDesktop } from '../ui'
-import { Frame, Progress, Scale, type Controls } from './Frame'
+import { Frame, Progress, Scale, sidebarPadding, type Controls } from './Frame'
 import { clock, editSet, logSet, nextStep, numeric, previousSets, selectStep, setsFor, steps, swap, update, type SetEntry, type Step } from './model'
 import { draft, readSet, SetInputs, SetOptions, SetTable, type Draft } from './SetFields'
 
@@ -49,7 +49,9 @@ export default function Strength(controls: Controls & {
   const exercises = (desktop || page === 'list') && <>
     {!!list.length && <View>{list.map(item => {
       const current = item.slot === step?.slot
-      return <View key={item.slot} style={current && { borderLeftWidth: 3, borderLeftColor: colors.accent, paddingLeft: 12 }}>
+      return <View key={item.slot}>
+        {current && <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, width: 3,
+          left: -(desktop ? sidebarPadding : s.page.paddingHorizontal), backgroundColor: colors.accent }} />}
         <Row selected={current} completed={item.done >= item.sets} title={item.name} trailing={item.done + '/' + item.sets}
           detail={prescription(item)} onPress={() => { save(selectStep(session, item)); if (page === 'list') back() }} />
       </View>
