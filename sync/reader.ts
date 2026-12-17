@@ -1,12 +1,15 @@
 import { Millis, createRun, type OwnerId } from '@evolu/common'
+import { installPolyfills } from '@evolu/common/polyfills'
 import {
   InfiniteUpperBound, MessageType, RangeType, applyProtocolMessageAsClient,
-  createProtocolMessageBuffer, createTimestampsBuffer, timestampBytesToTimestamp, type ProtocolMessage,
+  createProtocolMessageBuffer, createTimestampsBuffer, orderTimestampBytes, timestampBytesToTimestamp, type ProtocolMessage,
 } from '@evolu/common/local-first'
 import type { FitnessRecord } from '../shared/types.ts'
 import { memoryStorage } from './memory.ts'
 import { collect, replay } from './relay.ts'
 import { parseViewerKey } from './viewerKey.ts'
+
+installPolyfills()
 
 export function isViewerKey(text: string) {
   return !!parseViewerKey(text)
@@ -28,9 +31,10 @@ export async function readPages(id: OwnerId, send: (frame: ProtocolMessage) => P
     for (;;) {
       const request = createProtocolMessageBuffer(id, { messageType: MessageType.Request })
       const timestamps = createTimestampsBuffer()
-      if (memory.last) {
-        request.addRange({ type: RangeType.Skip, upperBound: memory.last })
-        timestamps.add(timestampBytesToTimestamp(memory.last))
+      const last = memory.last
+      if (last) {
+        request.addRange({ type: RangeType.Skip, upperBound: last })
+        timestamps.add(timestampBytesToTimestamp(last))
       }
       request.addRange({ type: RangeType.Timestamps, upperBound: InfiniteUpperBound, timestamps })
       const before = memory.messages.size
@@ -38,6 +42,7 @@ export async function readPages(id: OwnerId, send: (frame: ProtocolMessage) => P
       const result = await run.orThrow(applyProtocolMessageAsClient(response))
       if (result.type !== 'Readonly') throw new Error('Sync failed')
       if (memory.messages.size === before) return memory.messages
+      if (last && memory.last && orderTimestampBytes(last, memory.last) >= 0) throw new Error('Relay page did not advance')
     }
   } finally {
     await run[Symbol.asyncDispose]()

@@ -32,6 +32,16 @@ function Explorer({ viewerKey, back }: { viewerKey: string; back: () => void }) 
   const [copy, setCopy] = useState<'copied' | 'blocked'>()
   const [visible, setVisible] = useState(false)
   const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    if (!visible || typeof document === 'undefined') return
+    const hide = () => setVisible(false)
+    document.addEventListener('visibilitychange', hide)
+    window.addEventListener('pagehide', hide)
+    return () => {
+      document.removeEventListener('visibilitychange', hide)
+      window.removeEventListener('pagehide', hide)
+    }
+  }, [visible])
   async function copyKey() {
     setVisible(false)
     try {
@@ -59,7 +69,8 @@ function Explorer({ viewerKey, back }: { viewerKey: string; back: () => void }) 
         setFailed(false)
         Linking.openURL('https://nitka.fit/explore/#evolu').catch(() => setFailed(true))
       }} />
-      {failed && <Text accessibilityRole="alert" selectable style={styles.hint}>Open nitka.fit/explore/#evolu in your browser.</Text>}
+      {failed && <Text accessibilityRole="alert" style={styles.hint}>Open this address in your browser.</Text>}
+      <Text selectable style={[styles.detail, { textAlign: 'center', fontFamily: fonts.mono }]}>nitka.fit/explore/#evolu</Text>
     </View>
     <Text style={styles.detail}>For a one-time snapshot, use Settings → Export record and open the ZIP in the explorer.</Text>
   </Page>
