@@ -1,0 +1,194 @@
+import { useEffect, useState } from 'react'
+import { Linking, ScrollView, Text, View } from 'react-native'
+import type { Connection, ProfileStore } from '../../shared/types'
+import { Action, colors, Field, fonts, Icon, Mark, Row, styles, Tap } from './ui'
+import {
+  checkStatus, decide, disconnect, getConsent, providers, service,
+  type Assistant, type Consent, type Status,
+} from './connections/api'
+
+type Props = { store: ProfileStore; onClose: () => void }
+
+export default function Connections({ store, onClose }: Props) {
+  const approval = typeof window !== 'undefined' && window.location?.pathname === '/connect'
+  return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page}>
+    <View style={styles.spread}>
+      <Mark size={60} />
+      <Tap label="Close" onPress={onClose} style={styles.touch}>
+        <Icon name="x" size={24} color={colors.ink} />
+      </Tap>
+    </View>
+    {approval ? <Approval store={store} /> : <Settings store={store} />}
+  </ScrollView>
+}
+
+function Approval({ store }: Pick<Props, 'store'>) {
+  const [consent, setConsent] = useState<Consent>()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    if (window.self !== window.top) {
+      setError('Open Nitka in a browser tab to approve this request.')
+      return
+    }
+    getConsent().then(setConsent).catch(() => setError(
+      'No request found. Start again from your assistant in the browser you use for Nitka. Make sure cookies are enabled.',
+    ))
+  }, [])
+  async function finish(allow: boolean) {
+    if (!consent || busy) return
+    setBusy(true)
+    try {
+      window.location.replace(await decide(store, consent, allow))
+    } catch {
+      setConsent(undefined)
+      setError('Couldn’t finish linking. Check your connection and start again from your assistant.')
+      setBusy(false)
+    }
+  }
+
+  if (!consent) return <Text accessibilityLiveRegion="polite" style={error ? styles.hint : styles.body}>
+    {error || 'Checking request…'}
+  </Text>
+  const { name } = consent
+  const record = store.snapshot()
+  const empty = !Object.values(record).some(value => value.length)
+  return <>
+    <View style={{ gap: 8 }}>
+      <Text style={styles.label}>Access request</Text>
+      <Text accessibilityRole="header" style={styles.title}>Connect {name}?</Text>
+      <Text style={styles.body}>Approve only if you started this request in your own {name} account.</Text>
+    </View>
+    {empty && <Text style={styles.hint}>This profile is empty. If you already track workouts in Nitka, restore your profile in Settings before connecting.</Text>}
+    <View style={{ gap: 16 }}>
+      <Permission icon="edit-3" title="Read and change your entire record">
+        {name} and Nitka’s connector server can read and edit your profile, goals, coaching notes, plans, sessions and measurements.
+      </Permission>
+      <Permission icon="lock" title="Your recovery phrase stays here">
+        Nitka shares the key for this fitness record with its server. Your private settings and recovery phrase stay on your devices.
+      </Permission>
+      <Permission icon="link" title="Access lasts until you disconnect">
+        You can stop future access in Settings → Connections. This won’t erase information already shared.
+      </Permission>
+    </View>
+    <View style={{ flexGrow: 1, justifyContent: 'flex-end', gap: 8 }}>
+      <Action title={busy ? 'Finishing…' : 'Allow ' + name} disabled={busy} onPress={() => finish(true)} />
+      <Action title="Deny access" tone="outline" disabled={busy} onPress={() => finish(false)} />
+    </View>
+  </>
+}
+
+function Permission({ icon, title, children }: { icon: 'edit-3' | 'lock' | 'link'; title: string; children: React.ReactNode }) {
+  return <View style={[styles.row, { alignItems: 'flex-start' }]}>
+    <Icon name={icon} />
+    <View style={[styles.grow, { gap: 4 }]}>
+      <Text style={styles.strong}>{title}</Text>
+      <Text style={styles.detail}>{children}</Text>
+    </View>
+  </View>
+}
+
+function Settings({ store }: Pick<Props, 'store'>) {
+  const [links, setLinks] = useState(() => store.connections)
+  const [provider, setProvider] = useState<Assistant>()
+  const [disconnecting, setDisconnecting] = useState('')
+  const [error, setError] = useState('')
+  const [prompt, setPrompt] = useState('Help me plan my first week in Nitka. Read my fitness context and ask if I already have a plan. Ask for anything missing, then save my goals and schedule my sessions.')
+  useEffect(() => store.subscribe(() => setLinks(store.connections)), [store])
+
+  async function remove(link: Connection) {
+    setDisconnecting(link.id)
+    setError('')
+    try {
+      await disconnect(store, link)
+      setLinks(store.connections)
+    } catch {
+      setError('Couldn’t confirm disconnection. Check your internet connection and try again.')
+    } finally {
+      setDisconnecting('')
+    }
+  }
+
+  return <>
+    <View style={{ gap: 8 }}>
+      <Text accessibilityRole="header" style={styles.title}>Connections</Text>
+      <Text style={styles.body}>Plan your week with an assistant. It can read and update your full fitness record after you approve access here.</Text>
+    </View>
+    {links.length > 0 && <View>
+      <Text style={styles.label}>Your assistants</Text>
+      {links.map(link => <ConnectionRow key={link.id} link={link} disconnecting={disconnecting} remove={remove} />)}
+      {!!error && <Text accessibilityRole="alert" style={styles.hint}>{error}</Text>}
+    </View>}
+    <View>
+      <Text style={styles.label}>Add a connection</Text>
+      {(['ChatGPT', 'Claude'] as const).map(name => <View key={name}>
+        <Row title={'Connect ' + name} icon="plus" onPress={() => setProvider(provider === name ? undefined : name)} />
+        {provider === name && <View style={{ gap: 12, paddingVertical: 16 }}>
+          <Text style={styles.detail}>{providers[name].steps} Approve in the browser you use for Nitka.</Text>
+          <Text selectable style={{ color: colors.ink, fontFamily: fonts.mono, fontSize: 14 }}>{service}/mcp</Text>
+          <Copy text={service + '/mcp'} label="Copy server URL" />
+          <Action icon="external-link" title={'Open ' + name} onPress={() => {
+            Linking.openURL(providers[name].url).catch(() => setError('Couldn’t open ' + name))
+          }} />
+        </View>}
+      </View>)}
+    </View>
+    <View style={{ gap: 10 }}>
+      <Text style={styles.heading}>Start a conversation</Text>
+      <Field label="Edit this prompt and paste it into your assistant." multiline value={prompt} onChangeText={setPrompt} style={{ minHeight: 150 }} />
+      <Copy label="Copy prompt" text={prompt} />
+    </View>
+  </>
+}
+
+function ConnectionRow({ link, disconnecting, remove }: {
+  link: Connection; disconnecting: string; remove: (link: Connection) => void
+}) {
+  const [status, setStatus] = useState<Status | 'unknown'>('unknown')
+  useEffect(() => {
+    let closed = false
+    let timer: ReturnType<typeof setTimeout>
+    const refresh = async () => {
+      clearTimeout(timer)
+      const next = await checkStatus(link).catch(() => 'unknown' as const)
+      if (closed) return
+      setStatus(next)
+      if (next === 'pending') timer = setTimeout(refresh, 4000)
+    }
+    refresh()
+    window.addEventListener?.('focus', refresh)
+    return () => {
+      closed = true
+      clearTimeout(timer)
+      window.removeEventListener?.('focus', refresh)
+    }
+  }, [link.id, link.revokeKey])
+  const label = { unknown: 'Status unavailable', pending: 'Awaiting sign-in', active: 'Connected', disconnected: 'Inactive' }[status]
+  const action = status === 'disconnected' ? 'Remove' : 'Disconnect'
+  return <View style={[styles.spread, styles.rule, { paddingVertical: 12 }]}>
+    <View style={styles.grow}>
+      <Text style={styles.strong}>{link.name}</Text>
+      <Text style={styles.detail}>{label} · {new Date(link.createdAt).toLocaleDateString()}</Text>
+    </View>
+    <Tap style={styles.touch} label={action + ' ' + link.name} disabled={!!disconnecting} onPress={() => remove(link)}>
+      <Text style={styles.strong}>{disconnecting === link.id ? 'Working…' : action}</Text>
+    </Tap>
+  </View>
+}
+
+function Copy({ text, label }: { text: string; label: string }) {
+  const [message, setMessage] = useState('')
+  useEffect(() => { setMessage('') }, [text])
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text)
+      setMessage('Copied')
+    } catch {
+      setMessage('Select the text above to copy it manually.')
+    }
+  }
+  return <>
+    <Action title={label} tone="outline" icon="copy" disabled={!text.trim()} onPress={copy} />
+    {!!message && <Text style={styles.detail} accessibilityLiveRegion="polite">{message}</Text>}
+  </>
+}
