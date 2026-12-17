@@ -145,6 +145,7 @@ function Permission({ icon, title, children }: { icon: 'edit-3' | 'lock' | 'link
 function Settings({ store, onClose }: Props) {
   const [exploring, setExploring] = useState(false)
   const [links, setLinks] = useState(() => store.connections)
+  const [manualOpen, setManualOpen] = useState(false)
   const [provider, setProvider] = useState<Assistant>()
   const [disconnecting, setDisconnecting] = useState('')
   const [error, setError] = useState('')
@@ -195,9 +196,10 @@ function Settings({ store, onClose }: Props) {
       </Tap>
     </View>
     <View>
-      <Text style={styles.label}>Manual setup</Text>
-      {(['ChatGPT', 'Claude'] as const).map(name => <View key={name}>
-        <Row title={'Connect ' + name} icon="plus" onPress={() => setProvider(provider === name ? undefined : name)} />
+      <Row title="Manual setup" expanded={manualOpen} onPress={() => setManualOpen(!manualOpen)} />
+      {manualOpen && (['ChatGPT', 'Claude'] as const).map(name => <View key={name}>
+        <Row title={'Connect ' + name} icon="plus" expanded={provider === name}
+          onPress={() => setProvider(provider === name ? undefined : name)} />
         {provider === name && <View style={{ gap: 12, paddingVertical: 16 }}>
           <Text style={styles.detail}>{providers[name].steps} Approve in the browser you use for Nitka.</Text>
           <Text selectable style={{ color: colors.ink, fontFamily: fonts.mono, fontSize: 14 }}>{service}/mcp</Text>

@@ -41,12 +41,12 @@ export function Icon({ name, size = 21, color = colors.ink }: { name: IconName; 
 export function Mark({ size = 56 }: { size?: number }) {
   return <Image source={require('../../assets/brand/split-app.webp')} resizeMode="contain" style={{ width: size, height: size }} />
 }
-export function Tap({ children, label, onPress, style, disabled, selected }: {
+export function Tap({ children, label, onPress, style, disabled, selected, expanded }: {
   children: ReactNode; label?: string; onPress: () => void; style?: ViewStyle
-  disabled?: boolean; selected?: boolean
+  disabled?: boolean; selected?: boolean; expanded?: boolean
 }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={label}
-    accessibilityState={{ disabled, selected }} disabled={disabled} onPress={onPress}
+    accessibilityState={{ disabled, selected, expanded }} disabled={disabled} onPress={onPress}
     style={({ pressed }) => [style, { opacity: disabled ? 0.45 : pressed ? 0.6 : 1 }]}>
     {children}
   </Pressable>
@@ -63,17 +63,18 @@ export function Action({ title, icon, onPress, tone = 'accent', disabled }: {
     <Text style={[styles.strong, { color, fontSize: 17 }]}>{title}</Text>
   </Tap>
 }
-export function Row({ icon, title, detail, onPress, trailing }: {
-  icon?: IconName; title: string; detail?: string; onPress: () => void; trailing?: string
+export function Row({ icon, title, detail, onPress, trailing, expanded }: {
+  icon?: IconName; title: string; detail?: string; onPress: () => void; trailing?: string; expanded?: boolean
 }) {
-  return <Tap onPress={onPress} label={title} style={{ ...styles.row, ...styles.rule, minHeight: 60, paddingVertical: 14 }}>
+  const chevron = expanded === undefined ? 'chevron-right' : expanded ? 'chevron-up' : 'chevron-down'
+  return <Tap onPress={onPress} label={title} expanded={expanded} style={{ ...styles.row, ...styles.rule, minHeight: 60, paddingVertical: 14 }}>
     {icon && <Icon name={icon} size={20} />}
     <View style={styles.grow}>
       <Text style={styles.strong}>{title}</Text>
       {!!detail && <Text style={styles.detail}>{detail}</Text>}
     </View>
     {!!trailing && <Text style={styles.label}>{trailing}</Text>}
-    <Icon name="chevron-right" size={18} color={colors.muted} />
+    <Icon name={chevron} size={18} color={colors.muted} />
   </Tap>
 }
 export function Field({ label, ...props }: TextInputProps & { label: string }) {
