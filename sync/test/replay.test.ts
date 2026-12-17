@@ -8,7 +8,7 @@ import {
 } from '@evolu/common/local-first'
 import { emptyRecord } from '../../shared/types.ts'
 import { changes, recordRows } from '../rows.ts'
-import { replay } from '../server.ts'
+import { replay } from '../relay.ts'
 
 const owner = createSharedOwner(testOwnerSecret)
 const now = Millis.orThrow(Date.now())

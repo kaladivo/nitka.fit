@@ -24,7 +24,7 @@ async function fixture(t: TestContext, run?: typeof withRecord) {
   const path = join(dir, 'connections.sqlite')
   const record = emptyRecord()
   const store: ProfileStore & { connections: Connection[] } = {
-    secret: randomKey(), phrase: randomKey(), connections: [],
+    secret: randomKey(), viewerKey: randomKey(), phrase: randomKey(), connections: [],
     async setConnections(links) { store.connections = links },
     subscribe() { return () => {} }, snapshot: () => record,
     async save() {}, async close() {},

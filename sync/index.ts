@@ -5,6 +5,7 @@ import {
 } from '@evolu/common'
 import { createEvoluDeps, createRun } from '@evolu/web'
 import type { Connection, ProfileStore } from '../shared/types.ts'
+import { viewerKey } from './viewerKey.ts'
 import { changes, connectionRows, readRecord, recordRows, relays, type Row } from './rows.ts'
 
 const table = { id: id('NitkaRow'), payload: Text }
@@ -67,6 +68,7 @@ export async function openProfile(phrase?: string): Promise<ProfileStore> {
     return {
       phrase: master.mnemonic,
       secret: uint8ArrayToBase64Url(secret),
+      viewerKey: viewerKey(fitness),
       snapshot,
       get connections() { return connections() },
       subscribe(callback) {

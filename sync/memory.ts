@@ -47,5 +47,5 @@ export function memoryStorage() {
       return ok()
     },
   }
-  return { messages, storage }
+  return { messages, storage, get last() { return keys.at(-1) } }
 }

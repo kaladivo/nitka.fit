@@ -26,6 +26,20 @@ same document use Evolu's last-writer-wins ordering. A phone and an assistant
 editing the same workout offline can overwrite one another. Wait for sync
 before switching editors.
 
+## Protocol explorer
+
+The private viewer key encodes the shared fitness owner ID and encryption key
+using `nitka-view-v1.<ownerId>.<base64url encryptionKey>`. It excludes the
+fitness write key, shared owner secret, private connections and recovery phrase.
+Anyone who copies it can read past and future fitness changes, including older
+versions of deleted entries. Clearing a view or disconnecting an assistant
+does not revoke the key. Use a file export to share a single snapshot.
+
+`readEvolu` pulls encrypted changes from the two relays, decrypts them in
+memory and returns a snapshot. It uses no persistent database or subscription.
+A single available relay may lag behind another device. Reopen after sync
+to see new changes.
+
 ## MCP
 
 Use Node 24. The MCP request handler serializes calls per fitness owner.
@@ -36,5 +50,5 @@ least one relay acknowledges the upload. A timeout can leave the outcome
 unknown, so retry using stable record and set IDs. A document must fit
 Evolu's mutation limit, and one MCP operation must fit one protocol frame.
 
-The opt-in integration test uses synthetic data under a fresh random owner
-on the two real relays. Run `NITKA_LIVE_SYNC=1 bun run test` to include it.
+The opt-in integration tests use synthetic data under fresh random owners
+on the two real relays. Run `NITKA_LIVE_SYNC=1 bun run test` to include them.

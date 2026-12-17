@@ -82,6 +82,7 @@ export interface ProfileStore {
   save(record: FitnessRecord, previous?: FitnessRecord): Promise<void>
   readonly phrase: string
   readonly secret: string
+  readonly viewerKey: string
   readonly connections: Connection[]
   setConnections(list: Connection[], previous?: Connection[]): Promise<void>
   close(): Promise<void>
