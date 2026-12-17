@@ -1,0 +1,108 @@
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
+import { Hono } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
+import { HTTPException } from 'hono/http-exception'
+import { emptyRecord, type FitnessRecord } from '../shared/types.ts'
+import type { withRecord } from '../sync/server.ts'
+import { oauth } from './oauth.ts'
+import { registerTools } from './tools.ts'
+import { hash, issuer, resource, scope, type Vault } from './vault.ts'
+
+function challenge(invalid = true) {
+  const metadata = issuer + '/.well-known/oauth-protected-resource/mcp'
+  const value = `Bearer resource_metadata="${metadata}", scope="${scope}"` + (invalid ? ', error="invalid_token"' : '')
+  return Response.json({ error: 'unauthorized' }, { status: 401, headers: { 'WWW-Authenticate': value } })
+}
+
+async function respond(request: Request, parsedBody: unknown, record: FitnessRecord) {
+  const server = new McpServer({ name: 'nitka', title: 'Nitka', version: '1.0.0' })
+  registerTools(server, record)
+  const transport = new WebStandardStreamableHTTPServerTransport({
+    sessionIdGenerator: undefined,
+    enableJsonResponse: true,
+  })
+  try {
+    await server.connect(transport)
+    return await transport.handleRequest(request, { parsedBody })
+  } finally {
+    await server.close()
+  }
+}
+
+export function createApp(vault: Vault, run: typeof withRecord) {
+  const app = new Hono()
+  app.onError((error, c) => {
+    if (error instanceof HTTPException) return error.getResponse()
+    if (error instanceof SyntaxError) return c.json({ error: 'invalid_request' }, 400)
+    return c.json({ error: 'server_error' }, 500)
+  })
+  app.use('*', async (c, next) => {
+    c.header('Cache-Control', 'no-store')
+    c.header('Referrer-Policy', 'no-referrer')
+    c.header('X-Content-Type-Options', 'nosniff')
+    c.header('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'")
+    if (c.req.method === 'POST') {
+      const expected = ['/token', '/revoke'].includes(c.req.path) ? 'application/x-www-form-urlencoded' : 'application/json'
+      if (c.req.header('Content-Type')?.split(';')[0].trim().toLowerCase() !== expected) {
+        return c.json({ error: 'invalid_request' }, 415)
+      }
+    }
+    await next()
+  })
+  app.get('/health', c => c.json({ ok: true }))
+  const large = bodyLimit({ maxSize: 1024 * 1024 })
+  const small = bodyLimit({ maxSize: 16 * 1024 })
+  app.use('*', (c, next) => (c.req.path === '/mcp' ? large : small)(c, next))
+
+  // Serialize edits across assistants sharing a record. Disconnect waits only for that connection's outstanding work.
+  const owners = new Map<string, Promise<void>>()
+  const active = new Map<string, Promise<void>>()
+  app.route('/', oauth(vault, async id => { await active.get(id) }))
+
+  app.all('/mcp', async c => {
+    const origin = c.req.header('Origin')
+    if (origin && origin !== issuer) return c.json({ error: 'forbidden' }, 403)
+    const authorization = c.req.header('Authorization')
+    const token = /^Bearer ([a-z0-9_-]{43})$/i.exec(authorization ?? '')?.[1]
+    const connection = token && vault.lookup(token)
+    if (!connection) return challenge(!!authorization)
+    if (c.req.method !== 'POST') return c.body(null, 405, { Allow: 'POST' })
+    const body = await c.req.json<unknown>()
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return c.json({ error: 'invalid_request' }, 400)
+    const headers = new Headers()
+    for (const header of ['Accept', 'Content-Type', 'MCP-Protocol-Version']) {
+      const value = c.req.header(header)
+      if (value) headers.set(header, value)
+    }
+    const request = new Request(resource, { method: 'POST', headers })
+    if (!('method' in body) || body.method !== 'tools/call') return respond(request, body, emptyRecord())
+
+    const { id, secret } = connection
+    const owner = hash(secret)
+    const work = (owners.get(owner) ?? Promise.resolve()).then(async () => {
+      if (!vault.connection(id)) return challenge()
+      try {
+        const response = await run(secret, async record => {
+          if (!vault.connection(id)) return challenge()
+          const result = await respond(request, body, record)
+          if (!vault.connection(id)) throw new Error('Revoked')
+          return result
+        })
+        return vault.connection(id) ? response : challenge()
+      } catch {
+        return vault.connection(id) ? c.json({ error: 'sync_unavailable' }, 503) : challenge()
+      }
+    })
+    const done = work.then(() => {}, () => {})
+    owners.set(owner, done)
+    active.set(id, done)
+    try {
+      return await work
+    } finally {
+      if (owners.get(owner) === done) owners.delete(owner)
+      if (active.get(id) === done) active.delete(id)
+    }
+  })
+  return app
+}
