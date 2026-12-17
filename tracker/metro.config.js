@@ -2,5 +2,5 @@ const path = require('node:path')
 const { getDefaultConfig } = require('expo/metro-config')
 
 const config = getDefaultConfig(__dirname)
-config.watchFolders.push(path.resolve(__dirname, '../shared'), path.resolve(__dirname, '../assets'))
+for (const folder of ['shared', 'assets', 'skill']) config.watchFolders.push(path.resolve(__dirname, '..', folder))
 module.exports = config
