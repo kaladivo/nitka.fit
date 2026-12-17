@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
-import { readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { copyFileSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { version } from '../../skill/plugin.json'
 
 // A tab can receive HTML just before another tab activates an update.
 const html = readFileSync('dist/index.html', 'utf8')
@@ -17,3 +18,4 @@ for (const url of urls) hash.update(url).update(readFileSync('dist' + url))
 const cache = 'nitka-' + hash.digest('hex').slice(0, 16)
 writeFileSync('dist/sw.js', 'const cacheName = ' + JSON.stringify(cache) +
   '\nconst urls = ' + JSON.stringify(urls) + '\n' + worker)
+copyFileSync('dist/nitka-plugin.zip', `dist/nitka-plugin-${version}.zip`)

@@ -79,14 +79,11 @@ test('CIMD and DCR grants share a fitness record and disconnect independently', 
 
   const manifest = JSON.parse(await readFile(new URL('../skill/mcp.json', import.meta.url), 'utf8'))
   const plugin = manifest.mcpServers.nitka
-  const auth = plugin.extensions['com.openai'].auth
-  assert.equal(plugin.url, resource)
-  assert.equal(auth.resource, metadata.resource)
-  assert.equal(auth.authorizationServerBase, oauth.issuer)
-  assert.equal(auth.authorizationUrl, oauth.authorization_endpoint)
-  assert.equal(auth.tokenUrl, oauth.token_endpoint)
-  assert.deepEqual(auth.baseScopes, oauth.scopes_supported)
-  assert.equal(auth.client.mode, 'cimd')
+  assert.deepEqual(plugin, { type: 'streamable-http', url: resource })
+  assert.equal(oauth.authorization_endpoint, issuer + '/authorize')
+  assert.equal(oauth.token_endpoint, issuer + '/token')
+  assert.deepEqual(oauth.scopes_supported, ['fitness'])
+  assert.deepEqual(metadata.scopes_supported, oauth.scopes_supported)
   assert.equal(oauth.client_id_metadata_document_supported, true)
   assert.equal(oauth.registration_endpoint, issuer + '/register')
 
@@ -145,7 +142,7 @@ test('CIMD and DCR grants share a fitness record and disconnect independently', 
     await rpc('notifications/initialized', {}, 202)
     const { tools } = await rpc('tools/list')
     for (const name of ['getGoals', 'updateGoals']) assert(tools.some(tool => tool.name === name))
-    for (const tool of tools) assert.deepEqual(tool._meta?.securitySchemes, [{ type: 'oauth2', scopes: auth.baseScopes }])
+    for (const tool of tools) assert.deepEqual(tool._meta?.securitySchemes, [{ type: 'oauth2', scopes: oauth.scopes_supported }])
 
     return {
       disconnect,

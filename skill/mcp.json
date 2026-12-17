@@ -3,20 +3,7 @@
   "mcpServers": {
     "nitka": {
       "type": "streamable-http",
-      "url": "https://mcp.nitka.fit/mcp",
-      "extensions": {
-        "com.openai": {
-          "auth": {
-            "type": "oauth",
-            "authorizationUrl": "https://mcp.nitka.fit/authorize",
-            "tokenUrl": "https://mcp.nitka.fit/token",
-            "authorizationServerBase": "https://mcp.nitka.fit",
-            "resource": "https://mcp.nitka.fit/mcp",
-            "client": { "mode": "cimd" },
-            "baseScopes": ["fitness"]
-          }
-        }
-      }
+      "url": "https://mcp.nitka.fit/mcp"
     }
   }
 }

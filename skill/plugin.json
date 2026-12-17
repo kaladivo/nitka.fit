@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "nitka",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Plan workouts, log sets, runs and meditations, and review your fitness record in Nitka.",
   "homepage": "https://nitka.fit",
   "extensions": {

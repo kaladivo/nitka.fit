@@ -208,8 +208,8 @@ function Settings({ store, onClose }: Props) {
         {!!error && <Text accessibilityRole="alert" style={styles.hint}>{error}</Text>}
         <View style={{ gap: desktop ? 16 : 8 }}>
           <Action title="Download ChatGPT plugin" icon="download" onPress={download} />
-          <Text style={styles.detail}>In ChatGPT on the web, choose Plugins → Add ZIP file and install the ZIP you just downloaded. In a new chat, ask @Nitka to show your week. Approve the connection in the browser you use for Nitka.</Text>
-          <Text style={styles.detail}>Skill installed but no MCP server? Open Manual setup → Connect ChatGPT below.</Text>
+          <Text style={styles.detail}>In ChatGPT on the web, choose Plugins → Add ZIP file and install the ZIP you just downloaded. In a new chat, ask @Nitka to show your week.</Text>
+          <Text style={styles.detail}>On desktop, restart ChatGPT and open Settings → MCP servers → Nitka → Authenticate. If Nitka is missing, see Manual setup below.</Text>
           <Tap label="Open ChatGPT Plugins" onPress={() => launch('ChatGPT')} style={{ ...styles.row, minHeight: 44, gap: 8 }}>
             <Text style={styles.strong}>Open ChatGPT Plugins</Text>
             <Icon name="external-link" size={16} />
