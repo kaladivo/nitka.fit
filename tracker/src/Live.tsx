@@ -4,7 +4,7 @@ import type { Session } from '../../shared/types'
 import { nameOf, setText } from './record'
 import { Action, Field, Page, styles as s } from './ui'
 import type { Controls } from './live/Frame'
-import { numeric, running, seconds, steps, toggleTimer, update } from './live/model'
+import { isStrength, numeric, running, seconds, steps, toggleTimer, update } from './live/model'
 import Strength from './live/Strength'
 import Timer from './live/Timer'
 
@@ -18,6 +18,7 @@ function SessionScreen(props: Props) {
   const { activity, session, save, onClose } = props
   const [now, setNow] = useState(Date.now)
   const [page, setPage] = useState<'timer' | 'edit' | 'finish'>('timer')
+  const gps = useState(false)
   const active = running(session)
   useEffect(() => {
     if (!active) return
@@ -25,7 +26,6 @@ function SessionScreen(props: Props) {
     return () => clearInterval(timer)
   }, [active])
 
-  const strength = !!activity.exercises?.length || !!session.nitkaLive?.added?.length || /^(strength|lifting|gym)$/i.test(activity.activity)
   const distance = !!activity.targetKm || session.distanceKm != null || /^(run|running|walk|walking|cycling|biking|hiking|swimming)$/i.test(activity.activity)
   const quiet = /^meditat(ion|e)$/i.test(activity.activity)
   const controls = { ...props, elapsed: seconds(session, now), finish() {
@@ -37,8 +37,8 @@ function SessionScreen(props: Props) {
   </Page>
   if (page !== 'timer') return <Review controls={controls} finishing={page === 'finish'}
     distance={distance} quiet={quiet} back={() => setPage('timer')} />
-  if (strength) return <Strength {...controls} />
-  return <Timer controls={controls} distance={distance} quiet={quiet} edit={() => setPage('edit')} />
+  if (isStrength(activity, session)) return <Strength {...controls} />
+  return <Timer controls={controls} distance={distance} quiet={quiet} gps={gps} edit={() => setPage('edit')} />
 }
 
 function Review({ controls, finishing, distance, quiet, back }: {

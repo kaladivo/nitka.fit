@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react'
-import { Text, TextInput, View } from 'react-native'
+import { Text, TextInput, useWindowDimensions, View } from 'react-native'
 import type { LoggedSet } from '../../../shared/types'
 import { id, nameOf, setText } from '../record'
 import { Action, colors, Field, fonts, Icon, Mark, Page, Row, styles as s, Tap } from '../ui'
-import { Frame, type Controls } from './Frame'
-import { clock, logSet, nextStep, numeric, previousSets, setsFor, steps, swap, update, type Step } from './model'
+import { Frame, Progress, Scale, type Controls } from './Frame'
+import { clock, logSet, nextStep, numeric, previousSets, selectionAfterSet, setsFor, steps, swap, update, type Step } from './model'
 
 type Selection = { exercise: number; index: number; set: LoggedSet }
 
@@ -49,7 +49,7 @@ export default function Strength(controls: Controls) {
     {list.length ? <>
       <Row title="Exercises" detail={done + ' of ' + total + ' sets complete'} onPress={openList} />
       <Action title="Add exercise" icon="plus" tone="outline" onPress={add} />
-    </> : <Text style={s.body}>Add your first exercise to start logging sets.</Text>}
+    </> : !logged.length && <Text style={s.body}>Add your first exercise to start logging sets.</Text>}
     {!!logged.length && <View><Text style={s.label}>Logged sets · Tap to edit</Text>{history(logged)}</View>}
   </Frame>
 
@@ -57,15 +57,14 @@ export default function Strength(controls: Controls) {
   const prior = previous[recent.length] ?? previous.at(-1)
   const reference = recent.at(-1) ?? prior
   return <Entry key={JSON.stringify([step.slot, step.name, logged.length])}
-    controls={controls} step={step} prior={prior} reference={reference} onSubmit={set => {
+    controls={controls} step={step} done={done} total={total} prior={prior} reference={reference} onSubmit={set => {
       save(logSet(session, list, step, set))
-      select(set.isWarmup ? step.slot : undefined)
+      if (selected || set.isWarmup) select(selectionAfterSet(list, step, set))
     }}>
     <View style={s.spread}>
       <Tap label="Exercises" onPress={openList} style={{ ...s.row, gap: 7, minHeight: 44 }}>
         <Icon name="list" size={18} />
         <Text style={s.strong}>Exercises</Text>
-        <Text style={s.label}>{done}/{total} sets</Text>
       </Tap>
       <Tap label="Swap exercise" onPress={() => setPage('swap')} style={{ ...s.row, gap: 7, minHeight: 44 }}>
         <Icon name="repeat" size={17} /><Text style={s.strong}>Swap</Text>
@@ -83,8 +82,9 @@ function prescription(step: Step) {
   ].filter(Boolean).join(' · ')
 }
 
-function Entry({ controls, step, prior, reference, onSubmit, children }: {
-  controls: Controls; step: Step; prior?: LoggedSet; reference?: LoggedSet; onSubmit: (set: LoggedSet) => void; children: React.ReactNode
+function Entry({ controls, step, done, total, prior, reference, onSubmit, children }: {
+  controls: Controls; step: Step; done: number; total: number; prior?: LoggedSet; reference?: LoggedSet
+  onSubmit: (set: LoggedSet) => void; children: React.ReactNode
 }) {
   const { session, save, elapsed } = controls
   const form = useSetForm({
@@ -93,17 +93,23 @@ function Entry({ controls, step, prior, reference, onSubmit, children }: {
   })
   const end = session.nitkaLive?.restEnd ?? 0
   const rest = end - elapsed
-  const segments = Math.min(step.sets, 12)
+  const restDuration = end - (session.nitkaLive?.restStart ?? elapsed)
+  const { width, height } = useWindowDimensions()
+  const compact = (width <= 430 || height <= 700) && step.name.length > 12
+  const label = form.values.isWarmup ? 'Warm-up' : step.done >= step.sets ? 'Extra set' : 'Set ' + (step.done + 1) + ' of ' + step.sets
   const changeRest = (restEnd: number) => save(update(session, {}, { restEnd }))
   const action = <View style={{ gap: 8 }}>
-    {rest > 0 && <View style={[s.spread, { borderTopColor: colors.line, borderTopWidth: 1 }]}>
-      <View style={s.row}>
-        <Text style={s.label}>Rest</Text>
-        <Text style={[s.heading, { fontVariant: ['tabular-nums'] }]}>{clock(rest)}</Text>
-      </View>
-      <View style={s.row}>
-        <Tap label="Add 15 seconds" style={s.touch} onPress={() => changeRest(end + 15)}><Text style={s.strong}>+15 s</Text></Tap>
-        <Tap label="Skip rest" style={s.touch} onPress={() => changeRest(0)}><Text style={s.strong}>Skip</Text></Tap>
+    {rest > 0 && <View>
+      <Progress ratio={rest / restDuration} />
+      <View style={s.spread}>
+        <View style={s.row}>
+          <Text style={s.label}>Rest</Text>
+          <Text style={[s.heading, { fontSize: 38, lineHeight: 44, fontVariant: ['tabular-nums'] }]}>{clock(rest)}</Text>
+        </View>
+        <View style={s.row}>
+          <Tap label="Add 15 seconds" style={s.touch} onPress={() => changeRest(end + 15)}><Text style={s.strong}>+15 s</Text></Tap>
+          <Tap label="Skip rest" style={s.touch} onPress={() => changeRest(0)}><Text style={s.strong}>Skip</Text></Tap>
+        </View>
       </View>
     </View>}
     <Action title={form.values.isWarmup ? 'Log warm-up' : 'Log set'} icon="check" disabled={!form.valid}
@@ -112,20 +118,11 @@ function Entry({ controls, step, prior, reference, onSubmit, children }: {
 
   return <Frame controls={controls} action={action}>
     <View style={{ gap: 9 }}>
-      <View style={s.row}>
-        <Text style={[s.label, { color: colors.ink }]}>
-          {step.superset && 'Superset ' + step.superset + '  /  '}
-          {form.values.isWarmup ? 'Warm-up' : step.done >= step.sets ? 'Extra set' : 'Set ' + (step.done + 1) + ' of ' + step.sets}
-        </Text>
-        <View style={[s.grow, { flexDirection: 'row', gap: 4 }]}>
-          {Array.from({ length: segments }, (_, index) =>
-            <View key={index} style={{ flex: 1, height: 4, backgroundColor:
-              index < Math.floor(step.done / step.sets * segments) ? colors.accent : colors.line }} />)}
-        </View>
-      </View>
+      <Scale compact ratio={done / total} left={step.superset ? 'Superset ' + step.superset + '  /  ' + label : label}
+        right={done + '/' + total + ' sets'} />
       <View style={s.spread}>
-        <Text accessibilityRole="header" style={[s.title, s.grow]}>{step.name}</Text>
-        <Mark size={60} />
+        <Text accessibilityRole="header" style={[s.title, s.grow, compact && { fontSize: 32, lineHeight: 34 }]}>{step.name}</Text>
+        <Mark size={compact ? 42 : 60} />
       </View>
       <Text style={s.strong}>{prescription(step)}</Text>
       {step.name !== step.planned && <Text style={s.detail}>In place of {step.planned}</Text>}

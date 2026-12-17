@@ -1,9 +1,10 @@
 import type { Activity, Exercise, LoggedSet, Session } from '../../../shared/types'
 
-type Result = NonNullable<Session['exercises']>[number] & { nitkaSlot?: string; replaces?: string }
+type Result = NonNullable<Session['exercises']>[number] & { nitkaSlot?: string; nitkaSwapId?: string; replaces?: string }
 type LiveState = {
   since?: number | null
   remainderMs?: number
+  restStart?: number
   restEnd?: number
   added?: Exercise[]
 }
@@ -32,9 +33,7 @@ export function update(session: LiveSession, changes: Partial<Session>, state: L
   const next: LiveSession = { ...session, durationSeconds: Math.floor(elapsed / 1000), ...changes }
   if (next.status === 'completed') {
     delete next.nitkaLive
-    if (next.exercises) next.exercises = next.exercises
-      .filter(result => !result.nitkaSlot || result.sets.length || result.notes)
-      .map(({ nitkaSlot, ...result }) => result)
+    if (next.exercises) next.exercises = completedExercises(next.exercises)
   } else {
     next.nitkaLive = { ...session.nitkaLive, since: running(session) ? now : null, remainderMs: elapsed % 1000, ...state }
   }
@@ -53,6 +52,36 @@ export function clock(total: number) {
 
 const key = (name: string) => name.trim().toLowerCase()
 const working = (set: LoggedSet) => !set.isWarmup
+
+function completedExercises(exercises: Result[]) {
+  // Both MCP and the tracker can log other slots between a swap and its first set.
+  const pending = new Map<string, Result>()
+  const logged: Result[] = []
+  for (const { nitkaSlot, ...result } of exercises) {
+    if (!nitkaSlot) {
+      logged.push(result)
+      continue
+    }
+    const swap = pending.get(nitkaSlot)
+    pending.delete(nitkaSlot)
+    if (swap) result.replaces = swap.replaces
+    if (result.replaces && key(result.name) === key(result.replaces)) {
+      delete result.replaces
+      delete result.nitkaSwapId
+    }
+    if (result.sets.length || result.notes) {
+      logged.push(swap && key(swap.name) === key(result.name) ? { ...swap, ...result } : result)
+    } else if (result.replaces) {
+      pending.set(nitkaSlot, result)
+    }
+  }
+  return logged
+}
+
+export function isStrength(activity: Activity, session: LiveSession) {
+  return !!activity.exercises?.length || !!session.exercises?.length || !!session.nitkaLive?.added?.length
+    || /^(strength|lifting|gym)$/i.test(activity.activity)
+}
 
 export function steps(activity: Activity, session: LiveSession): Step[] {
   const list = [...activity.exercises ?? [], ...session.nitkaLive?.added ?? []]
@@ -82,6 +111,14 @@ export function nextStep(list: Step[]) {
   return list.reduce((next, step) => step.superset === first.superset && step.done < step.sets && step.done < next.done ? step : next, first)
 }
 
+export function selectionAfterSet(list: Step[], step: Step, set: LoggedSet) {
+  if (set.isWarmup) return step.slot
+  if (!step.superset) return step.done + 1 < step.sets ? step.slot : undefined
+  const group = list.filter(item => item.superset === step.superset)
+  const index = group.findIndex(item => item.slot === step.slot)
+  return nextStep([...group.slice(index + 1), ...group.slice(0, index), { ...step, done: step.done + 1 }])?.slot
+}
+
 export function swap(session: LiveSession, step: Step, name: string) {
   const replacement: Result = { name, replaces: step.name, nitkaSlot: step.slot, sets: [] }
   return update(session, { exercises: [...session.exercises ?? [], replacement] })
@@ -100,7 +137,8 @@ export function logSet(session: LiveSession, list: Step[], step: Step, set: Logg
   const inRound = step.superset && list.some(other => other.superset === step.superset && other.slot !== step.slot
     && other.done < other.sets && other.done <= step.done)
   const rest = set.isWarmup || inRound ? 0 : step.restSec ?? 90
-  return update(session, { exercises }, { restEnd: seconds(session, now) + rest }, now)
+  const restStart = seconds(session, now)
+  return update(session, { exercises }, { restStart, restEnd: restStart + rest }, now)
 }
 
 export function previousSets(sessions: Session[], name: string) {

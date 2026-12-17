@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import type { Activity, Session } from '../../../shared/types'
-import { clock, logSet, nextStep, numeric, previousSets, seconds, steps, swap, toggleTimer, update } from './model'
+import { clock, isStrength, logSet, nextStep, numeric, previousSets, seconds, selectionAfterSet, steps, swap, toggleTimer, update } from './model'
 
 const start = Date.parse('2026-01-01T10:00:00Z')
 const session: Session = {
@@ -19,6 +19,7 @@ test('elapsed and rest time survive saves, pauses and reloads without rounding d
   const resumed = toggleTimer(restored, start + 30000)
   const saved = update(resumed, { notes: 'Good' }, {}, start + 30500)
   expect(saved.durationSeconds).toBe(9)
+  expect(saved.nitkaLive?.restStart).toBe(3)
   expect(saved.nitkaLive?.restEnd).toBe(63)
   const completed = update(saved, { status: 'completed' }, {}, start + 31100)
   expect(completed.durationSeconds).toBe(10)
@@ -91,4 +92,71 @@ test('finishing early drops unused replacements and keeps unknown fields', () =>
   const changed = swap(original, steps(activity, original)[0], 'DB press')
   const complete = update(changed, { status: 'completed', durationSeconds: 100 })
   expect(complete).toMatchObject({ weather: 'clear', durationSeconds: 100, exercises: [] })
+})
+
+test('existing sets open the strength log even without a plan or a familiar activity name', () => {
+  const other = { ...activity, activity: 'circuit', exercises: undefined }
+  expect(isStrength(other, session)).toBe(false)
+  expect(isStrength(other, { ...session, exercises: [{ name: 'Press', sets: [{ reps: 10 }] }] })).toBe(true)
+})
+
+test('an out-of-order selection survives warm-ups and working sets until it is complete', () => {
+  const plan = { ...activity, exercises: [bench, { ...bench, name: 'Row' }] }
+  let current = session
+  let selected: string | undefined = steps(plan, current)[1].slot
+  for (const set of [{ reps: 4, isWarmup: true }, { reps: 10 }, { reps: 9 }]) {
+    const list = steps(plan, current)
+    const step = list.find(item => item.slot === selected)!
+    expect(step.name).toBe('Row')
+    current = logSet(current, list, step, set)
+    selected = selectionAfterSet(list, step, set)
+  }
+  expect(selected).toBeUndefined()
+  expect(nextStep(steps(plan, current))?.name).toBe(bench.name)
+})
+
+test('a later superset rotates from the chosen member before returning to earlier work', () => {
+  const plan = { ...activity, exercises: [bench, ...['Row', 'Press', 'Curl'].map(name => ({ ...bench, name, superset: 'B' }))] }
+  let current = session
+  let selected: string | undefined = steps(plan, current)[2].slot
+  for (const name of ['Press', 'Curl', 'Row', 'Press', 'Curl', 'Row']) {
+    const list = steps(plan, current)
+    const step = list.find(item => item.slot === selected)!
+    expect(step.name).toBe(name)
+    current = logSet(current, list, step, { reps: 10 })
+    selected = selectionAfterSet(list, step, { reps: 10 })
+  }
+  expect(selected).toBeUndefined()
+  expect(nextStep(steps(plan, current))?.name).toBe(bench.name)
+})
+
+test('completion transfers a pending MCP swap to the first logged set in its own slot', () => {
+  const plan = { ...activity, exercises: [bench, bench] }
+  const slot = steps(plan, session)[1].slot
+  const pending = { name: 'Row', sets: [], replaces: bench.name, nitkaSlot: slot, nitkaSwapId: 'swap1' }
+  const changed = { ...session, exercises: [pending] }
+  const list = steps(plan, changed)
+  const other = logSet(changed, list, list[0], { reps: 8 })
+  const row = logSet(other, list, list[1], { reps: 9 })
+  const again = logSet(row, list, list[0], { reps: 10 })
+  const final = logSet(again, list, list[1], { reps: 11 })
+  expect(update(final, { status: 'completed' }).exercises).toEqual([
+    { name: bench.name, sets: [{ reps: 8 }] },
+    { name: 'Row', sets: [{ reps: 9 }], replaces: bench.name, nitkaSwapId: 'swap1' },
+    { name: bench.name, sets: [{ reps: 10 }] },
+    { name: 'Row', sets: [{ reps: 11 }] },
+  ])
+})
+
+test('unused swaps collapse to the original exercise and reverting cancels the substitution', () => {
+  const first = swap(session, steps(activity, session)[0], 'DB press')
+  for (const name of ['Push-up', bench.name]) {
+    const changed = swap(first, steps(activity, first)[0], name)
+    const list = steps(activity, changed)
+    const logged = logSet(changed, list, list[0], { reps: 8 })
+    expect(update(logged, { status: 'completed' }).exercises).toEqual([
+      { name, sets: [{ reps: 8 }], ...(name === bench.name ? {} : { replaces: bench.name }) },
+    ])
+    expect(logged.exercises?.at(-1)?.replaces).toBe('DB press')
+  }
 })

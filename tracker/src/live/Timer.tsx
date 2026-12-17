@@ -1,9 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffectEvent, useLayoutEffect, useState } from 'react'
 import { Platform, Text, useWindowDimensions, View } from 'react-native'
 import { nameOf } from '../record'
 import { Action, colors, fonts, Icon, Mark, styles as s, Tap } from '../ui'
-import { Frame, Scale, type Controls } from './Frame'
+import { Frame, Progress, Scale, type Controls } from './Frame'
 import { clock, running, update } from './model'
+import { watchDistance } from './gps'
+
+type GpsSwitch = [boolean, (enabled: boolean) => void]
 
 function Reading({ label, value, unit }: { label: string; value: string; unit?: string }) {
   return <View style={[s.grow, { gap: 3 }]}>
@@ -16,8 +19,8 @@ function Reading({ label, value, unit }: { label: string; value: string; unit?: 
   </View>
 }
 
-export default function Timer({ controls, distance, quiet, edit }: {
-  controls: Controls; distance: boolean; quiet: boolean; edit: () => void
+export default function Timer({ controls, distance, quiet, gps, edit }: {
+  controls: Controls; distance: boolean; quiet: boolean; gps: GpsSwitch; edit: () => void
 }) {
   const { activity, session, elapsed } = controls
   const width = Math.min(useWindowDimensions().width, 580) - 44
@@ -49,9 +52,7 @@ export default function Timer({ controls, distance, quiet, edit }: {
       </View>
       {!!(activity.targetKm || target) && (quiet
         ? <View style={{ gap: 12 }}>
-            <View style={{ height: 3, backgroundColor: colors.line }}>
-              <View style={{ height: 3, width: `${Math.min(1, ratio) * 100}%`, backgroundColor: colors.accent }} />
-            </View>
+            <Progress ratio={ratio} />
             <Text style={s.label}>{remaining > 0 ? goal + ' practice' : clock(elapsed) + ' elapsed'}</Text>
           </View>
         : <Scale ratio={ratio} left={reached ? clock(elapsed) + ' elapsed' : Math.floor(ratio * 100) + '%'} right={goal + (ratio >= 1 ? ' reached' : ' goal')} />)}
@@ -68,59 +69,28 @@ export default function Timer({ controls, distance, quiet, edit }: {
         {session.rpe != null && <Text style={s.detail}>Effort {session.rpe}/10</Text>}
         <Icon name="chevron-right" size={18} />
       </Tap>
-      {Platform.OS === 'web' && <Gps controls={controls} />}
+      {Platform.OS === 'web' && <Gps controls={controls} gps={gps} />}
     </View>}
   </Frame>
 }
 
-function Gps({ controls }: { controls: Controls }) {
+function Gps({ controls, gps }: { controls: Controls; gps: GpsSwitch }) {
   const active = running(controls.session)
-  const [enabled, setEnabled] = useState(false)
+  const [enabled, setEnabled] = gps
   const [hint, setHint] = useState('')
-  const latest = useRef(controls)
-  useEffect(() => { latest.current = controls }, [controls])
+  const addMetres = useEffectEvent((metres: number) => {
+    const { session, save } = controls
+    save(update(session, { distanceKm: Math.round((session.distanceKm ?? 0) * 1000 + metres) / 1000 }))
+  })
 
-  useEffect(() => {
-    if (!active || !enabled) return
-    const geo = navigator.geolocation
-    function fail() {
-      setEnabled(false)
-      setHint('GPS unavailable. Enter your distance in Edit readings.')
-    }
-    if (!geo) return fail()
-    let last: GeolocationPosition | undefined
-    let stopped = false
-    const id = geo.watchPosition(position => {
-      if (stopped || document.hidden) return
-      const { latitude, longitude, accuracy } = position.coords
-      if (accuracy > 35) return setHint('Weak GPS signal. Waiting for a clearer reading.')
-      setHint('Tracking while this screen is visible. Only distance is saved.')
-      if (last) {
-        const north = latitude - last.coords.latitude
-        const east = (longitude - last.coords.longitude) * Math.cos(latitude * Math.PI / 180)
-        const metres = Math.hypot(north, east) * 111195
-        if (metres < Math.max(5, accuracy * 0.7)) return
-        const dt = (position.timestamp - last.timestamp) / 1000
-        if (dt > 0 && metres / dt < 25) {
-          const { session, save } = latest.current
-          save(update(session, { distanceKm: Math.round((session.distanceKm ?? 0) * 1000 + metres) / 1000 }))
-        }
-      }
-      last = position
-    }, fail, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 })
-    const reset = () => { last = undefined }
-    document.addEventListener('visibilitychange', reset)
-    return () => {
-      stopped = true
-      geo.clearWatch(id)
-      document.removeEventListener('visibilitychange', reset)
-    }
-  }, [enabled, active])
+  useLayoutEffect(() => {
+    if (active && enabled) return watchDistance(navigator.geolocation, document, addMetres, setHint, () => setEnabled(false))
+  }, [enabled, active, setEnabled])
 
   return <View style={s.row}>
     <Tap label={enabled ? 'Stop GPS' : 'Use GPS'} selected={enabled} onPress={() => {
       setEnabled(!enabled)
-      setHint(enabled ? '' : 'Waiting for GPS…')
+      setHint('')
     }} style={{ ...s.row, gap: 8, minHeight: 48 }}>
       <Icon name="navigation" size={18} color={enabled ? colors.accent : colors.ink} />
       <Text style={s.strong}>{enabled ? 'Stop GPS' : 'Use GPS'}</Text>

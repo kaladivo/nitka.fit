@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { ScrollView, Text, View } from 'react-native'
+import { ScrollView, Text, useWindowDimensions, View } from 'react-native'
 import type { Activity, FitnessRecord, Session } from '../../../shared/types'
 import { Action, colors, Icon, styles as s, Tap } from '../ui'
 import { clock, running, toggleTimer, type LiveSession } from './model'
@@ -17,8 +17,9 @@ export interface Controls {
 export function Frame({ controls, children, action }: { controls: Controls; children: ReactNode; action?: ReactNode }) {
   const { session, onClose, save, elapsed, finish } = controls
   const active = running(session)
+  const compact = useWindowDimensions().height <= 700 && !!action
   const toggle = () => save(toggleTimer(session))
-  return <View style={{ flex: 1, paddingHorizontal: 22, paddingVertical: 20 }}>
+  return <View style={{ flex: 1, paddingHorizontal: 22, paddingVertical: compact ? 12 : 20 }}>
     <View style={[s.spread, s.rule, { paddingBottom: 10 }]}>
       <View style={s.row}>
         <Tap label="Minimize session" onPress={onClose} style={{ ...s.touch, marginLeft: -9 }}>
@@ -35,7 +36,7 @@ export function Frame({ controls, children, action }: { controls: Controls; chil
       </View>
     </View>
     <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
-      contentContainerStyle={{ flexGrow: 1, paddingVertical: 22, gap: 20 }}>
+      contentContainerStyle={{ flexGrow: 1, paddingVertical: compact ? 12 : 22, gap: compact ? 14 : 20 }}>
       {children}
     </ScrollView>
     <View style={{ paddingTop: 10 }}>
@@ -44,18 +45,25 @@ export function Frame({ controls, children, action }: { controls: Controls; chil
   </View>
 }
 
-export function Scale({ ratio, left, right }: { ratio: number; left: string; right: string }) {
+export function Progress({ ratio }: { ratio: number }) {
+  return <View style={{ height: 3, backgroundColor: colors.line }}>
+    <View style={{ height: 3, width: `${Math.min(1, ratio) * 100}%`, backgroundColor: colors.accent }} />
+  </View>
+}
+
+export function Scale({ ratio, left, right, compact = false }: { ratio: number; left: string; right: string; compact?: boolean }) {
   const index = Math.floor(Math.min(1, ratio) * 50)
-  return <View style={{ gap: 8 }} accessibilityRole="progressbar"
+  const scale = compact ? 0.5 : 1
+  return <View style={{ gap: compact ? 5 : 8 }} accessibilityRole="progressbar" accessibilityLabel={left + ', ' + right}
     accessibilityValue={{ min: 0, max: 100, now: Math.min(100, Math.round(ratio * 100)) }}>
-    <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', height: 28 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', height: 28 * scale }}>
       {Array.from({ length: 51 }, (_, i) => <View key={i} style={{
-        width: index === i ? 3 : 2, height: i === index ? 28 : i % 5 ? 10 : 20,
+        width: index === i ? 3 : 2, height: (i === index ? 28 : i % 5 ? 10 : 20) * scale,
         backgroundColor: i <= index ? colors.accent : i % 5 ? colors.line : colors.muted,
       }} />)}
     </View>
     <View style={s.spread}>
-      <Text style={s.label}>{left}</Text>
+      <Text style={[s.label, { flexShrink: 1 }]}>{left}</Text>
       <Text style={[s.label, { color: colors.ink }]}>{right}</Text>
     </View>
   </View>
