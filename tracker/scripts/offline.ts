@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 
 const urls = [...new Bun.Glob('**/*').scanSync({cwd:'dist', onlyFiles:true})]
-  .filter(path => !path.endsWith('.map') && !path.endsWith('.mp4') && path !== 'sw.js' && path !== 'share.png')
+  .filter(path => !path.endsWith('.map') && path !== 'sw.js' && path !== 'share.png')
   .sort().map(path => '/' + path)
 const worker = readFileSync('scripts/worker.js', 'utf8')
 const hash = createHash('sha256').update(worker)

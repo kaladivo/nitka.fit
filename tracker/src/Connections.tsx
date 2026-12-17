@@ -3,7 +3,6 @@ import { Linking, ScrollView, Text, View } from 'react-native'
 import type { Connection, ProfileStore } from '../../shared/types'
 import { downloadPlugin } from './export'
 import { isConsent } from './platform'
-import SetupVideo from './SetupVideo'
 import { Action, colors, Field, fonts, Icon, Mark, Page, Row, styles, Tap } from './ui'
 import {
   checkStatus, decide, disconnect, getConsent, providers, service,
@@ -178,10 +177,7 @@ function Settings({ store, onClose }: Props) {
 
   if (exploring) return <Explorer viewerKey={store.viewerKey} back={() => setExploring(false)} />
   return <Sheet onClose={onClose}>
-    <View style={{ gap: 8 }}>
-      <Text accessibilityRole="header" style={styles.title}>Connections</Text>
-      <Row title="Protocol explorer" icon="book-open" detail="View your Evolu record with a read-only key" onPress={() => setExploring(true)} />
-    </View>
+    <Text accessibilityRole="header" style={styles.title}>Connections</Text>
     <Text style={styles.body}>Plan your week with an assistant. It can read and update your full fitness record after you approve access here.</Text>
     {links.length > 0 && <View>
       <Text style={styles.label}>Your assistants</Text>
@@ -190,7 +186,6 @@ function Settings({ store, onClose }: Props) {
     {!!error && <Text accessibilityRole="alert" style={styles.hint}>{error}</Text>}
     <View style={{ gap: 8 }}>
       <Action title="Download ChatGPT plugin" icon="download" onPress={download} />
-      <SetupVideo />
       <Text style={styles.detail}>In ChatGPT on the web, choose Plugins → Add ZIP file and select nitka-plugin.zip. Install and connect the plugin, then choose Allow ChatGPT in the browser you use for Nitka.</Text>
       <Tap label="Open ChatGPT Plugins" onPress={() => launch('ChatGPT')} style={{ ...styles.row, minHeight: 44, gap: 8 }}>
         <Text style={styles.strong}>Open ChatGPT Plugins</Text>
@@ -198,6 +193,7 @@ function Settings({ store, onClose }: Props) {
       </Tap>
     </View>
     <View>
+      <Row title="Protocol explorer" icon="book-open" detail="View your Evolu record with a read-only key" onPress={() => setExploring(true)} />
       <Row title="Manual setup" expanded={manualOpen} onPress={() => setManualOpen(!manualOpen)} />
       {manualOpen && (['ChatGPT', 'Claude'] as const).map(name => <View key={name}>
         <Row title={'Connect ' + name} icon="plus" expanded={provider === name}
