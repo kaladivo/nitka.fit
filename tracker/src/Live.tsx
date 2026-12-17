@@ -3,7 +3,7 @@ import { Text, View } from 'react-native'
 import type { Session } from '../../shared/types'
 import { nameOf, setText, target } from './record'
 import { Action, Field, Page, styles as s, useDesktop } from './ui'
-import type { Controls } from './live/Frame'
+import { CancelSession, type Controls } from './live/Frame'
 import { clock, isStrength, numeric, running, seconds, steps, toggleTimer, update } from './live/model'
 import Strength from './live/Strength'
 import Timer from './live/Timer'
@@ -100,6 +100,7 @@ function Review({ controls, finishing, distance, quiet, back }: {
   const actions = <>
     {!!error && <Text accessibilityRole="alert" style={s.hint}>{error}</Text>}
     <Action title={finishing ? 'Complete session' : 'Save readings'} icon="check" onPress={submit} />
+    {finishing && <CancelSession controls={controls} />}
   </>
   return <Page title={finishing ? 'Finish session' : 'Edit readings'} desktopWidth={1080} label={nameOf(activity)} onBack={back}
     footer={!desktop && actions}>

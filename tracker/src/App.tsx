@@ -225,8 +225,12 @@ function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
         <Action title="Go back" onPress={back} />
       </View>
       const { activity, session } = current
+      function removeSession() {
+        save({ ...record, sessions: record.sessions.filter(s => s.id !== session?.id) })
+        back()
+      }
       if (screen.kind === 'live' && session) return <Live activity={activity} session={session} record={record}
-        save={saveSession} onClose={back} />
+        save={saveSession} discard={removeSession} onClose={back} />
       return <Preview entry={current} onBack={back} edit={() => setScreen({ kind: 'plan', initial: activity })}
         start={() => {
           const active: Session = session ?? {
@@ -241,10 +245,7 @@ function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
           saveSession({version: 1, id: id(), activity: activity.activity, status: 'skipped', plannedActivityId: activity.id})
           close()
         }}
-        undo={() => {
-          save({ ...record, sessions: record.sessions.filter(s => s.id !== session?.id) })
-          back()
-        }} />
+        undo={removeSession} />
     }
     if (tab === 'Record') return <RecordBook record={record} entries={all} save={save} open={show}
       page={screen?.kind === 'record' ? screen.page : undefined} navigate={recordPage} />

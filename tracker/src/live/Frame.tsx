@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react'
-import { ScrollView, Text, useWindowDimensions, View } from 'react-native'
+import { useState, type ReactNode } from 'react'
+import { Modal, ScrollView, Text, useWindowDimensions, View } from 'react-native'
 import type { Activity, FitnessRecord, Session } from '../../../shared/types'
 import { Action, colors, Icon, styles as s, Tap, useDesktop } from '../ui'
 import { clock, running, toggleTimer, type LiveSession } from './model'
@@ -12,6 +12,28 @@ export interface Controls {
   onClose: () => void
   elapsed: number
   finish: () => void
+  discard: () => void
+}
+
+export function CancelSession({ controls, compact }: { controls: Controls; compact?: boolean }) {
+  const [confirm, setConfirm] = useState(false)
+  const keep = () => setConfirm(false)
+  return <>
+    <Tap label="Cancel session" onPress={() => setConfirm(true)} style={{ ...s.row, ...s.touch, gap: 7 }}>
+      <Icon name="trash-2" size={18} color={colors.warning} />
+      {!compact && <Text style={[s.strong, { color: colors.warning }]}>Cancel session</Text>}
+    </Tap>
+    {confirm && <Modal transparent accessibilityLabel="Discard session?" onRequestClose={keep}>
+      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.4)', justifyContent: 'center', padding: 18 }}>
+        <View style={{ width: '100%', maxWidth: 420, alignSelf: 'center', backgroundColor: colors.bg, borderRadius: 16, padding: 22, gap: 16 }}>
+          <Text accessibilityRole="header" style={s.heading}>Discard session?</Text>
+          <Text style={s.body}>This removes the session and its progress from all synced devices. Your plan stays the same.</Text>
+          <Action title="Keep session" onPress={keep} />
+          <Action title="Discard session" tone="outline" icon="trash-2" onPress={controls.discard} />
+        </View>
+      </View>
+    </Modal>}
+  </>
 }
 
 export function Frame({ controls, children, action, sidebar, timer = false }: {
@@ -20,22 +42,24 @@ export function Frame({ controls, children, action, sidebar, timer = false }: {
   const { session, onClose, save, elapsed, finish } = controls
   const desktop = useDesktop()
   const active = running(session)
-  const compact = useWindowDimensions().height <= 700 && (desktop ? !timer : !!action)
+  const { width, height } = useWindowDimensions()
+  const compact = height <= 700 && (desktop ? !timer : !!action)
   const toggle = () => save(toggleTimer(session))
   const button = active && action ? action : <Action title={active ? 'Pause' : 'Resume'} icon={active ? 'pause' : 'play'} onPress={toggle} />
   return <View style={[{ flex: 1, paddingHorizontal: 22, paddingVertical: compact ? 12 : 20 },
     desktop && { width: '100%', maxWidth: 1160, alignSelf: 'center', paddingHorizontal: 40 }]}>
     <View style={[s.spread, s.rule, { paddingBottom: 10 }]}>
-      <View style={s.row}>
+      <View style={[s.row, !desktop && { gap: 2 }]}>
         <Tap label="Minimize session" onPress={onClose} style={{ ...s.touch, marginLeft: -9 }}>
           <Icon name={desktop ? 'arrow-left' : 'chevron-down'} size={25} />
         </Tap>
         <View style={[s.row, { gap: 7 }]}>
           <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: active ? colors.accent : colors.muted }} />
-          <Text style={[s.label, { color: colors.ink }]}>{active ? 'Live' : 'Paused'}{action ? '  ' + clock(elapsed) : ''}</Text>
+          <Text style={[s.label, { color: colors.ink }]}>{active ? 'Live' : 'Paused'}{action && (width < 360 ? '\n' : '  ') + clock(elapsed)}</Text>
         </View>
       </View>
-      <View style={s.row}>
+      <View style={[s.row, { gap: desktop ? 24 : 4 }]}>
+        <CancelSession controls={controls} compact={!desktop} />
         {action && active && <Tap label="Pause" onPress={toggle} style={{ ...s.row, ...s.touch, gap: 6 }}>
           <Icon name="pause" size={19} />
           {desktop && <Text style={s.strong}>Pause</Text>}
