@@ -18,9 +18,10 @@ const kinds = Object.keys(groups) as Group[]
 const first = (data: typeof example) => kinds.find(key => data.counts[key]) ?? 'plans'
 const status = (item: Session) => item.status.replace('_', ' ')
 const title = (text: string) => text[0].toUpperCase() + text.slice(1)
-const date = (value: string) => new Date(value).toLocaleDateString('en-GB', {
+const calendar = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
 })
+const date = (value: string) => calendar.format(new Date(value))
 
 function Target({ item }: {item: Activity}) {
   return <>
@@ -75,12 +76,31 @@ function SessionDetail({record, session, open}: {record: FitnessRecord; session:
   </>
 }
 
+function label(record: FitnessRecord, group: Group, index: number) {
+  switch (group) {
+    case 'plans': return 'Week of ' + date(record.plans[index].weekStart)
+    case 'sessions': {
+      const session = record.sessions[index]
+      return title(session.activity) + ' · ' + (session.startedAt?.slice(0, 10) ?? 'Skipped') + ' · ' + session.id
+    }
+    case 'notes': {
+      const note = record.notes[index]
+      return date(note.date) + ' · ' + note.id
+    }
+    case 'measurements': {
+      const item = record.measurements[index]
+      return title(item.metric) + ' · ' + item.measuredAt.slice(0, 10) + ' · ' + item.id
+    }
+    default: return groups[group]
+  }
+}
+
 function describe(record: FitnessRecord, group: Group, index: number, open: Open) {
   switch (group) {
     case 'plans': {
       const plan = record.plans[index]
       return {
-        label: 'Week of ' + date(plan.weekStart), raw: plan,
+        raw: plan,
         body: <>
           {plan.title && <h3>{plan.title}</h3>}
           {plan.focus && <p>{plan.focus}</p>}
@@ -101,7 +121,6 @@ function describe(record: FitnessRecord, group: Group, index: number, open: Open
     case 'sessions': {
       const session = record.sessions[index]
       return {
-        label: title(session.activity) + ' · ' + (session.startedAt?.slice(0, 10) ?? 'Skipped') + ' · ' + session.id,
         raw: session, body: <SessionDetail {...{ record, session, open }} />
       }
     }
@@ -109,14 +128,13 @@ function describe(record: FitnessRecord, group: Group, index: number, open: Open
       const note = record.notes[index]
       const { body, author } = readNote(note)
       return {
-        label: date(note.date) + ' · ' + note.id, raw: note.content,
+        raw: note.content,
         body: <>{author && <div class="mono">{author}</div>}<p>{body}</p></>
       }
     }
     case 'measurements': {
       const item = record.measurements[index]
       return {
-        label: title(item.metric) + ' · ' + item.measuredAt.slice(0, 10) + ' · ' + item.id,
         raw: item, body: <>
           <div class="mono">{item.measuredAt}</div>
           <h3>{item.value} {item.unit}</h3>
@@ -126,8 +144,8 @@ function describe(record: FitnessRecord, group: Group, index: number, open: Open
     }
     default:
       return {
-        label: groups[group], raw: record[group],
-        body: <p>{record[group].replace(/^# .+\r?\n/, '').trim() || 'Empty document'}</p>
+        raw: record[group],
+        body: <p>{record[group].replace(/^# (Profile|Goals)\r?\n/i, '').trim() || 'Empty document'}</p>
       }
   }
 }
@@ -207,10 +225,10 @@ function Viewer() {
         <section class="panel" ref={panel} aria-live="polite">
           {group === 'context' ? <Context key={data === example ? 'example' : 'local'} record={data.record}/> : item && <>
             <div class="file-title">
-              {data.counts[group] === 1 ? <h2>{item.label}</h2> :
+              {data.counts[group] === 1 ? <h2>{label(data.record, group, index)}</h2> :
                 <select aria-label={'Choose from ' + groups[group]} value={index} onChange={e => open(group, Number(e.currentTarget.value))}>
                   {Array.from({ length: data.counts[group] }, (_, i) =>
-                    <option value={i}>{describe(data.record, group, i, open).label}</option>)}
+                    <option value={i}>{label(data.record, group, i)}</option>)}
                 </select>}
               <button aria-pressed={source} onClick={() => setSource(!source)}>{source ? 'Show record' : 'View source'}</button>
             </div>

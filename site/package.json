@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "bun run build.ts",
-    "test": "bun test",
+    "test": "bun run build && bun test",
     "check": "tsc --noEmit"
   },
   "dependencies": {

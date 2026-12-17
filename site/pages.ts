@@ -84,7 +84,7 @@ export const viewer = page('Record viewer', `
   <section class="viewer">
     <div class="label mono">Portable fitness record <span class="signal">${version}</span></div>
     <h1>Record viewer</h1>
-    <div id="viewer"><p>Opening the viewer…</p><noscript>Enable JavaScript to inspect files on this device.</noscript></div>
+    <div id="viewer"></div><noscript>Enable JavaScript to inspect files on this device.</noscript>
     <script type="module" src="/viewer.js"></script>
   </section>`, '/explore/')
 
@@ -134,9 +134,11 @@ export function docs(files: Map<string, string>) {
     const table = renderer.table.bind(renderer)
     renderer.table = token => `<div class="scroll">${table(token)}</div>`
     const title = names.get(file)!
+    const markdown = text.replace(/^---\r?\n([\s\S]*?)\r?\n---\r?\n/, (_, metadata) =>
+      '<h1>' + escape(title) + '</h1>\n<pre>' + escape(metadata) + '</pre>\n\n')
     const html = file.endsWith('.json')
       ? `<h1>${title}</h1><pre>${escape(text)}</pre>`
-      : new Marked().parse(text, { renderer, async: false })
+      : new Marked().parse(markdown, { renderer, async: false })
     const nav = linkGroups.map(({label, entries}) => `
       <div><h2 class="mono">${label}</h2>
       ${entries.map(([path, name]) => `<a href="${route(path)}" ${path === file ? 'aria-current="page"' : ''}>${name}</a>`).join('')}
