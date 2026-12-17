@@ -159,7 +159,8 @@ export function oauth(vault: Vault, drain: (id: string) => Promise<void>) {
     if (state && state.length > 2048) return c.json({ error: 'invalid_request' }, 400)
     const fail = (error: string) => c.redirect(callback(redirect, state, { error }))
     if (params.get('response_type') !== 'code') return fail('unsupported_response_type')
-    if (params.has('scope') && params.get('scope') !== scope) return fail('invalid_scope')
+    const requestedScope = params.get('scope')
+    if (requestedScope && requestedScope !== scope) return fail('invalid_scope')
     if (params.has('resource') && params.get('resource') !== resource) return fail('invalid_target')
     const challenge = params.get('code_challenge')
     if (!challenge || !key.safeParse(challenge).success || params.get('code_challenge_method') !== 'S256') {

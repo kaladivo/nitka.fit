@@ -149,9 +149,9 @@ function ConnectionRow({ link, disconnecting, remove }: {
     let closed = false
     let timer: ReturnType<typeof setTimeout>
     const refresh = async () => {
-      clearTimeout(timer)
       const next = await checkStatus(link).catch(() => 'unknown' as const)
       if (closed) return
+      clearTimeout(timer)
       setStatus(next)
       if (next === 'pending') timer = setTimeout(refresh, 4000)
     }

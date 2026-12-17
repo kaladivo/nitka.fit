@@ -77,6 +77,7 @@ export function createApp(vault: Vault, run: typeof withRecord) {
       return c.json({ error: 'invalid_request' }, 415)
     }
     const body = await c.req.json<unknown>()
+    if (!vault.connection(connection.id)) return challenge()
     if (!body || typeof body !== 'object' || Array.isArray(body)) return c.json({ error: 'invalid_request' }, 400)
     const headers = new Headers()
     for (const header of ['Accept', 'Content-Type', 'MCP-Protocol-Version']) {
