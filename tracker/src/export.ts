@@ -1,0 +1,44 @@
+import { strToU8, zipSync } from 'fflate'
+import type { FitnessRecord } from '../../shared/types'
+import { ymd } from './record'
+
+export function archive(record: FitnessRecord) {
+  const files: Record<string, Uint8Array> = {}
+  function put(path: string, contents: string) {
+    if (files[path]) throw new Error('Duplicate export path')
+    files[path] = strToU8(contents)
+  }
+  function json(item: object) {
+    return JSON.stringify({ ...item, $schema: undefined }, null, 2)
+  }
+  function fileId(value: string) {
+    if (/[\\/\x00-\x1f]/.test(value)) throw new Error('Invalid record ID')
+    return value
+  }
+  put('PROFILE.md', record.profile)
+  put('GOALS.md', record.goals)
+  for (const note of record.notes) put('notes/' + note.date + '-' + fileId(note.id) + '.md', note.content)
+  const dates = new Map<string, string>()
+  for (const plan of record.plans) {
+    put('plans/' + plan.weekStart + '.json', json(plan))
+    for (const a of plan.activities) dates.set(a.id, a.date)
+  }
+  for (const session of record.sessions) {
+    const date = session.status === 'skipped' ? dates.get(session.plannedActivityId ?? '') : session.startedAt?.slice(0, 10)
+    if (!date) throw new Error('Missing date for a skipped activity')
+    put('sessions/' + date + '-' + fileId(session.id) + '.json', json(session))
+  }
+  for (const measurement of record.measurements) {
+    put('measurements/' + measurement.measuredAt.slice(0, 10) + '-' + fileId(measurement.id) + '.json', json(measurement))
+  }
+  return zipSync(files)
+}
+
+export function download(record: FitnessRecord) {
+  const url = URL.createObjectURL(new Blob([new Uint8Array(archive(record))], { type: 'application/zip' }))
+  const link = document.createElement('a')
+  link.download = 'nitka-' + ymd() + '.zip'
+  link.href = url
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 30_000)
+}

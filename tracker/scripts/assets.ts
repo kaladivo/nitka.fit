@@ -1,5 +1,6 @@
-import { copyFileSync, cpSync } from 'node:fs'
+import { copyFileSync, cpSync, rmSync } from 'node:fs'
 
+rmSync('public/sync', { recursive: true, force: true })
 cpSync('../sync/dist', 'public/sync', { recursive: true })
 const fonts = {
   'inter': '@fontsource-variable/inter/files/inter-latin-wght-normal',

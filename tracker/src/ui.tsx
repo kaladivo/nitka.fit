@@ -37,7 +37,7 @@ export function Icon({ name, size = 21, color = colors.ink }: { name: IconName; 
   return <Feather name={name} size={size} color={color} />
 }
 export function Mark({ size = 56 }: { size?: number }) {
-  return <Image source={require('./mark.webp')} resizeMode="contain" style={{ width: size, height: size }} />
+  return <Image source={require('../../assets/brand/split-app.webp')} resizeMode="contain" style={{ width: size, height: size }} />
 }
 export function Tap({ children, label, onPress, style, disabled, selected }: {
   children: ReactNode; label?: string; onPress: () => void; style?: ViewStyle
