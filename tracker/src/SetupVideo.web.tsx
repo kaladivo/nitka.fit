@@ -55,7 +55,7 @@ export default function SetupVideo() {
       src="/setup.mp4" poster="/setup-poster.webp" style={{ width: '100%', aspectRatio: '4 / 3' }}
       onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onError={() => setFailed(true)} />
     <Tap label={playing ? 'Pause setup video' : 'Play setup video'} onPress={toggle}
-      style={{ ...styles.touch, position: 'absolute', top: 4, right: 4, width: 44 }}>
+      style={{ ...styles.touch, position: 'absolute', top: 4, right: 4, width: 44, borderRadius: 22 }}>
       <View style={{ alignItems: 'center', justifyContent: 'center', width: 32, height: 32, borderRadius: 16, backgroundColor: colors.bg }}>
         <Icon name={playing ? 'pause' : 'play'} size={16} />
       </View>
