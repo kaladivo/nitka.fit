@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Text, TextInput, useWindowDimensions, View } from 'react-native'
 import type { LoggedSet } from '../../../shared/types'
 import { id, nameOf, setText } from '../record'
-import { Action, colors, Field, fonts, Icon, Mark, Page, Row, styles as s, Tap } from '../ui'
+import { Action, colors, Field, fonts, Icon, Mark, Page, Row, styles as s, Tap, useDesktop } from '../ui'
 import { Frame, Progress, Scale, type Controls } from './Frame'
 import { clock, editSet, logSet, nextStep, numeric, previousSets, selectStep, setsFor, steps, swap, update, type Step } from './model'
 
@@ -11,6 +11,7 @@ type Selection = { exercise: number; index: number; set: LoggedSet }
 export default function Strength(controls: Controls) {
   const { activity, record, session, save, finish } = controls
   const [page, setPage] = useState<'log' | 'list' | 'swap' | 'add' | Selection>('log')
+  const desktop = useDesktop()
   const list = steps(activity, session)
   const step = nextStep(list, session)
   const name = step?.name
@@ -28,45 +29,61 @@ export default function Strength(controls: Controls) {
 
   if (typeof page === 'object') return <EditSet controls={controls} item={page} back={back} />
   if (page === 'swap' || page === 'add') return <ChangeExercise controls={controls} step={page === 'swap' ? step : undefined} back={back} />
-  if (page === 'list') return <Page title="Exercises" label={nameOf(activity)} onBack={back}>
-    <View>{list.map(item => <Row key={item.slot} title={item.name} trailing={item.done + '/' + item.sets}
-      detail={prescription(item)} onPress={() => { save(selectStep(session, item)); back() }} />)}</View>
-    <Action title="Add exercise" tone="outline" icon="plus" onPress={() => setPage('add')} />
-    {!!activity.notes && <Text style={s.body}>{activity.notes}</Text>}
-    {!!logged.length && <View><Text style={s.label}>Logged sets · Tap to edit</Text>{history(logged)}</View>}
-  </Page>
-
   const add = () => setPage('add')
-  if (!step) return <Frame controls={controls} action={list.length
+  const exercises = (desktop || page === 'list') && <>
+    <View>{list.map(item => {
+      const current = desktop && item.slot === step?.slot
+      return <View key={item.slot} style={current && { borderLeftWidth: 3, borderLeftColor: colors.accent, paddingLeft: 12 }}>
+        <Row title={item.name} trailing={item.done + '/' + item.sets}
+          detail={prescription(item)} onPress={() => { save(selectStep(session, item)); back() }} />
+      </View>
+    })}</View>
+    {(!!list.length || !desktop) && <Action title="Add exercise" tone="outline" icon="plus" onPress={add} />}
+    {!!activity.notes && <Text style={s.body}>{activity.notes}</Text>}
+    {!!logged.length && <View>
+      <Text style={s.label}>Logged sets · {desktop ? 'Select' : 'Tap'} to edit</Text>
+      {history(desktop ? logged.slice().reverse() : logged)}
+    </View>}
+  </>
+  if (page === 'list') return <Page title="Exercises" label={nameOf(activity)} onBack={back}>
+    {exercises}
+  </Page>
+  const sidebar = desktop && !!(list.length || logged.length || activity.notes) && <>
+    <Text style={s.heading}>{nameOf(activity)}</Text>
+    {exercises}
+  </>
+  if (!step) return <Frame controls={controls} sidebar={sidebar} action={list.length
     ? <Action title="Finish session" icon="check" onPress={finish} />
     : <Action title="Add exercise" icon="plus" onPress={add} />}>
     <View style={s.spread}>
       <Text style={[s.title, s.grow]}>{list.length ? 'All sets logged' : nameOf(activity)}</Text>
       <Mark size={65} />
     </View>
-    {list.length ? <>
+    {desktop && !!list.length && <Scale left="Complete" right={done + '/' + total + ' sets'} ratio={1} />}
+    {!desktop && list.length ? <>
       <Row title="Exercises" detail={done + ' of ' + total + ' sets complete'} onPress={openList} />
       <Action title="Add exercise" icon="plus" tone="outline" onPress={add} />
-    </> : !logged.length && <Text style={s.body}>Add your first exercise to start logging sets.</Text>}
-    {!!logged.length && <View><Text style={s.label}>Logged sets · Tap to edit</Text>{history(logged)}</View>}
+    </> : !list.length && !logged.length && <Text style={s.body}>Add your first exercise to start logging sets.</Text>}
+    {!desktop && !!logged.length && <View><Text style={s.label}>Logged sets · Tap to edit</Text>{history(logged)}</View>}
   </Frame>
 
   const recent = setsFor(session, step.name)
   const prior = previous[recent.length] ?? previous.at(-1)
   const reference = recent.at(-1) ?? prior
+  const swapAction = <Tap label="Swap exercise" onPress={() => setPage('swap')} style={{ ...s.row, gap: 7, minHeight: 44 }}>
+    <Icon name="repeat" size={17} /><Text style={s.strong}>Swap</Text>
+  </Tap>
   return <Entry key={JSON.stringify([step.slot, step.name, logged.length])}
-    controls={controls} step={step} done={done} total={total} prior={prior} reference={reference}
+    controls={controls} sidebar={sidebar} swapAction={swapAction} step={step} done={done} total={total} prior={prior} reference={reference}
     onSubmit={set => save(logSet(session, list, step, set))}>
-    <View style={s.spread}>
+    {!desktop && <View style={s.spread}>
       <Tap label="Exercises" onPress={openList} style={{ ...s.row, gap: 7, minHeight: 44 }}>
         <Icon name="list" size={18} />
         <Text style={s.strong}>Exercises</Text>
       </Tap>
-      <Tap label="Swap exercise" onPress={() => setPage('swap')} style={{ ...s.row, gap: 7, minHeight: 44 }}>
-        <Icon name="repeat" size={17} /><Text style={s.strong}>Swap</Text>
-      </Tap>
-    </View>
-    {!!logged.length && <View><Text style={s.label}>Last set · Tap to edit</Text>{history(logged.slice(-1))}</View>}
+      {swapAction}
+    </View>}
+    {!desktop && !!logged.length && <View><Text style={s.label}>Last set · Tap to edit</Text>{history(logged.slice(-1))}</View>}
   </Entry>
 }
 
@@ -78,9 +95,9 @@ function prescription(step: Step) {
   ].filter(Boolean).join(' · ')
 }
 
-function Entry({ controls, step, done, total, prior, reference, onSubmit, children }: {
+function Entry({ controls, step, done, total, prior, reference, onSubmit, sidebar, swapAction, children }: {
   controls: Controls; step: Step; done: number; total: number; prior?: LoggedSet; reference?: LoggedSet
-  onSubmit: (set: LoggedSet) => void; children: React.ReactNode
+  onSubmit: (set: LoggedSet) => void; sidebar: React.ReactNode; swapAction: React.ReactNode; children: React.ReactNode
 }) {
   const { session, save, elapsed } = controls
   const form = useSetForm({
@@ -91,7 +108,8 @@ function Entry({ controls, step, done, total, prior, reference, onSubmit, childr
   const rest = end - elapsed
   const restDuration = end - (session.nitkaLive?.restStart ?? elapsed)
   const { width, height } = useWindowDimensions()
-  const compact = (width <= 430 || height <= 700) && step.name.length > 12
+  const desktop = useDesktop()
+  const compact = !desktop && (width <= 430 || height <= 700) && step.name.length > 12
   const label = form.values.isWarmup ? 'Warm-up' : step.done >= step.sets ? 'Extra set' : 'Set ' + (step.done + 1) + ' of ' + step.sets
   const changeRest = (restEnd: number) => save(update(session, {}, { restEnd }))
   const action = <View style={{ gap: 8 }}>
@@ -112,15 +130,18 @@ function Entry({ controls, step, done, total, prior, reference, onSubmit, childr
       onPress={() => onSubmit({ ...form.values, id: id() })} />
   </View>
 
-  return <Frame controls={controls} action={action}>
+  return <Frame controls={controls} sidebar={sidebar} action={action}>
     <View style={{ gap: 9 }}>
-      <Scale compact ratio={done / total} left={step.superset ? 'Superset ' + step.superset + '  /  ' + label : label}
+      <Scale compact={!desktop} ratio={done / total} left={step.superset ? 'Superset ' + step.superset + '  /  ' + label : label}
         right={done + '/' + total + ' sets'} />
       <View style={s.spread}>
-        <Text accessibilityRole="header" style={[s.title, s.grow, compact && { fontSize: 32, lineHeight: 34 }]}>{step.name}</Text>
+        <Text accessibilityRole="header" style={[s.title, s.grow, desktop && s.desktopTitle, compact && { fontSize: 32, lineHeight: 34 }]}>{step.name}</Text>
         <Mark size={compact ? 42 : 60} />
       </View>
-      <Text style={s.strong}>{prescription(step)}</Text>
+      <View style={s.spread}>
+        <Text style={[s.strong, {flexShrink: 1}]}>{prescription(step)}</Text>
+        {desktop && swapAction}
+      </View>
       {step.name !== step.planned && <Text style={s.detail}>In place of {step.planned}</Text>}
       {!!step.notes && <Text style={s.detail}>{step.notes}</Text>}
     </View>

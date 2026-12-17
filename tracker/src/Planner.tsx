@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Text, View } from 'react-native'
 import type { Activity, Exercise } from '../../shared/types'
-import { Action, colors, Field, Icon, Page, styles, Tap, type IconName } from './ui'
-import { id, nameOf, ymd } from './record'
+import { Action, colors, Field, Icon, Page, styles, Tap, useDesktop, type IconName } from './ui'
+import { dateText, id, nameOf, ymd } from './record'
+import Calendar from './Calendar'
 import DateField from './DateField'
 
 const kinds = [
@@ -49,23 +50,28 @@ function exercise(d: Draft, index: number): Exercise {
 function ExerciseForm({ item, index, change, remove }: {
   item: Draft; index: number; change: (item: Draft) => void; remove: () => void
 }) {
+  const desktop = useDesktop()
   const [advanced, setAdvanced] = useState(Boolean(item.superset || item.rir || item.notes))
   function input(key: keyof Omit<Draft, 'original' | 'key'>) {
     return { value: item[key], onChangeText: (value: string) => change({ ...item, [key]: value }) }
   }
+  const trash = <Tap label={'Remove exercise ' + (index + 1)} style={{ ...styles.touch, height: 49 }} onPress={remove}>
+    <Icon name="trash-2" size={18} color={colors.muted} />
+  </Tap>
   return <View style={{ gap: 10, paddingTop: 14, borderTopColor: colors.line, borderTopWidth: 1 }}>
-    <View style={[styles.row, { alignItems: 'flex-end', gap: 6 }]}>
-      <View style={styles.grow}>
-        <Field label={'Exercise ' + (index + 1)} accessibilityLabel="Exercise name" placeholder="Bench press" {...input('name')} />
+    <View style={desktop ? [styles.row, { alignItems: 'flex-end' }] : { gap: 10 }}>
+      <View style={[styles.row, { alignItems: 'flex-end', gap: 6 }, desktop && styles.grow]}>
+        <View style={styles.grow}>
+          <Field label={'Exercise ' + (index + 1)} accessibilityLabel="Exercise name" placeholder="Bench press" {...input('name')} />
+        </View>
+        {!desktop && trash}
       </View>
-      <Tap label={'Remove exercise ' + (index + 1)} style={{ ...styles.touch, height: 49 }} onPress={remove}>
-        <Icon name="trash-2" size={18} color={colors.muted} />
-      </Tap>
-    </View>
-    <View style={styles.row}>
-      <View style={styles.grow}><Field label="Sets" inputMode="numeric" {...input('sets')} /></View>
-      <View style={styles.grow}><Field label="Reps" placeholder="8-12" {...input('reps')} /></View>
-      <View style={styles.grow}><Field label="Rest (s)" inputMode="numeric" {...input('rest')} /></View>
+      <View style={[styles.row, desktop && { width: 252 }]}>
+        <View style={styles.grow}><Field label="Sets" inputMode="numeric" {...input('sets')} /></View>
+        <View style={styles.grow}><Field label="Reps" placeholder="8-12" {...input('reps')} /></View>
+        <View style={styles.grow}><Field label="Rest (s)" inputMode="numeric" {...input('rest')} /></View>
+      </View>
+      {desktop && trash}
     </View>
     <Tap style={{ ...styles.row, minHeight: 44, gap: 7 }} onPress={() => setAdvanced(!advanced)}>
       <Icon name={advanced ? 'minus' : 'plus'} size={16} /><Text style={styles.detail}>Superset, RIR and cues</Text>
@@ -85,6 +91,7 @@ export default function Planner({ date, initial, onBack, onSave }: {
   date: string; initial?: Activity; onBack: () => void
   onSave: (item: Activity, count: number, interval: number) => void
 }) {
+  const desktop = useDesktop()
   const [kind, setKind] = useState(initial?.activity ?? '')
   const [custom, setCustom] = useState('')
   const [title, setTitle] = useState(initial?.title ?? '')
@@ -118,22 +125,22 @@ export default function Planner({ date, initial, onBack, onSave }: {
     }
   }
 
-  if (!kind) return <Page title="Add activity" label="Plan" onBack={onBack}>
-    <View>{kinds.map(([key, title, icon]) =>
-      <Tap key={key} label={title} onPress={() => {
-        setKind(key)
-        setMinutes(key === 'meditation' ? '20' : '')
-        setKm(key === 'running' ? '5' : '')
-      }} style={{ ...styles.row, ...styles.rule, minHeight: 82, gap: 17 }}>
-        <Icon name={icon} size={24} />
-        <Text style={[styles.heading, styles.grow]}>{title}</Text>
-        <Icon name="chevron-right" size={18} color={colors.muted} />
-      </Tap>)}</View>
+  if (!kind) return <Page title="Add activity" label={desktop ? dateText(when) : 'Plan'} onBack={onBack} desktopWidth={1060}>
+    <View style={desktop && styles.columns}>
+      <View style={desktop && styles.grow}>{kinds.map(([key, title, icon]) =>
+        <Tap key={key} label={title} onPress={() => {
+          setKind(key)
+          setMinutes(key === 'meditation' ? '20' : '')
+          setKm(key === 'running' ? '5' : '')
+        }} style={{ ...styles.row, ...styles.rule, minHeight: 82, gap: 17 }}>
+          <Icon name={icon} size={24} />
+          <Text style={[styles.heading, styles.grow]}>{title}</Text>
+          <Icon name="chevron-right" size={18} color={colors.muted} />
+        </Tap>)}</View>
+      {desktop && <View style={styles.aside}><Calendar date={when} select={setWhen} entries={[]} /></View>}
+    </View>
   </Page>
-  return <Page title={initial ? 'Edit activity' : kind} label={initial ? nameOf(initial) : 'New activity'}
-    onBack={initial ? onBack : () => { setKind(''); setError('') }}
-    footer={<>{!!error && <Text accessibilityRole="alert" style={styles.hint}>{error}</Text>}
-      <Action title={initial ? 'Save changes' : 'Add to plan'} onPress={save} icon="check" /></>}>
+  const basics = <>
     {kind === 'other' && !initial && <Field label="Activity type" value={custom} onChangeText={setCustom} placeholder="Cycling, yoga, swimming…" />}
     <View style={[styles.row, { flexWrap: 'wrap' }]}>
       <View style={{ flexBasis: 140, flexGrow: 1 }}>
@@ -144,25 +151,41 @@ export default function Planner({ date, initial, onBack, onSave }: {
         <DateField value={when} onChange={setWhen} />
       </View>
     </View>
-    {strength && <>
-      {exercises.map((item, index) => <ExerciseForm key={item.key} item={item} index={index}
-        change={next => setExercises(exercises.map(x => x === item ? next : x))}
-        remove={() => setExercises(exercises.filter(x => x !== item))} />)}
-      <Action title="Add exercise" icon="plus" tone="outline" onPress={() => setExercises([...exercises, draft()])} />
-    </>}
-    <View style={styles.row}>
-      {distance && <View style={styles.grow}><Field label="Distance (km)" inputMode="decimal" value={km} onChangeText={setKm} placeholder="Optional" /></View>}
-      <View style={styles.grow}><Field label="Time (min)" inputMode="decimal" value={minutes} onChangeText={setMinutes} placeholder="Optional" /></View>
-    </View>
-    {!initial && <View style={{gap: 10}}>
-      <Text style={styles.label}>Repeat</Text>
-      <View style={styles.row}>{([0, 1, 7]).map((n, i) => <Tap key={n} onPress={() => setRepeat(n)}
-        selected={repeat === n} style={{ ...styles.grow, ...styles.touch, borderWidth: 1, borderColor: colors.line,
-          borderRadius: 9, backgroundColor: repeat === n ? colors.ink : 'transparent' }}>
-        <Text style={[styles.detail, { color: repeat === n ? colors.bg : colors.ink }]}>{['Once', 'Daily', 'Weekly'][i]}</Text>
-      </Tap>)}</View>
-      {!!repeat && <Field label="Occurrences including this one" value={count} inputMode="numeric" onChangeText={setCount} />}
-    </View>}
-    <Field label="Notes" value={notes} onChangeText={setNotes} placeholder="Anything to remember?" multiline />
+  </>
+  const movements = strength && <>
+    {exercises.map((item, index) => <ExerciseForm key={item.key} item={item} index={index}
+      change={next => setExercises(exercises.map(x => x === item ? next : x))}
+      remove={() => setExercises(exercises.filter(x => x !== item))} />)}
+    <Action title="Add exercise" icon="plus" tone="outline" onPress={() => setExercises([...exercises, draft()])} />
+  </>
+  const targets = <View style={styles.row}>
+    {distance && <View style={styles.grow}><Field label="Distance (km)" inputMode="decimal" value={km} onChangeText={setKm} placeholder="Optional" /></View>}
+    <View style={styles.grow}><Field label="Time (min)" inputMode="decimal" value={minutes} onChangeText={setMinutes} placeholder="Optional" /></View>
+  </View>
+  const repetition = !initial && <View style={{gap: 10}}>
+    <Text style={styles.label}>Repeat</Text>
+    <View style={styles.row}>{([0, 1, 7]).map((n, i) => <Tap key={n} onPress={() => setRepeat(n)}
+      selected={repeat === n} style={{ ...styles.grow, ...styles.touch, borderWidth: 1, borderColor: colors.line,
+        borderRadius: 9, backgroundColor: repeat === n ? colors.ink : 'transparent' }}>
+      <Text style={[styles.detail, { color: repeat === n ? colors.bg : colors.ink }]}>{['Once', 'Daily', 'Weekly'][i]}</Text>
+    </Tap>)}</View>
+    {!!repeat && <Field label="Occurrences including this one" value={count} inputMode="numeric" onChangeText={setCount} />}
+  </View>
+  const memo = <Field label="Notes" value={notes} onChangeText={setNotes} placeholder="Anything to remember?" multiline />
+  return <Page title={initial ? 'Edit activity' : kind} label={initial ? nameOf(initial) : 'New activity'}
+    desktopWidth={1160} onBack={initial ? onBack : () => { setKind(''); setError('') }}
+    footer={<>{!!error && <Text accessibilityRole="alert" style={styles.hint}>{error}</Text>}
+      <Action title={initial ? 'Save changes' : 'Add to plan'} onPress={save} icon="check" /></>}>
+    {desktop ? <View style={styles.columns}>
+      <View style={[strength ? styles.aside : styles.grow, { gap: 20 }]}>
+        {basics}
+        {strength && targets}
+        {repetition}
+        {strength && memo}
+      </View>
+      <View style={[styles.grow, { gap: 20 }]}>
+        {strength ? movements : <>{targets}{memo}</>}
+      </View>
+    </View> : <>{basics}{movements}{targets}{repetition}{memo}</>}
   </Page>
 }

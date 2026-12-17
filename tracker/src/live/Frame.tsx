@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { ScrollView, Text, useWindowDimensions, View } from 'react-native'
 import type { Activity, FitnessRecord, Session } from '../../../shared/types'
-import { Action, colors, Icon, styles as s, Tap } from '../ui'
+import { Action, colors, Icon, styles as s, Tap, useDesktop } from '../ui'
 import { clock, running, toggleTimer, type LiveSession } from './model'
 
 export interface Controls {
@@ -14,16 +14,21 @@ export interface Controls {
   finish: () => void
 }
 
-export function Frame({ controls, children, action }: { controls: Controls; children: ReactNode; action?: ReactNode }) {
+export function Frame({ controls, children, action, sidebar }: {
+  controls: Controls; children: ReactNode; action?: ReactNode; sidebar?: ReactNode
+}) {
   const { session, onClose, save, elapsed, finish } = controls
+  const desktop = useDesktop()
   const active = running(session)
   const compact = useWindowDimensions().height <= 700 && !!action
   const toggle = () => save(toggleTimer(session))
-  return <View style={{ flex: 1, paddingHorizontal: 22, paddingVertical: compact ? 12 : 20 }}>
+  const button = active && action ? action : <Action title={active ? 'Pause' : 'Resume'} icon={active ? 'pause' : 'play'} onPress={toggle} />
+  return <View style={[{ flex: 1, paddingHorizontal: 22, paddingVertical: compact ? 12 : 20 },
+    desktop && { width: '100%', maxWidth: 1160, alignSelf: 'center', paddingHorizontal: 40 }]}>
     <View style={[s.spread, s.rule, { paddingBottom: 10 }]}>
       <View style={s.row}>
         <Tap label="Minimize session" onPress={onClose} style={{ ...s.touch, marginLeft: -9 }}>
-          <Icon name="chevron-down" size={25} />
+          <Icon name={desktop ? 'arrow-left' : 'chevron-down'} size={25} />
         </Tap>
         <View style={[s.row, { gap: 7 }]}>
           <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: active ? colors.accent : colors.muted }} />
@@ -35,13 +40,21 @@ export function Frame({ controls, children, action }: { controls: Controls; chil
         <Tap label="Finish" onPress={finish} style={s.touch}><Text style={s.strong}>Finish</Text></Tap>
       </View>
     </View>
-    <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
-      contentContainerStyle={{ flexGrow: 1, paddingVertical: compact ? 12 : 22, gap: compact ? 14 : 20 }}>
-      {children}
-    </ScrollView>
-    <View style={{ paddingTop: 10 }}>
-      {active && action ? action : <Action title={active ? 'Pause' : 'Resume'} icon={active ? 'pause' : 'play'} onPress={toggle} />}
+    <View style={[s.grow, desktop && { flexDirection: 'row', gap: 42, marginTop: compact ? 18 : 32 }]}>
+      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={desktop} style={s.grow}
+        contentContainerStyle={[{ flexGrow: 1, paddingVertical: compact ? 12 : 22, gap: compact ? 14 : 20 },
+          desktop && { paddingVertical: 6, paddingHorizontal: 4, justifyContent: 'center', gap: compact ? 18 : 28 },
+          desktop && !sidebar && { width: '100%', maxWidth: 740, alignSelf: 'center' }]}>
+        {children}
+        {desktop && <View style={(!sidebar || !action) && { width: 280, alignSelf: sidebar ? 'flex-start' : 'center' }}>{button}</View>}
+      </ScrollView>
+      {desktop && sidebar && <ScrollView keyboardShouldPersistTaps="handled"
+        style={{ flexGrow: 0, width: '40%', borderLeftWidth: 1, borderLeftColor: colors.line }}
+        contentContainerStyle={{ flexGrow: 1, gap: 22, paddingLeft: 38, paddingRight: 8, paddingVertical: 6 }}>
+        {sidebar}
+      </ScrollView>}
     </View>
+    {!desktop && <View style={{ paddingTop: 10 }}>{button}</View>}
   </View>
 }
 

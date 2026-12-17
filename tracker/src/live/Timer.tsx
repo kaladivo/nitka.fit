@@ -1,7 +1,7 @@
 import { useEffectEvent, useLayoutEffect, useState } from 'react'
 import { Platform, Text, useWindowDimensions, View } from 'react-native'
 import { nameOf } from '../record'
-import { Action, colors, fonts, Icon, Mark, styles as s, Tap } from '../ui'
+import { Action, colors, fonts, Icon, Mark, styles as s, Tap, useDesktop } from '../ui'
 import { Frame, Progress, Scale, type Controls } from './Frame'
 import { clock, running, update } from './model'
 import { watchDistance } from './gps'
@@ -9,11 +9,12 @@ import { watchDistance } from './gps'
 type GpsSwitch = [boolean, (enabled: boolean) => void]
 
 function Reading({ label, value, unit }: { label: string; value: string; unit?: string }) {
-  return <View style={[s.grow, { gap: 3 }]}>
+  const desktop = useDesktop()
+  return <View style={desktop ? [s.spread, s.rule, { paddingVertical: 13 }] : [s.grow, { gap: 3 }]}>
     <Text style={s.label}>{label}</Text>
     <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
       <Text style={{ fontFamily: fonts.display, fontVariant: ['tabular-nums'], fontWeight: '600',
-        fontSize: value.length > 5 ? 26 : 34, color: colors.ink }}>{value}</Text>
+        fontSize: desktop ? 46 : value.length > 5 ? 26 : 34, color: colors.ink }}>{value}</Text>
       {!!unit && <Text style={s.detail}>{unit}</Text>}
     </View>
   </View>
@@ -23,25 +24,46 @@ export default function Timer({ controls, distance, quiet, gps, edit }: {
   controls: Controls; distance: boolean; quiet: boolean; gps: GpsSwitch; edit: () => void
 }) {
   const { activity, session, elapsed } = controls
-  const width = Math.min(useWindowDimensions().width, 580) - 44
+  const desktop = useDesktop()
+  const viewport = useWindowDimensions().width
+  const centered = desktop && !distance
+  const width = desktop ? centered ? 720 : (Math.min(viewport, 1160) - 80) * 0.6 - 50 : Math.min(viewport, 580) - 44
   const target = Math.round((activity.targetMinutes ?? 0) * 60)
   const remaining = target - elapsed
   const km = session.distanceKm ?? 0
   const countdown = !distance && target > 0
   const reached = countdown && remaining <= 0
   const value = distance ? km.toFixed(2) : clock(countdown ? Math.max(0, remaining) : elapsed)
-  const size = Math.floor(Math.min(148, width * 0.39, (width - (distance ? 66 : 0)) / (value.length * 0.49)))
+  const size = Math.floor(Math.min(desktop ? 208 : 148, width * 0.39, (width - (distance ? 66 : 0)) / (value.length * 0.49)))
   const pace = elapsed && km ? clock(Math.round(elapsed / km)) : '–:––'
   const ratio = activity.targetKm ? km / activity.targetKm : target ? elapsed / target : 0
   const goal = activity.targetKm ? activity.targetKm + ' km' : activity.targetMinutes + ' min'
   const finish = quiet && reached ? <Action title="Finish session" icon="check" onPress={controls.finish} /> : undefined
-  return <Frame controls={controls} action={finish}>
+  const readings = distance && <View style={!desktop && [s.row, s.rule, { paddingBottom: 20 }]}>
+    <Reading label="Time" value={clock(elapsed)} />
+    <Reading label="Pace" value={pace} unit="/km" />
+    <Reading label="Avg HR" value={String(session.avgHr ?? '–')} unit="bpm" />
+  </View>
+  const actions = distance && <View style={{ gap: 10 }}>
+    <Tap label="Edit readings" style={{ ...s.spread, ...s.rule, minHeight: 52 }} onPress={edit}>
+      <View style={s.row}><Icon name="edit-3" size={18} /><Text style={s.strong}>Edit readings</Text></View>
+      {session.rpe != null && <Text style={s.detail}>Effort {session.rpe}/10</Text>}
+      <Icon name="chevron-right" size={18} />
+    </Tap>
+    {Platform.OS === 'web' && <Gps controls={controls} gps={gps} />}
+  </View>
+  const sidebar = distance && <View style={{ flexGrow: 1, justifyContent: 'center', gap: 24 }}>
+    {readings}
+    {actions}
+  </View>
+  return <Frame controls={controls} action={finish} sidebar={sidebar}>
     <View style={s.spread}>
-      <Text accessibilityRole="header" style={[s.grow, s.title]}>{nameOf(activity)}</Text>
-      {!quiet && <Mark size={68} />}
+      <Text accessibilityRole="header" style={[s.grow, s.title, desktop && s.desktopTitle,
+        centered && { textAlign: 'center' }]}>{nameOf(activity)}</Text>
+      {!quiet && !centered && <Mark size={68} />}
     </View>
-    <View style={{ flexGrow: 1, justifyContent: 'center', gap: 24 }}>
-      <View>
+    <View style={{ flexGrow: desktop ? 0 : 1, justifyContent: 'center', gap: 24 }}>
+      <View style={centered && { alignItems: 'center' }}>
         <Text style={s.label}>{distance ? 'Distance' : countdown ? 'Time remaining' : 'Elapsed time'}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 9 }}>
           <Text style={[s.title, { fontSize: size, lineHeight: size * 1.05, fontVariant: ['tabular-nums'], letterSpacing: -size * 0.025 }]}>
@@ -53,24 +75,13 @@ export default function Timer({ controls, distance, quiet, gps, edit }: {
       {!!(activity.targetKm || target) && (quiet
         ? <View style={{ gap: 12 }}>
             <Progress ratio={ratio} />
-            <Text style={s.label}>{remaining > 0 ? goal + ' practice' : clock(elapsed) + ' elapsed'}</Text>
+            <Text style={[s.label, centered && { textAlign: 'center' }]}>{remaining > 0 ? goal + ' practice' : clock(elapsed) + ' elapsed'}</Text>
           </View>
         : <Scale ratio={ratio} left={reached ? clock(elapsed) + ' elapsed' : Math.floor(ratio * 100) + '%'} right={goal + (ratio >= 1 ? ' reached' : ' goal')} />)}
-      {distance && <View style={[s.row, s.rule, { paddingBottom: 20 }]}>
-        <Reading label="Time" value={clock(elapsed)} />
-        <Reading label="Pace" value={pace} unit="/km" />
-        <Reading label="Avg HR" value={String(session.avgHr ?? '–')} unit="bpm" />
-      </View>}
-      {!!activity.notes && <Text style={s.body}>{activity.notes}</Text>}
+      {!desktop && readings}
+      {!!activity.notes && <Text style={[s.body, centered && { textAlign: 'center' }]}>{activity.notes}</Text>}
     </View>
-    {distance && <View style={{ gap: 10 }}>
-      <Tap label="Edit readings" style={{ ...s.spread, ...s.rule, minHeight: 52 }} onPress={edit}>
-        <View style={s.row}><Icon name="edit-3" size={18} /><Text style={s.strong}>Edit readings</Text></View>
-        {session.rpe != null && <Text style={s.detail}>Effort {session.rpe}/10</Text>}
-        <Icon name="chevron-right" size={18} />
-      </Tap>
-      {Platform.OS === 'web' && <Gps controls={controls} gps={gps} />}
-    </View>}
+    {!desktop && actions}
   </Frame>
 }
 

@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Text, View } from 'react-native'
 import type { Session } from '../../shared/types'
-import { nameOf, setText } from './record'
-import { Action, Field, Page, styles as s } from './ui'
+import { nameOf, setText, target } from './record'
+import { Action, Field, Page, styles as s, useDesktop } from './ui'
 import type { Controls } from './live/Frame'
-import { isStrength, numeric, running, seconds, steps, toggleTimer, update } from './live/model'
+import { clock, isStrength, numeric, running, seconds, steps, toggleTimer, update } from './live/model'
 import Strength from './live/Strength'
 import Timer from './live/Timer'
 
@@ -45,6 +45,7 @@ function Review({ controls, finishing, distance, quiet, back }: {
   controls: Controls; finishing: boolean; distance: boolean; quiet: boolean; back: () => void
 }) {
   const { save, onClose, activity, session, elapsed } = controls
+  const desktop = useDesktop()
   const [initial] = useState(session)
   const [km, setKm] = useState(String(session.distanceKm ?? ''))
   const [hr, setHr] = useState(String(session.avgHr ?? ''))
@@ -79,9 +80,7 @@ function Review({ controls, finishing, distance, quiet, back }: {
     else back()
   }
 
-  return <Page title={finishing ? 'Finish session' : 'Edit readings'} label={nameOf(activity)} onBack={back}
-    footer={<>{!!error && <Text accessibilityRole="alert" style={s.hint}>{error}</Text>}
-      <Action title={finishing ? 'Complete session' : 'Save readings'} icon="check" onPress={submit} /></>}>
+  const fields = <>
     {remaining > 0 && <Text style={s.body}>You have {remaining} {remaining === 1 ? 'set' : 'sets'} left. Only logged sets will be saved.</Text>}
     {finishing && <View style={s.row}>
       <View style={s.grow}><Field label="Minutes" keyboardType="number-pad" value={minutes} onChangeText={setMinutes} selectTextOnFocus /></View>
@@ -93,9 +92,24 @@ function Review({ controls, finishing, distance, quiet, back }: {
     </>}
     {!quiet && <Field label="Effort (0–10)" keyboardType="decimal-pad" value={rpe} onChangeText={setRpe} placeholder="Optional" />}
     <Field label="Session notes" multiline value={notes} onChangeText={setNotes} placeholder="Optional" />
-    {session.exercises?.map((result, i) => result.sets.length > 0 && <View key={i} style={{ gap: 5 }}>
-      <Text style={s.strong}>{result.name}</Text>
-      {result.sets.map((set, j) => <Text style={s.detail} key={j}>{setText(set)}</Text>)}
-    </View>)}
+  </>
+  const logged = session.exercises?.map((result, i) => result.sets.length > 0 && <View key={i} style={{ gap: 5 }}>
+    <Text style={s.strong}>{result.name}</Text>
+    {result.sets.map((set, j) => <Text style={s.detail} key={j}>{setText(set)}</Text>)}
+  </View>)
+  return <Page title={finishing ? 'Finish session' : 'Edit readings'} desktopWidth={1080} label={nameOf(activity)} onBack={back}
+    footer={<>{!!error && <Text accessibilityRole="alert" style={s.hint}>{error}</Text>}
+      <Action title={finishing ? 'Complete session' : 'Save readings'} icon="check" onPress={submit} /></>}>
+    {desktop ? <View style={s.columns}>
+      <View style={[s.grow, { gap: 18 }]}>
+        <View style={[s.rule, { paddingBottom: 16, gap: 6 }]}>
+          <Text style={s.label}>{running(session) ? 'Live' : 'Paused'}</Text>
+          <Text style={[s.title, s.desktopTitle, { fontVariant: ['tabular-nums'] }]}>{clock(elapsed)}</Text>
+          {!!target(activity) && <Text style={s.detail}>Planned · {target(activity)}</Text>}
+        </View>
+        {logged}
+      </View>
+      <View style={[s.grow, { gap: 20 }]}>{fields}</View>
+    </View> : <>{fields}{logged}</>}
   </Page>
 }

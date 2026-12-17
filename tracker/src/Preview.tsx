@@ -2,12 +2,11 @@ import { useState } from 'react'
 import { Text, View } from 'react-native'
 import type { Session } from '../../shared/types'
 import { actual, dateText, nameOf, setText, statuses, type Entry } from './record'
-import { Action, Mark, Page, Row, styles } from './ui'
+import { Action, Mark, Page, Row, styles, useDesktop } from './ui'
 
 function Plan({ activity, date, session }: Entry) {
   const { targetKm, targetMinutes, exercises, notes } = activity
   const goal = targetKm ?? targetMinutes
-  if (!goal && !exercises?.length && !notes && activity.date === date) return null
   return <View style={{ gap: 12 }}>
     <Text style={styles.label}>{activity.date === date ? 'Plan' : 'Planned for ' + dateText(activity.date)}</Text>
     {!!goal && <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 7, flexWrap: 'wrap' }}>
@@ -60,20 +59,30 @@ export default function Preview({ entry, onBack, start, edit, skip, undo }: {
   entry: Entry; onBack: () => void; start: () => void; edit: () => void; skip: () => void; undo: () => void
 }) {
   const { activity, session, date } = entry
+  const desktop = useDesktop()
   const [confirm, setConfirm] = useState(false)
   const footer = !session || session.status === 'in_progress'
     ? <Action title={session ? 'Resume session' : 'Start session'} icon="play" onPress={start} />
     : session.status === 'skipped' ? <Action title="Undo skip" icon="rotate-ccw" onPress={undo} /> : null
-  return <Page title={nameOf(activity)} onBack={onBack} label={dateText(date)} footer={footer}>
-    {session && <Result session={session} />}
-    {(!session || session.plannedActivityId) && <Plan {...entry} />}
-    {!session && <View>
-      <Row title="Edit or move" icon="edit-2" onPress={edit} />
-      {confirm ? <View style={{ gap: 12, marginTop: 15 }}>
-        <Text style={styles.body}>Mark this activity as skipped? You can undo it later.</Text>
-        <Action title="Confirm skip" tone="dark" onPress={skip} />
-        <Action title="Cancel" tone="outline" onPress={() => setConfirm(false)} />
-      </View> : <Row title="Skip activity" icon="skip-forward" onPress={() => setConfirm(true)} />}
-    </View>}
+  const options = !session && <View>
+    <Row title="Edit or move" icon="edit-2" onPress={edit} />
+    {confirm ? <View style={{ gap: 12, marginTop: 15 }}>
+      <Text style={styles.body}>Mark this activity as skipped? You can undo it later.</Text>
+      <Action title="Confirm skip" tone="dark" onPress={skip} />
+      <Action title="Cancel" tone="outline" onPress={() => setConfirm(false)} />
+    </View> : <Row title="Skip activity" icon="skip-forward" onPress={() => setConfirm(true)} />}
+  </View>
+  const hasPlan = (!session || session.plannedActivityId) && !!(
+    activity.targetKm || activity.targetMinutes || activity.exercises?.length || activity.notes || activity.date !== date
+  )
+  const split = desktop && hasPlan
+  const result = session && <Result session={session} />
+  const plan = hasPlan && <Plan {...entry} />
+  return <Page title={nameOf(activity)} onBack={onBack} label={dateText(date)} desktopWidth={split ? 1080 : 740}
+    footer={split && !session ? undefined : footer}>
+    {split ? <View style={styles.columns}>
+      <View style={styles.grow}>{result || plan}</View>
+      {session ? <View style={styles.grow}>{plan}</View> : <View style={styles.aside}>{footer}{options}</View>}
+    </View> : <>{result}{plan}{options}</>}
   </Page>
 }
