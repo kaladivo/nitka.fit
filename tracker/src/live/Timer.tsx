@@ -5,6 +5,7 @@ import { Action, colors, fonts, Icon, Mark, styles as s, Tap, useDesktop } from 
 import { Frame, Progress, Scale, type Controls } from './Frame'
 import { clock, running, update } from './model'
 import { watchDistance } from './gps'
+import { keepScreenAwake } from './wakeLock'
 
 type GpsSwitch = [boolean, (enabled: boolean) => void]
 
@@ -33,6 +34,11 @@ export default function Timer({ controls, distance, quiet, gps, edit }: {
   const km = session.distanceKm ?? 0
   const countdown = !distance && target > 0
   const reached = countdown && remaining <= 0
+  const meditating = quiet && running(session) && !reached
+  useLayoutEffect(() => {
+    if (meditating && Platform.OS === 'web') return keepScreenAwake(navigator.wakeLock, document)
+  }, [meditating])
+
   const value = distance ? km.toFixed(2) : clock(countdown ? Math.max(0, remaining) : elapsed)
   const size = Math.floor(Math.min(desktop ? 208 : 148, width * 0.39, (width - (distance ? 66 : 0)) / (value.length * 0.49)))
   const pace = elapsed && km ? clock(Math.round(elapsed / km)) : '–:––'
