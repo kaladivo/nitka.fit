@@ -70,20 +70,24 @@ export function Frame({ controls, children, action, sidebar, timer = false }: {
       </View>
     </View>
     <View style={[s.grow, desktop && { flexDirection: 'row', gap: 42, marginTop: compact ? 18 : 32 }]}>
-      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={desktop} style={s.grow}
-        contentContainerStyle={[{ flexGrow: 1, paddingVertical: compact ? 12 : 22, gap: compact ? 14 : 20 },
+      <View style={s.grow}>
+        <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={desktop || !timer} style={s.grow}
+          contentContainerStyle={[{ flexGrow: 1, paddingVertical: compact ? 12 : 22, gap: compact ? 14 : 20 },
+            !desktop && !timer && { paddingBottom: 28, gap: 12 },
           desktop && { paddingVertical: 6, paddingHorizontal: 4, justifyContent: timer ? 'center' : 'flex-start', gap: compact ? 18 : 28 },
-          desktop && !sidebar && { width: '100%', maxWidth: 740, alignSelf: 'center' }]}>
-        {children}
-        {desktop && <View style={(!sidebar || timer) && { width: 280, alignSelf: timer && !sidebar ? 'center' : 'flex-start' }}>{button}</View>}
-      </ScrollView>
+            desktop && !sidebar && { width: '100%', maxWidth: 740, alignSelf: 'center' }]}>
+          {children}
+          {desktop && timer && <View style={{ width: 280, alignSelf: sidebar ? 'flex-start' : 'center' }}>{button}</View>}
+        </ScrollView>
+        {(!desktop || !timer) && <View style={[{ paddingTop: 10 }, desktop && { paddingHorizontal: 4 },
+          desktop && !sidebar && { width: 280, alignSelf: 'center' }]}>{button}</View>}
+      </View>
       {desktop && sidebar && <ScrollView keyboardShouldPersistTaps="handled"
         style={{ flexGrow: 0, width: '40%', borderLeftWidth: 1, borderLeftColor: colors.line }}
         contentContainerStyle={{ flexGrow: 1, gap: 22, paddingLeft: 38, paddingRight: 8, paddingVertical: 6 }}>
         {sidebar}
       </ScrollView>}
     </View>
-    {!desktop && <View style={{ paddingTop: 10 }}>{button}</View>}
   </View>
 }
 

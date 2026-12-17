@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { type Update, updateAction, watchUpdates } from './updates'
+import { type Update, watchUpdates } from './updates'
 
 function worker() {
   return Object.assign(new EventTarget(), { postMessage() {} })
@@ -102,15 +102,4 @@ test('offline checks retry on reconnect and visible return, with cleanup on unmo
   await Promise.resolve()
   app.browser.dispatchEvent(new Event('online'))
   expect(app.checks).toBe(4)
-})
-
-test('neither a waiting worker nor another tab can force an update during a session or save', () => {
-  const sessions = [{ status: 'completed' }, { status: 'in_progress' }] as const
-  for (const update of [worker(), 'reload'] as const) {
-    expect(updateAction(update, [...sessions], false)).toBe('defer')
-    expect(updateAction(update, [...sessions], true)).toBe('defer')
-    expect(updateAction(update, [sessions[0]], false)).toBeUndefined()
-    expect(updateAction(update, [sessions[0]], true)).toBe(update)
-  }
-  expect(updateAction(undefined, [...sessions], true)).toBeUndefined()
 })

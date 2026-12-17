@@ -39,6 +39,11 @@ test('warm-ups stay separate, swaps preserve the plan and all previous sets', ()
   expect(after[0]).toMatchObject({ name: 'DB press', done: 1, sets: 2 })
   const final = logSet(changed, after, after[0], { reps: 9, kgPerHand: 20 })
   expect(nextStep(steps(activity, final))).toBeUndefined()
+  expect(steps(activity, final)[0].logged).toMatchObject([
+    { exercise: 0, index: 0, set: { isWarmup: true } },
+    { exercise: 0, index: 1, set: { kg: 60 } },
+    { exercise: 1, index: 0, set: { kgPerHand: 20 } },
+  ])
   const complete = update(final, { status: 'completed' })
   expect(complete.exercises).toEqual([
     { name: 'Bench press', sets: [{ reps: 5, kg: 20, isWarmup: true }, { reps: 10, kg: 60 }] },
@@ -60,6 +65,7 @@ test('supersets alternate, resting at the end of each round', () => {
     current = result
   }
   expect(nextStep(steps(plan, current))).toBeUndefined()
+  expect(steps(plan, current).map(step => step.logged.map(item => item.exercise))).toEqual([[0, 2], [1, 3]])
 })
 
 test('long durations, decimal commas and invalid input', () => {

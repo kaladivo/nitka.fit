@@ -10,7 +10,8 @@ type LiveState = TimerState & {
 }
 
 export type LiveSession = Omit<Session, 'exercises'> & { nitkaLive?: LiveState; exercises?: Result[] }
-export type Step = Exercise & { slot: string; planned: string; done: number; lastWorkingIndex: number }
+export type SetEntry = { exercise: number; index: number; set: LoggedSet }
+export type Step = Exercise & { slot: string; planned: string; done: number; lastWorkingIndex: number; logged: SetEntry[] }
 
 export function running(session: LiveSession) {
   return session.nitkaLive?.since !== null
@@ -85,18 +86,23 @@ export function steps(activity: Activity, session: LiveSession): Step[] {
     // v1 allows repeated exercise names and has no exercise IDs.
     const slot = JSON.stringify([name, index])
     let current = exercise.name
+    const logged: SetEntry[] = []
     let done = 0
     let lastWorkingIndex = -1
     for (const [i, result] of (session.exercises ?? []).entries()) {
       const { nitkaSlot, replaces } = result
       const matches = [name, key(current)].includes(key(replaces || result.name))
       if (nitkaSlot ? nitkaSlot !== slot : index !== 0 || !matches) continue
-      const count = result.sets.filter(working).length
-      done += count
-      if (count) lastWorkingIndex = i
+      for (const [index, set] of result.sets.entries()) {
+        logged.push({ exercise: i, index, set })
+        if (working(set)) {
+          done++
+          lastWorkingIndex = i
+        }
+      }
       if (replaces) current = result.name
     }
-    return { ...exercise, planned: exercise.name, name: current, slot, done, lastWorkingIndex }
+    return { ...exercise, planned: exercise.name, name: current, slot, done, lastWorkingIndex, logged }
   })
 }
 

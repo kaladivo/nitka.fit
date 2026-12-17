@@ -1,5 +1,3 @@
-import type { Session } from '../../shared/types'
-
 type Worker = EventTarget & { postMessage(message: string): void }
 type Registration = EventTarget & {
   waiting: Worker | null
@@ -13,12 +11,6 @@ type Workers = EventTarget & {
 }
 
 export type Update = Worker | 'reload'
-
-export function updateAction(update: Update | undefined, sessions: Pick<Session, 'status'>[], idle: boolean) {
-  if (!update) return
-  if (sessions.some(session => session.status === 'in_progress')) return 'defer'
-  if (idle) return update
-}
 
 export function watchUpdates(workers: Workers, page: EventTarget & { hidden: boolean }, browser: EventTarget,
   ready: (update: Update) => void, failed: () => void) {

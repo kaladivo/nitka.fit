@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="theme-color" content="#F3F3EF" />
     <meta name="description" content="Plan your week and track strength workouts, runs and meditation, even offline." />
     <link rel="canonical" href="https://app.nitka.fit/" />
@@ -37,7 +37,8 @@
       #root {
         box-sizing: border-box;
         display: flex;
-        height: 100%;
+        position: fixed;
+        inset: 0;
         padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
       }
       :is(button,input,textarea,[role=button],[role=link]):focus-visible { outline: 2px solid #a43515; outline-offset: 2px }
@@ -73,5 +74,25 @@
   <body>
     <noscript>Enable JavaScript to use Nitka.</noscript>
     <div id="root"></div>
+    <script type="module">
+      // iOS pans the visual viewport over the page when the keyboard opens.
+      const viewport = window.visualViewport
+      if (viewport) {
+        const root = document.getElementById('root')
+        function fitViewport() {
+          root.style.top = viewport.scale === 1 ? viewport.offsetTop + 'px' : ''
+          root.style.height = viewport.scale === 1 ? viewport.height + 'px' : ''
+        }
+        fitViewport()
+        viewport.addEventListener('scroll', fitViewport)
+        viewport.addEventListener('resize', () => {
+          fitViewport()
+          const field = document.activeElement
+          if (viewport.scale === 1 && field?.matches('input, textarea')) {
+            (field.form ?? field).scrollIntoView({ block: 'nearest' })
+          }
+        })
+      }
+    </script>
   </body>
 </html>

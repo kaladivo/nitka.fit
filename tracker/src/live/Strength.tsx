@@ -1,12 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Text, TextInput, useWindowDimensions, View } from 'react-native'
-import type { LoggedSet } from '../../../shared/types'
+import { Text, useWindowDimensions, View } from 'react-native'
 import { id, nameOf, setText } from '../record'
-import { Action, colors, Field, fonts, Icon, Mark, Page, Row, styles as s, Tap, useDesktop } from '../ui'
+import { Action, colors, Field, Icon, Mark, Page, Row, styles as s, Tap, useDesktop } from '../ui'
 import { Frame, Progress, Scale, type Controls } from './Frame'
-import { clock, editSet, logSet, nextStep, numeric, previousSets, selectStep, setsFor, steps, swap, update, type Step } from './model'
-
-type Selection = { exercise: number; index: number; set: LoggedSet }
+import { clock, editSet, logSet, nextStep, numeric, previousSets, selectStep, setsFor, steps, swap, update, type SetEntry, type Step } from './model'
+import { draft, readSet, SetInputs, SetOptions, SetTable, type Draft } from './SetFields'
 
 export type StrengthPage = 'list' | 'swap' | 'add' | { exercise: number; index: number; id?: string }
 
@@ -16,6 +14,8 @@ export default function Strength(controls: Controls & {
   const { activity, record, session, save, finish } = controls
   const { page, open: setPage, back, log } = controls
   const desktop = useDesktop()
+  const { width, height } = useWindowDimensions()
+  const [drafts, setDrafts] = useState<Record<string, Partial<Draft>>>({})
   useEffect(() => {
     if (desktop && page === 'list') back()
   }, [desktop, page, back])
@@ -28,9 +28,13 @@ export default function Strength(controls: Controls & {
   const total = list.reduce((sum, ex) => sum + ex.sets, 0)
   const done = list.reduce((sum, ex) => sum + Math.min(ex.done, ex.sets), 0)
 
-  function history(items: Selection[]) {
+  function edit(item: SetEntry) {
+    setPage({ exercise: item.exercise, index: item.index, id: item.set.id })
+  }
+
+  function history(items: SetEntry[]) {
     return items.map(item => <Row key={item.set.id ?? item.exercise + '-' + item.index}
-      title={session.exercises![item.exercise].name} detail={setText(item.set)} onPress={() => setPage({ exercise: item.exercise, index: item.index, id: item.set.id })} />)
+      title={session.exercises![item.exercise].name} detail={setText(item.set)} onPress={() => edit(item)} />)
   }
 
   if (typeof page === 'object') {
@@ -80,49 +84,29 @@ export default function Strength(controls: Controls & {
   </Frame>
 
   const recent = setsFor(session, step.name)
-  const prior = previous[recent.length] ?? previous.at(-1)
-  const reference = recent.at(-1) ?? prior
+  const last = recent.at(-1)
+  const target = Array.isArray(step.reps) ? step.reps[0] : step.reps
+  const key = (index: number) => JSON.stringify([step.slot, step.name, index])
+  function change(index: number, patch: Partial<Draft>) {
+    const row = key(index)
+    setDrafts(all => ({ ...all, [row]: { ...all[row], ...patch } }))
+  }
+  const pending = (index: number) => {
+    const reference = previous[recent.length + index - step.done] ?? last ?? previous.at(-1)
+    const edits = drafts[key(index)]
+    return { ...draft({ ...reference, reps: reference?.reps ?? target, rir: undefined }), ...edits, edits }
+  }
+  const current = pending(step.done)
+  const values = readSet(current)
   const swapAction = <Tap label="Swap exercise" onPress={() => setPage('swap')} style={{ ...s.row, gap: 7, minHeight: 44 }}>
     <Icon name="repeat" size={17} /><Text style={s.strong}>Swap</Text>
   </Tap>
-  return <Entry key={JSON.stringify([step.slot, step.name, logged.length])}
-    controls={controls} sidebar={sidebar} swapAction={swapAction} step={step} done={done} total={total} prior={prior} reference={reference}
-    onSubmit={set => save(logSet(session, list, step, set))}>
-    {!desktop && <View style={s.spread}>
-      <Tap label="Exercises" onPress={openList} style={{ ...s.row, gap: 7, minHeight: 44 }}>
-        <Icon name="list" size={18} />
-        <Text style={s.strong}>Exercises</Text>
-      </Tap>
-      {swapAction}
-    </View>}
-    {!desktop && !!logged.length && <View><Text style={s.label}>Last set · Tap to edit</Text>{history(logged.slice(-1))}</View>}
-  </Entry>
-}
-
-function prescription(step: Step) {
-  return [
-    (Array.isArray(step.reps) ? step.reps.join('–') : step.reps) + ' reps',
-    step.rir != null && step.rir + ' RIR',
-    step.restSec === 0 ? 'No rest' : clock(step.restSec ?? 90) + ' rest',
-  ].filter(Boolean).join(' · ')
-}
-
-function Entry({ controls, step, done, total, prior, reference, onSubmit, sidebar, swapAction, children }: {
-  controls: Controls; step: Step; done: number; total: number; prior?: LoggedSet; reference?: LoggedSet
-  onSubmit: (set: LoggedSet) => void; sidebar: React.ReactNode; swapAction: React.ReactNode; children: React.ReactNode
-}) {
-  const { session, save, elapsed } = controls
-  const form = useSetForm({
-    ...reference, reps: reference?.reps ?? (Array.isArray(step.reps) ? step.reps[0] : step.reps),
-    rir: undefined,
-  })
+  const { elapsed } = controls
   const end = session.nitkaLive?.restEnd ?? 0
   const rest = end - elapsed
   const restDuration = end - (session.nitkaLive?.restStart ?? elapsed)
-  const { width, height } = useWindowDimensions()
-  const desktop = useDesktop()
-  const compact = !desktop && (width <= 430 || height <= 700) && step.name.length > 12
-  const label = form.values.isWarmup ? 'Warm-up' : step.done >= step.sets ? 'Extra set' : 'Set ' + (step.done + 1) + ' of ' + step.sets
+  const compact = width < 360 || (!desktop && (width <= 430 || height <= 700) && step.name.length > 12)
+  const label = current.warm ? 'Warm-up' : step.done >= step.sets ? 'Extra set' : 'Set ' + (step.done + 1) + ' of ' + step.sets
   const changeRest = (restEnd: number) => save(update(session, {}, { restEnd }))
   const action = <View style={{ gap: 8 }}>
     {rest > 0 && <View>
@@ -138,11 +122,17 @@ function Entry({ controls, step, done, total, prior, reference, onSubmit, sideba
         </View>
       </View>
     </View>}
-    <Action title={form.values.isWarmup ? 'Log warm-up' : 'Log set'} icon="check" disabled={!form.valid}
-      onPress={() => onSubmit({ ...form.values, id: id() })} />
+    <Action title={current.warm ? 'Log warm-up' : 'Log set ' + (step.done + 1)} icon="check" disabled={!values}
+      onPress={() => {
+        if (!values) return
+        const remaining = { ...drafts }
+        delete remaining[key(step.done)]
+        setDrafts(remaining)
+        save(logSet(session, list, step, { ...values, id: id() }))
+      }} />
   </View>
 
-  return <Frame controls={controls} sidebar={sidebar} action={action}>
+  return <Frame key={step.slot} controls={controls} sidebar={sidebar} action={action}>
     <View style={{ gap: 9 }}>
       <Scale compact={!desktop} ratio={done / total} left={step.superset ? 'Superset ' + step.superset + '  /  ' + label : label}
         right={done + '/' + total + ' sets'} />
@@ -157,63 +147,41 @@ function Entry({ controls, step, done, total, prior, reference, onSubmit, sideba
       {step.name !== step.planned && <Text style={s.detail}>In place of {step.planned}</Text>}
       {!!step.notes && <Text style={s.detail}>{step.notes}</Text>}
     </View>
-    <View style={{ gap: 10 }}>
-      {!!prior && <Text style={s.detail}>Previous · {setText(prior)}</Text>}
-      {form.fields}
-    </View>
-    {children}
+    <SetTable step={step} session={session} previous={previous} recent={recent}
+      pending={pending} change={change} edit={edit} />
+    {!desktop && <View style={s.spread}>
+      <Tap label="Exercises" onPress={openList} style={{ ...s.row, gap: 7, minHeight: 44 }}>
+        <Icon name="list" size={18} />
+        <Text style={s.strong}>Exercises</Text>
+      </Tap>
+      {swapAction}
+    </View>}
   </Frame>
 }
 
-function useSetForm(initial: LoggedSet) {
-  const desktop = useDesktop()
-  const [load, setLoad] = useState(String(initial.kgPerHand ?? initial.kg ?? ''))
-  const [reps, setReps] = useState(String(initial.reps))
-  const [rir, setRir] = useState(String(initial.rir ?? ''))
-  const [warm, setWarm] = useState(!!initial.isWarmup)
-  const [hand, setHand] = useState(initial.kgPerHand != null)
-  const values: LoggedSet = { reps: numeric(reps, true) }
-  if (load) values[hand ? 'kgPerHand' : 'kg'] = numeric(load)
-  if (rir) values.rir = numeric(rir, true)
-  if (warm) values.isWarmup = true
-  const valid = !Object.values(values).some(Number.isNaN)
-
-  function field(label: string, value: string, set: (value: string) => void, decimal = false) {
-    return <View style={[s.grow, { gap: 7 }]}>
-      <Text style={s.label}>{label}</Text>
-      <TextInput accessibilityLabel={label} inputMode={decimal ? 'decimal' : 'numeric'}
-        value={value} onChangeText={set} placeholder="–" placeholderTextColor={colors.muted} selectTextOnFocus
-        style={[s.field, { fontFamily: fonts.display, fontWeight: '600', fontSize: 33, lineHeight: 40,
-          textAlign: 'center', paddingHorizontal: 3, borderColor: value && Number.isNaN(numeric(value, !decimal)) ? colors.warning : colors.line }]} />
-    </View>
-  }
-  function toggle(label: string, selected: boolean, set: (value: boolean) => void) {
-    return <Tap label={label} selected={selected} style={{ ...s.row, minHeight: 44, gap: 7 }} onPress={() => set(!selected)}>
-      <Icon name={selected ? 'check-square' : 'square'} size={18} color={selected ? colors.ink : colors.muted} />
-      <Text style={s.body}>{label}</Text>
-    </Tap>
-  }
-  const fields = <View style={{ gap: 6 }}>
-    <View style={s.row}>{field(hand ? 'kg/hand' : 'kg', load, setLoad, true)}{field('Reps', reps, setReps)}{field('RIR', rir, setRir)}</View>
-    <View style={[s.spread, s.rule, { paddingBottom: 6 }, desktop && { justifyContent: 'flex-start', gap: 30 }]}>
-      {toggle('Per hand', hand, setHand)}{toggle('Warm-up', warm, setWarm)}
-    </View>
-    {!valid && <Text style={s.hint}>Use a nonnegative weight and whole numbers for reps and RIR.</Text>}
-  </View>
-  return { fields, values, valid }
+function prescription(step: Step) {
+  return [
+    (Array.isArray(step.reps) ? step.reps.join('–') : step.reps) + ' reps',
+    step.rir != null && step.rir + ' RIR',
+    step.restSec === 0 ? 'No rest' : clock(step.restSec ?? 90) + ' rest',
+  ].filter(Boolean).join(' · ')
 }
 
-function EditSet({ controls, item, back, done }: { controls: Controls; item: Selection; back: () => void; done: () => void }) {
+function EditSet({ controls, item, back, done }: { controls: Controls; item: SetEntry; back: () => void; done: () => void }) {
   const { session, save } = controls
-  const form = useSetForm(item.set)
+  const [value, setValue] = useState(() => draft(item.set))
+  const change = (patch: Partial<Draft>) => setValue({ ...value, ...patch })
+  const values = readSet(value)
   const [confirm, setConfirm] = useState(false)
   function submit(remove: boolean) {
-    save(editSet(controls.activity, session, item, remove ? undefined : form.values))
+    if (!remove && !values) return
+    save(editSet(controls.activity, session, item, remove ? undefined : values))
     done()
   }
   return <Page title={session.exercises![item.exercise].name} label="Edit set" onBack={back}
-    footer={<Action title="Save set" icon="check" onPress={() => submit(false)} disabled={!form.valid} />}>
-    {form.fields}
+    footer={<Action title="Save set" icon="check" onPress={() => submit(false)} disabled={!values} />}>
+    <View style={s.row}><SetInputs value={value} change={change} /></View>
+    <SetOptions value={value} change={change} />
     <Action title={confirm ? 'Confirm removal' : 'Remove set'} icon="trash-2" tone="outline"
       onPress={() => confirm ? submit(true) : setConfirm(true)} />
   </Page>

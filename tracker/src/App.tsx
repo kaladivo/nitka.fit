@@ -4,7 +4,7 @@ import type { FitnessRecord, ProfileRequest, ProfileStore, Session } from '../..
 import { Action, colors, fonts, Icon, Mark, styles, Tap, useDesktop } from './ui'
 import { type Entry, entries, id, ongoingSessions, schedule, timestamp, upsert, ymd } from './record'
 import { closeConsent, isConsent, open, startOffline } from './platform'
-import { updateAction, type Update } from './updates'
+import type { Update } from './updates'
 import Connections from './Connections'
 import Week from './Week'
 import SessionBanner from './SessionBanner'
@@ -148,20 +148,6 @@ function applyUpdate(update: Update) {
   else update.postMessage('SKIP_WAITING')
 }
 
-function UpdateBanner() {
-  const [dismissed, dismiss] = useState(false)
-  if (dismissed) return null
-  return <View style={{ ...styles.row, backgroundColor: colors.ink, paddingLeft: 20, paddingRight: 10, gap: 9 }}>
-    <Icon name="download" color={colors.accent} size={17} />
-    <Text accessibilityLiveRegion="polite" style={[styles.grow, styles.detail, { color: colors.bg, paddingVertical: 9 }]}>
-      Nitka will update after your session.
-    </Text>
-    <Tap label="Dismiss update notice" onPress={() => dismiss(true)} style={styles.touch}>
-      <Icon name="x" color={colors.bg} size={18} />
-    </Tap>
-  </View>
-}
-
 function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
   const desktop = useDesktop()
   const [record, setRecord] = useState(() => store.snapshot())
@@ -179,11 +165,9 @@ function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
   const root = !screen && !isConsent() && !store.deleted
   const ongoing = root ? ongoingSessions(all) : []
   const onPlan = root && tab === 'Plan'
-  const action = updateAction(update, record.sessions, onPlan && !saving && !error)
   useEffect(() => {
-    if (!action || action === 'defer' || pending.current) return
-    applyUpdate(action)
-  }, [action])
+    if (onPlan && !saving && !pending.current && !error && update) applyUpdate(update)
+  }, [onPlan, saving, error, update])
 
   useEffect(() => {
     function refresh() {
@@ -331,7 +315,6 @@ function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
       </View>
     </View>}
     <View role="main" style={styles.grow}>
-      {action === 'defer' && (onPlan || screen?.kind === 'live') && <UpdateBanner />}
       {!!error && <Tap onPress={() => setError('')} style={{ ...styles.row, padding: 14 }}>
         <Text style={[styles.hint, styles.grow]} accessibilityRole="alert">{error}</Text>
         <Icon name="x" />

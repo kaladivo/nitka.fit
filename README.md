@@ -54,7 +54,7 @@ Choose **Log in** on another device and autofill or paste your recovery secret. 
 
 Allow both devices to sync, then tap the in-progress activity in Plan. Logged sets, pauses, elapsed time and rests are saved with the session. A running timer counts time while the app is closed. GPS needs the app in the foreground and permission on that device. Unsaved fields stay on the current screen.
 
-Nitka checks for updates at launch, when the app returns to the foreground or reconnects, and every 30 minutes while visible. A pending update waits for the last session and local write to finish, then applies on Plan.
+Nitka checks for updates at launch, when the app returns to the foreground or reconnects, and every 30 minutes while visible. Pending updates apply on Plan once local changes are saved, even with a workout in progress.
 
 ### Connect an assistant
 
