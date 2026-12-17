@@ -2,7 +2,7 @@ import createIconSet from '@expo/vector-icons/createIconSet'
 import glyphs from '@expo/vector-icons/build/vendor/react-native-vector-icons/glyphmaps/Feather.json'
 import type { ComponentProps, ReactNode } from 'react'
 import {
-  Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  Image, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View,
   type TextInputProps, type ViewStyle,
 } from 'react-native'
 
@@ -16,6 +16,10 @@ export const colors = {
   warning: '#9E290A',
 }
 export const fonts = { display: 'Barlow Condensed', body: 'Inter', mono: 'DM Mono' }
+export function useDesktop() {
+  return useWindowDimensions().width >= 960
+}
+
 export const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   spread: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
@@ -29,6 +33,10 @@ export const styles = StyleSheet.create({
   title: { fontFamily: fonts.display, fontWeight: '700', fontSize: 46, lineHeight: 48, textTransform: 'uppercase', color: colors.ink, letterSpacing: -0.6 },
   heading: { fontFamily: fonts.display, fontWeight: '600', fontSize: 30, lineHeight: 32, textTransform: 'uppercase', color: colors.ink },
   page: { paddingHorizontal: 22, paddingTop: 20, paddingBottom: 28, gap: 20, flexGrow: 1 },
+  desktopPage: { width: '100%', maxWidth: 1340, alignSelf: 'center', paddingHorizontal: 40, paddingTop: 36, paddingBottom: 40, gap: 32 },
+  desktopTitle: { fontSize: 60, lineHeight: 62, letterSpacing: -1 },
+  columns: { flexDirection: 'row', gap: 40, alignItems: 'flex-start' },
+  aside: { width: '32%', minWidth: 265, maxWidth: 350, gap: 30 },
   touch: { minHeight: 44, minWidth: 40, alignItems: 'center', justifyContent: 'center' },
   field: { minHeight: 49, paddingHorizontal: 13, paddingVertical: 11, backgroundColor: colors.paper, borderColor: colors.line, borderRadius: 9, borderWidth: 1, fontFamily: fonts.body, fontSize: 16, color: colors.ink, lineHeight: 23 },
 })
@@ -46,7 +54,8 @@ export function Tap({ children, label, onPress, style, disabled, selected, expan
   disabled?: boolean; selected?: boolean; expanded?: boolean
 }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={label}
-    accessibilityState={{ disabled, selected }} aria-expanded={expanded} disabled={disabled} onPress={onPress}
+    accessibilityState={{ disabled, selected }} aria-pressed={selected} aria-expanded={expanded}
+    disabled={disabled} onPress={onPress}
     style={({ pressed }) => [style, { opacity: disabled ? 0.45 : pressed ? 0.6 : 1 }]}>
     {children}
   </Pressable>
@@ -85,11 +94,13 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
         props.style]} />
   </View>
 }
-export function Page({ onBack, title, label, children, footer }: {
-  onBack?: () => void; title: string; label?: string; children: ReactNode; footer?: ReactNode
+export function Page({ onBack, title, label, children, footer, desktopWidth = 740 }: {
+  onBack?: () => void; title: string; label?: string; children: ReactNode; footer?: ReactNode; desktopWidth?: number
 }) {
+  const desktop = useDesktop()
   return <View style={styles.grow}>
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page}>
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.page, desktop && styles.desktopPage,
+      desktop && { maxWidth: desktopWidth }]}>
       <View style={{ gap: 12 }}>
         <View style={styles.spread}>
           <Tap label="Back" disabled={!onBack} onPress={() => onBack?.()} style={{...styles.touch, marginLeft: -9}}>
@@ -97,10 +108,16 @@ export function Page({ onBack, title, label, children, footer }: {
           </Tap>
           <Text style={[styles.label, { flexShrink: 1, textAlign: 'right' }]}>{label ?? 'Nitka'}</Text>
         </View>
-        <Text accessibilityRole="header" style={styles.title}>{title}</Text>
+        <Text accessibilityRole="header" style={[styles.title, desktop && styles.desktopTitle]}>{title}</Text>
       </View>
       {children}
     </ScrollView>
-    {!!footer && <View style={{ paddingHorizontal: 22, paddingVertical: 15, borderTopColor: colors.line, borderTopWidth: 1, gap: 8 }}>{footer}</View>}
+    {!!footer && <View style={{ borderTopColor: colors.line, borderTopWidth: 1 }}>
+      <View style={[{ paddingHorizontal: 22, paddingVertical: 15 }, desktop && {
+        paddingHorizontal: 40, paddingVertical: 20, alignSelf: 'center', width: '100%', maxWidth: desktopWidth,
+      }]}>
+        <View style={[{ gap: 8 }, desktop && { width: '100%', maxWidth: 360, alignSelf: 'flex-end' }]}>{footer}</View>
+      </View>
+    </View>}
   </View>
 }

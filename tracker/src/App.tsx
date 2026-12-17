@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Text, View } from 'react-native'
 import type { Activity, FitnessRecord, ProfileRequest, ProfileStore, Session } from '../../shared/types'
-import { Action, colors, fonts, Icon, Mark, styles, Tap } from './ui'
+import { Action, colors, fonts, Icon, Mark, styles, Tap, useDesktop } from './ui'
 import { type Entry, entries, id, schedule, timestamp, upsert, ymd } from './record'
 import { closeConsent, isConsent, open, startOffline } from './platform'
 import { updateAction, type Update } from './updates'
@@ -26,6 +26,7 @@ type AccountState =
   | { page: 'tracker'; store: ProfileStore }
 
 export default function App() {
+  const desktop = useDesktop()
   const [account, setAccount] = useState<AccountState>({ page: 'loading' })
   const opening = useRef<AbortController | null>(null)
   const [savingPassword, setSavingPassword] = useState(false)
@@ -117,7 +118,7 @@ export default function App() {
         </View>
     }
   }
-  return <View style={{ flex: 1, width: '100%', maxWidth: 580, marginHorizontal: 'auto', backgroundColor: colors.bg }}>
+  return <View style={{ flex: 1, width: '100%', maxWidth: desktop ? undefined : 580, marginHorizontal: 'auto', backgroundColor: colors.bg }}>
     {offlineError && <Text accessibilityRole="alert" style={[styles.hint, {padding: 10}]}>Couldn’t install offline support. Reopen Nitka while online to try again.</Text>}
     {content()}
   </View>
@@ -143,6 +144,7 @@ function UpdateBanner() {
 }
 
 function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
+  const desktop = useDesktop()
   const [record, setRecord] = useState(() => store.snapshot())
   const pending = useRef(0)
   const [saving, setSaving] = useState(false)
@@ -247,14 +249,36 @@ function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
       open={item => show(item, item.session?.status === 'in_progress' ? 'live' : 'preview')} connect={connect} />
   }
 
-  return <>
-    {action === 'defer' && (onPlan || screen?.kind === 'live') && <UpdateBanner />}
-    {!!error && <Tap onPress={() => setError('')} style={{ ...styles.row, padding: 14 }}>
-      <Text style={[styles.hint, styles.grow]} accessibilityRole="alert">{error}</Text>
-      <Icon name="x" />
-    </Tap>}
-    {content()}
-    {!screen && <View style={{ ...styles.row, gap: 0, borderTopColor: colors.line, borderTopWidth: 1 }}>
+  return <View style={[styles.grow, desktop && { flexDirection: 'row' }]}>
+    {desktop && !screen && <View accessibilityRole="navigation" style={{
+      width: 204, paddingTop: 40, borderRightWidth: 1, borderColor: colors.line, gap: 48,
+    }}>
+      <View style={[styles.row, { paddingHorizontal: 26, gap: 10 }]}>
+        <Mark size={39} />
+        <Text style={{ ...styles.strong, fontSize: 29, lineHeight: 34, letterSpacing: -1.2, fontWeight: '700' }}>Nitka</Text>
+      </View>
+      <View style={{ gap: 4 }}>
+        {tabs.map(([name, icon]) => {
+          const selected = tab === name
+          const color = selected ? colors.ink : colors.muted
+          return <Tap key={name} onPress={() => setTab(name)} label={name} selected={selected}
+            style={{ ...styles.row, height: 50, paddingLeft: 26, gap: 14, borderLeftWidth: 4,
+              borderLeftColor: selected ? colors.accent : 'transparent' }}>
+            <Icon name={icon} color={color} size={20} />
+            <Text style={{ ...styles.strong, color, fontWeight: selected ? '700' : '500' }}>{name}</Text>
+          </Tap>
+        })}
+      </View>
+    </View>}
+    <View style={styles.grow}>
+      {action === 'defer' && (onPlan || screen?.kind === 'live') && <UpdateBanner />}
+      {!!error && <Tap onPress={() => setError('')} style={{ ...styles.row, padding: 14 }}>
+        <Text style={[styles.hint, styles.grow]} accessibilityRole="alert">{error}</Text>
+        <Icon name="x" />
+      </Tap>}
+      {content()}
+    </View>
+    {!desktop && !screen && <View style={{ ...styles.row, gap: 0, borderTopColor: colors.line, borderTopWidth: 1 }}>
       {tabs.map(([name, icon]) => {
         const color = tab === name ? colors.ink : colors.muted
         return <Tap key={name} onPress={() => setTab(name)} label={name} selected={tab === name}
@@ -265,5 +289,5 @@ function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
         </Tap>
       })}
     </View>}
-  </>
+  </View>
 }

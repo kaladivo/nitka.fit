@@ -3,9 +3,10 @@ import { ScrollView, Text, View } from 'react-native'
 import { monday, shift } from '../../shared/dates'
 import type { FitnessRecord, Session } from '../../shared/types'
 import Calendar from './Calendar'
+import { Scale } from './live/Frame'
 import { clock, running, seconds } from './live/model'
 import { actual, dateText, type Entry, nameOf, statuses, target, ymd } from './record'
-import { Action, colors, fonts, Icon, Mark, styles, Tap } from './ui'
+import { Action, colors, fonts, Icon, Mark, styles, Tap, useDesktop } from './ui'
 
 const shortDate = (date: string) => dateText(date, { day: 'numeric', month: 'short' })
 const dayNumber = (date: string) => Number(date.slice(-2))
@@ -24,13 +25,15 @@ function LiveDetail({ session }: { session: Session }) {
   </Text>
 }
 
-function SessionLine({ item, onOpen }: { item: Entry; onOpen: () => void }) {
+function SessionLine({ item, onOpen, desktop }: { item: Entry; onOpen: () => void; desktop: boolean }) {
   const { activity, session } = item
   const status = session?.status
   const name = nameOf(activity)
   const label = status ? statuses[status] : 'Planned'
   const detail = session ? [label, actual(session)].filter(Boolean).join(' · ') : target(activity) || label
-  return <Tap label={[name, label, dateText(item.date)].join(', ')} onPress={onOpen} style={{ ...styles.row, minHeight: 47, gap: 7, paddingVertical: 4 }}>
+  return <Tap label={[name, label, dateText(item.date)].join(', ')} onPress={onOpen}
+    style={{ ...styles.row, minHeight: 47, gap: 7, paddingVertical: 4,
+      ...(desktop && { flexGrow: 1, flexBasis: 212, minWidth: 0, paddingHorizontal: 8, borderRadius: 6 }) }}>
     <View style={styles.grow}>
       <Text style={[styles.strong, { lineHeight: 20 }, status === 'skipped' && { color: colors.muted, textDecorationLine: 'line-through' }]}>
         {name}
@@ -43,13 +46,15 @@ function SessionLine({ item, onOpen }: { item: Entry; onOpen: () => void }) {
   </Tap>
 }
 
-function AgendaDay({ date, items, open, add }: {
-  date: string; items: Entry[]; open: (item: Entry) => void; add: () => void
+function AgendaDay({ date, items, open, add, desktop }: {
+  date: string; items: Entry[]; open: (item: Entry) => void; add: () => void; desktop: boolean
 }) {
   const today = date === ymd()
   const color = today || items.length ? colors.ink : colors.muted
   const day = dateText(date, { weekday: 'short' })
-  return <View style={{ ...styles.rule, flexDirection: 'row', gap: 12, paddingVertical: 5, marginRight: -6 }}>
+  const showAdd = today && !desktop
+  return <View style={{ ...styles.rule, flexDirection: 'row', gap: 12,
+    paddingVertical: desktop ? 11 : 5, marginRight: desktop ? 0 : -6 }}>
     <View accessibilityLabel={today ? 'Today, ' + dateText(date) : dateText(date)}
       style={{ width: 48, height: 49, justifyContent: 'center', alignItems: 'center', borderRadius: 9,
         backgroundColor: today ? colors.accent : 'transparent' }}>
@@ -57,15 +62,15 @@ function AgendaDay({ date, items, open, add }: {
       <Text style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 28, fontWeight: '700', color }}>{dayNumber(date)}</Text>
     </View>
     {items.length > 0 ? <>
-      <View style={styles.grow}>
-        {items.map(item => <SessionLine key={item.session?.id ?? item.activity.id} item={item} onOpen={() => open(item)} />)}
+      <View style={[styles.grow, desktop && { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }]}>
+        {items.map(item => <SessionLine desktop={desktop} key={item.session?.id ?? item.activity.id} item={item} onOpen={() => open(item)} />)}
       </View>
       <Tap label={'Add activity on ' + dateText(date)} style={{ ...styles.touch, height: 49 }} onPress={add}>
         <Icon name="plus" color={today ? colors.ink : colors.muted} size={20} />
       </Tap>
-    </> : <Tap label={today ? 'Add activity' : 'Add activity on ' + dateText(date)} onPress={add}
+    </> : <Tap label={showAdd ? 'Add activity' : 'Add activity on ' + dateText(date)} onPress={add}
       style={{ ...styles.row, ...styles.grow, paddingRight: 10 }}>
-      <Text style={[styles.grow, styles.strong]}>{today ? 'Add activity' : ''}</Text>
+      <Text style={[styles.grow, styles.strong]}>{showAdd ? 'Add activity' : ''}</Text>
       <Icon name="plus" color={today ? colors.ink : colors.muted} size={20} />
     </Tap>}
   </View>
@@ -75,6 +80,7 @@ export default function Week({ record, entries, date, select, add, open, connect
   record: FitnessRecord; entries: Entry[]; date: string; select: (date: string) => void; add: (date: string) => void
   open: (item: Entry) => void; connect: () => void
 }) {
+  const desktop = useDesktop()
   const [month, setMonth] = useState(false)
   const today = ymd()
   const start = monday(date)
@@ -84,6 +90,54 @@ export default function Week({ record, entries, date, select, add, open, connect
   const week = record.plans.find(p => p.weekStart === start)
   const days = Array.from({ length: 7 }, (_, index) => shift(start, index))
   const current = start === monday(today)
+  const scheduled = entries.filter(item => item.date >= start && item.date <= end)
+  const completed = scheduled.filter(item => item.session?.status === 'completed').length
+  const arrows = <View style={{ ...styles.row, gap: 0, marginRight: desktop ? 0 : -6 }}>
+    {[-1, 1].map(n => <Tap key={n} label={n < 0 ? 'Previous week' : 'Next week'}
+      style={styles.touch} onPress={() => { select(shift(date, n * 7)); setMonth(false) }}>
+      <Icon name={n < 0 ? 'chevron-left' : 'chevron-right'} size={23} />
+    </Tap>)}
+  </View>
+  const agenda = <>
+    {live.map(item => <View key={item.session!.id} style={{ paddingVertical: 8 }}>
+      <Action title={'Resume ' + nameOf(item.activity)} icon="play" tone="dark" onPress={() => open(item)} />
+    </View>)}
+    {!!(week?.title || week?.focus || week?.notes) && <View style={{ ...styles.rule, gap: 5, paddingVertical: 12 }}>
+      {!!week.title && <Text style={styles.strong}>{week.title}</Text>}
+      {!!week.focus && <Text style={styles.body}>{week.focus}</Text>}
+      {!!week.notes && <Text style={styles.detail}>{week.notes}</Text>}
+    </View>}
+    {days.map(value => <AgendaDay desktop={desktop} key={value} date={value} items={scheduled.filter(item => item.date === value)}
+      add={() => add(value)} open={open} />)}
+  </>
+  const intro = !entries.length && <View style={{ paddingTop: desktop ? 0 : 18, gap: 7 }}>
+    <Text style={styles.strong}>Plan your first week</Text>
+    <Text style={styles.detail}>Choose + to add a session or bring your plan from an assistant.</Text>
+    <Tap label="Connect ChatGPT or Claude" style={{ ...styles.row, minHeight: 44, gap: 8 }} onPress={connect}>
+      <Icon name="link" size={17} /><Text style={styles.strong}>Connect ChatGPT or Claude</Text>
+    </Tap>
+  </View>
+  if (desktop) return <ScrollView contentContainerStyle={styles.desktopPage}>
+    <View style={[styles.spread, { flexWrap: 'wrap' }]}>
+      <View style={[styles.row, { flexWrap: 'wrap', gap: 18 }]}>
+        <Text accessibilityRole="header" style={[styles.title, styles.desktopTitle]}>{from}–{shortDate(end)}</Text>
+        {arrows}
+        {!current && <Tap label="Today" onPress={() => select(today)} style={styles.touch}>
+          <Text style={styles.strong}>Today</Text>
+        </Tap>}
+      </View>
+      <Action title="Add activity" icon="plus" onPress={() => add(date)} />
+    </View>
+    <View style={styles.columns}>
+      <View style={[styles.grow, { borderTopWidth: 1, borderColor: colors.ink }]}>{agenda}</View>
+      <View style={styles.aside}>
+        <Calendar key={date} date={date} entries={entries} select={select} />
+        {intro}
+        {!!scheduled.length && <Scale ratio={completed / scheduled.length}
+          left="Sessions complete" right={completed + ' / ' + scheduled.length} />}
+      </View>
+    </View>
+  </ScrollView>
   return <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 22 }}>
     <View style={styles.spread}>
       <View style={{ ...styles.row, gap: 8 }}>
@@ -107,29 +161,9 @@ export default function Week({ record, entries, date, select, add, open, connect
       <Text accessibilityRole="header" style={[styles.title, styles.grow, { fontSize: 39, lineHeight: 42 }]}>
         {from}–{shortDate(end)}
       </Text>
-      <View style={{ ...styles.row, gap: 0, marginRight: -6 }}>
-        {[-1, 1].map(n => <Tap key={n} label={n < 0 ? 'Previous week' : 'Next week'}
-          style={styles.touch} onPress={() => { select(shift(date, n * 7)); setMonth(false) }}>
-          <Icon name={n < 0 ? 'chevron-left' : 'chevron-right'} size={23} />
-        </Tap>)}
-      </View>
+      {arrows}
     </View>
-    {live.map(item => <View key={item.session!.id} style={{ paddingVertical: 8 }}>
-      <Action title={'Resume ' + nameOf(item.activity)} icon="play" tone="dark" onPress={() => open(item)} />
-    </View>)}
-    {!!(week?.title || week?.focus || week?.notes) && <View style={{ ...styles.rule, gap: 5, paddingVertical: 12 }}>
-      {!!week.title && <Text style={styles.strong}>{week.title}</Text>}
-      {!!week.focus && <Text style={styles.body}>{week.focus}</Text>}
-      {!!week.notes && <Text style={styles.detail}>{week.notes}</Text>}
-    </View>}
-    {days.map(value => <AgendaDay key={value} date={value} items={entries.filter(item => item.date === value)}
-      add={() => add(value)} open={open} />)}
-    {!entries.length && <View style={{ paddingTop: 18, gap: 7 }}>
-      <Text style={styles.strong}>Plan your first week</Text>
-      <Text style={styles.detail}>Tap + to add a session or bring your plan from an assistant.</Text>
-      <Tap label="Connect ChatGPT or Claude" style={{ ...styles.row, minHeight: 44, gap: 8 }} onPress={connect}>
-        <Icon name="link" size={17} /><Text style={styles.strong}>Connect ChatGPT or Claude</Text>
-      </Tap>
-    </View>}
+    {agenda}
+    {intro}
   </ScrollView>
 }

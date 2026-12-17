@@ -3,7 +3,7 @@ import { ScrollView, Text, View } from 'react-native'
 import { readNote } from '../../shared/note'
 import type { FitnessRecord, Measurement, Note } from '../../shared/types'
 import { actual, dateText, type Entry, id, nameOf, statuses, timestamp, upsert, ymd } from './record'
-import { Action, Field, Page, Row, styles } from './ui'
+import { Action, Field, Page, Row, styles, useDesktop } from './ui'
 
 function noteTitle(item: Note) {
   try { return readNote(item).body.slice(0, 76) || 'Note' }
@@ -67,6 +67,7 @@ function ReadingEditor({ item, submit, close }: {
 export default function RecordBook({ record, entries, save, open }: {
   record: FitnessRecord; entries: Entry[]; save: (record: FitnessRecord) => void; open: (item: Entry) => void
 }) {
+  const desktop = useDesktop()
   const [editor, edit] = useState<Editor>()
   const close = () => edit(undefined)
   if (editor?.kind === 'measurements') return <ReadingEditor item={editor.item} close={close} submit={item => {
@@ -77,19 +78,18 @@ export default function RecordBook({ record, entries, save, open }: {
 
   const history = entries.filter(item => item.session).sort((a,b) =>
     b.date.localeCompare(a.date) || (b.session?.startedAt ?? '').localeCompare(a.session?.startedAt ?? ''))
-  return <ScrollView contentContainerStyle={styles.page}>
-    <Text style={styles.title} accessibilityRole="header">Record</Text>
-    <View>
-      <Row title="Profile" icon="user" onPress={() => edit({kind: 'profile'})} />
-      <Row title="Goals" icon="target" onPress={() => edit({kind: 'goals'})} />
-    </View>
-    <View>
-      <Text style={styles.label}>Session history</Text>
-      {history.length ? history.map(item => <Row key={item.session!.id}
-        title={nameOf(item.activity)} detail={[dateText(item.date), statuses[item.session!.status], actual(item.session!)].filter(Boolean).join(' · ')}
-        onPress={() => open(item)} />)
-        : <Text style={[styles.detail, { marginTop: 12 }]}>Your sessions will appear here as you log them.</Text>}
-    </View>
+  const profile = <View>
+    <Row title="Profile" icon="user" onPress={() => edit({kind: 'profile'})} />
+    <Row title="Goals" icon="target" onPress={() => edit({kind: 'goals'})} />
+  </View>
+  const sessions = <View>
+    <Text style={styles.label}>Session history</Text>
+    {history.length ? history.map(item => <Row key={item.session!.id}
+      title={nameOf(item.activity)} detail={[dateText(item.date), statuses[item.session!.status], actual(item.session!)].filter(Boolean).join(' · ')}
+      onPress={() => open(item)} />)
+      : <Text style={[styles.detail, { marginTop: 12 }]}>Your sessions will appear here as you log them.</Text>}
+  </View>
+  const journal = <>
     <View>
       <Text style={styles.label}>Measurements</Text>
       <Row title="Add measurement" icon="plus" onPress={() => edit({kind: 'measurements'})} />
@@ -105,5 +105,15 @@ export default function RecordBook({ record, entries, save, open }: {
         <Row title={noteTitle(item)} key={item.id} detail={dateText(item.date)}
           onPress={() => edit({kind: 'notes', item})} />)}
     </View>
+  </>
+  return <ScrollView contentContainerStyle={[styles.page, desktop && styles.desktopPage]}>
+    <Text style={[styles.title, desktop && styles.desktopTitle]} accessibilityRole="header">Record</Text>
+    {desktop ? <View style={styles.columns}>
+      <View style={styles.grow}>{sessions}</View>
+      <View style={styles.aside}>
+        {profile}
+        {journal}
+      </View>
+    </View> : <>{profile}{sessions}{journal}</>}
   </ScrollView>
 }

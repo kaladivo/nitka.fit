@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native'
 import type { FitnessRecord } from '../../shared/types'
-import { Action, colors, Icon, Page, Row, styles } from './ui'
+import { Action, colors, Icon, Page, Row, styles, useDesktop } from './ui'
 import { download } from './export'
 
 export function Logout({ back, backup, logout }: {
@@ -46,6 +46,7 @@ export function Logout({ back, backup, logout }: {
 export default function Settings({ record, connect, backup, logout }: {
   record: FitnessRecord; connect: () => void; backup: () => void; logout: () => void
 }) {
+  const desktop = useDesktop()
   const [page, setPage] = useState<'install' | 'export'>()
   const [error, setError] = useState('')
   function close() { setPage(undefined); setError('') }
@@ -65,20 +66,24 @@ export default function Settings({ record, connect, backup, logout }: {
       try { download(record) } catch { setError('Unable to build the export. Wait for sync to finish and try again.') }
     }} />
   </Page>
-  return <ScrollView contentContainerStyle={styles.page}>
-    <Text style={styles.title} accessibilityRole="header">Settings</Text>
-    <View>
-      <Text style={styles.label}>Account and access</Text>
-      <Row title="Connections" icon="link" detail="ChatGPT, Claude and Protocol explorer" onPress={connect} />
-      <Row title="Recovery secret" icon="key" onPress={backup} />
-      <Row title="Export record" icon="download" onPress={() => setPage('export')} />
-      <Row title="Log out" icon="log-out" onPress={logout} />
+  return <ScrollView contentContainerStyle={[styles.page, desktop && styles.desktopPage]}>
+    <Text style={[styles.title, desktop && styles.desktopTitle]} accessibilityRole="header">Settings</Text>
+    <View style={desktop ? styles.columns : { gap: 20 }}>
+      <View style={desktop && styles.grow}>
+        <Text style={styles.label}>Account and access</Text>
+        <Row title="Connections" icon="link" detail="ChatGPT, Claude and Protocol explorer" onPress={connect} />
+        <Row title="Recovery secret" icon="key" onPress={backup} />
+        <Row title="Export record" icon="download" onPress={() => setPage('export')} />
+        <Row title="Log out" icon="log-out" onPress={logout} />
+      </View>
+      <View style={desktop ? styles.aside : { gap: 20 }}>
+        <View>
+          <Text style={styles.label}>App</Text>
+          <Row title="Install Nitka" icon="smartphone" onPress={() => setPage('install')} />
+          <Row title="Nitka Protocol" icon="external-link" onPress={() => Linking.openURL('https://nitka.fit')} />
+        </View>
+        <Text style={styles.detail}>Nitka saves on this device and syncs encrypted changes through evolu.linky.fit and evolu.eu.freedomrelay.dev. You can keep logging offline.</Text>
+      </View>
     </View>
-    <View>
-      <Text style={styles.label}>App</Text>
-      <Row title="Install Nitka" icon="smartphone" onPress={() => setPage('install')} />
-      <Row title="Nitka Protocol" icon="external-link" onPress={() => Linking.openURL('https://nitka.fit')} />
-    </View>
-    <Text style={styles.detail}>Nitka saves on this device and syncs encrypted changes through evolu.linky.fit and evolu.eu.freedomrelay.dev. You can keep logging offline.</Text>
   </ScrollView>
 }
