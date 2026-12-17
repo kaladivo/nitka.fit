@@ -1,10 +1,18 @@
-# Workout App
+# Nitka
 
-An open-source fitness tracker for seeing your week, doing today's session and keeping a history you can take anywhere. Plan with ChatGPT, Claude or a human coach. Open the app when it's time to train.
+Nitka is an open protocol for a [portable fitness record](protocol/README.md) that follows you across apps, assistants and coaches.
 
 [**Product vision and first milestone**](VISION.md) · Build a website where people and agents can read the specification and visitors can explore their own fitness records locally in the browser.
 
 The whole project will be open source, including the app, the fitness data format and the connectors. The license is still to be chosen.
+
+## Domains
+
+| Domain | Planned use |
+| --- | --- |
+| `nitka.fit` | Nitka Protocol website, specification, documentation and local record viewer |
+| `app.nitka.fit` | Nitka fitness tracker for planning and logging activities |
+| `mcp.nitka.fit` | Hosted MCP server for ChatGPT and Claude |
 
 ## Why build it?
 
