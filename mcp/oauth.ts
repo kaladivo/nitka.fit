@@ -14,6 +14,7 @@ const callbacks = new Map([
 ])
 const methods = ['none', 'client_secret_post', 'client_secret_basic'] as const
 const key = z.string().regex(/^[A-Za-z0-9_-]{43}$/)
+const ownerSecret = key.refine(value => Buffer.from(value, 'base64url').toString('base64url') === value)
 const registration = z.object({
   redirect_uris: z.tuple([z.string()]),
   token_endpoint_auth_method: z.enum(methods).default('client_secret_basic'),
@@ -22,7 +23,7 @@ const registration = z.object({
 })
 const consent = z.discriminatedUnion('allow', [
   z.strictObject({ request: key, allow: z.literal(false) }),
-  z.strictObject({ request: key, allow: z.literal(true), secret: key }),
+  z.strictObject({ request: key, allow: z.literal(true), secret: ownerSecret }),
 ])
 const management = z.strictObject({ id: key, revokeKey: key })
 
@@ -60,8 +61,8 @@ function authenticate(vault: Vault, params: URLSearchParams, header?: string) {
   let method = secret === null ? 'none' : 'client_secret_post'
   if (header) {
     if (!/^Basic [a-zA-Z0-9+/]+=*$/i.test(header) || secret !== null) return
-    const [username, password] = Buffer.from(header.slice(6), 'base64').toString().split(':')
-    if (id && id !== username) return
+    const [username, password, extra] = Buffer.from(header.slice(6), 'base64').toString().split(':')
+    if (extra !== undefined || (id && id !== username)) return
     id = username
     secret = password
     method = 'client_secret_basic'
@@ -90,6 +91,25 @@ export function oauth(vault: Vault, drain: (id: string) => Promise<void>) {
   const app = new Hono()
   const approvals = new Pending<Approval>()
   const grants = new Pending<Grant>()
+  const attempts = new Map<string, number>()
+  let minute = 0
+
+  app.use('*', async (c, next) => {
+    if (c.req.path !== '/register' && c.req.path !== '/authorize') return next()
+    const window = Math.floor(Date.now() / 60_000)
+    if (minute !== window) {
+      minute = window
+      attempts.clear()
+    }
+    // The local reverse proxy appends the observed peer address.
+    const peer = c.req.header('X-Forwarded-For')?.split(',').at(-1)?.trim() ?? 'local'
+    const count = attempts.get(peer) ?? 0
+    if (count >= 60 || attempts.size >= 4096) {
+      return c.json({ error: 'temporarily_unavailable' }, 429, { 'Retry-After': '60' })
+    }
+    attempts.set(peer, count + 1)
+    return next()
+  })
 
   app.get('/.well-known/oauth-authorization-server', c => c.json({
     issuer,
@@ -136,6 +156,7 @@ export function oauth(vault: Vault, drain: (id: string) => Promise<void>) {
       return c.json({ error: 'invalid_request' }, 400)
     }
     const state = params.get('state')
+    if (state && state.length > 2048) return c.json({ error: 'invalid_request' }, 400)
     const fail = (error: string) => c.redirect(callback(redirect, state, { error }))
     if (params.get('response_type') !== 'code') return fail('unsupported_response_type')
     if (params.has('scope') && params.get('scope') !== scope) return fail('invalid_scope')

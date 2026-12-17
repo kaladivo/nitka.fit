@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Linking, ScrollView, Text, View } from 'react-native'
 import type { Connection, ProfileStore } from '../../shared/types'
+import { isConsent } from './platform'
 import { Action, colors, Field, fonts, Icon, Mark, Row, styles, Tap } from './ui'
 import {
   checkStatus, decide, disconnect, getConsent, providers, service,
@@ -10,7 +11,6 @@ import {
 type Props = { store: ProfileStore; onClose: () => void }
 
 export default function Connections({ store, onClose }: Props) {
-  const approval = typeof window !== 'undefined' && window.location?.pathname === '/connect'
   return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page}>
     <View style={styles.spread}>
       <Mark size={60} />
@@ -18,7 +18,7 @@ export default function Connections({ store, onClose }: Props) {
         <Icon name="x" size={24} color={colors.ink} />
       </Tap>
     </View>
-    {approval ? <Approval store={store} /> : <Settings store={store} />}
+    {isConsent() ? <Approval store={store} /> : <Settings store={store} />}
   </ScrollView>
 }
 
@@ -51,8 +51,8 @@ function Approval({ store }: Pick<Props, 'store'>) {
     {error || 'Checking request…'}
   </Text>
   const { name } = consent
-  const record = store.snapshot()
-  const empty = !Object.values(record).some(value => value.length)
+  const { profile, goals, plans, notes, sessions, measurements } = store.snapshot()
+  const empty = ![profile, goals, plans, notes, sessions, measurements].some(value => value.length)
   return <>
     <View style={{ gap: 8 }}>
       <Text style={styles.label}>Access request</Text>
@@ -117,8 +117,8 @@ function Settings({ store }: Pick<Props, 'store'>) {
     {links.length > 0 && <View>
       <Text style={styles.label}>Your assistants</Text>
       {links.map(link => <ConnectionRow key={link.id} link={link} disconnecting={disconnecting} remove={remove} />)}
-      {!!error && <Text accessibilityRole="alert" style={styles.hint}>{error}</Text>}
     </View>}
+    {!!error && <Text accessibilityRole="alert" style={styles.hint}>{error}</Text>}
     <View>
       <Text style={styles.label}>Add a connection</Text>
       {(['ChatGPT', 'Claude'] as const).map(name => <View key={name}>
@@ -168,7 +168,9 @@ function ConnectionRow({ link, disconnecting, remove }: {
   return <View style={[styles.spread, styles.rule, { paddingVertical: 12 }]}>
     <View style={styles.grow}>
       <Text style={styles.strong}>{link.name}</Text>
-      <Text style={styles.detail}>{label} · {new Date(link.createdAt).toLocaleDateString()}</Text>
+      <Text style={styles.detail}>{label} · {new Date(link.createdAt).toLocaleString(undefined, {
+        month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+      })}</Text>
     </View>
     <Tap style={styles.touch} label={action + ' ' + link.name} disabled={!!disconnecting} onPress={() => remove(link)}>
       <Text style={styles.strong}>{disconnecting === link.id ? 'Working…' : action}</Text>

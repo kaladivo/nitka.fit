@@ -8,7 +8,7 @@ import test, { type TestContext } from 'node:test'
 import { getRequestListener } from '@hono/node-server'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { UnauthorizedError, type OAuthClientProvider } from '@modelcontextprotocol/sdk/client/auth.js'
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
+import { StreamableHTTPClientTransport, StreamableHTTPError } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import type { OAuthClientInformationMixed, OAuthTokens } from '@modelcontextprotocol/sdk/shared/auth.js'
 import { emptyRecord, type Connection, type ProfileStore } from '../shared/types.ts'
 import type { withRecord } from '../sync/server.ts'
@@ -245,8 +245,14 @@ test('disconnect prevents in-flight tool execution, stops pending grants and wai
   const link = f.store.connections[0]
   const call = sdk.callTool({ name: 'updateProfile', arguments: { content: 'Must not be written' } })
   await started.promise
+  const revoked = Promise.withResolvers<void>()
+  const revoke = f.vault.revoke.bind(f.vault)
+  t.mock.method(f.vault, 'revoke', (id: string) => {
+    revoke(id)
+    revoked.resolve()
+  })
   const stop = disconnect(f.store, link)
-  while (f.vault.connection(link.id)) await new Promise(resolve => setImmediate(resolve))
+  await revoked.promise
   assert.equal(f.store.connections.length, 1)
   pending.resolve()
   await assert.rejects(call)
@@ -256,4 +262,55 @@ test('disconnect prevents in-flight tool execution, stops pending grants and wai
   const code = (await b.approve()).searchParams.get('code')!
   await disconnect(f.store, f.store.connections[0])
   await assert.rejects(b.finish(code))
+})
+
+test('the HTTP boundary rejects invalid origins, oversized requests and credentials in the URL', async t => {
+  const f = await fixture(t)
+  const response = await f.request('/mcp', { method: 'POST' })
+  assert.equal(response.status, 401)
+  assert.equal(response.headers.get('cache-control'), 'no-store')
+  assert.match(response.headers.get('www-authenticate') ?? '', /oauth-protected-resource\/mcp/)
+  const origin = await f.request('/mcp', { headers: { origin: 'https://other.invalid' } })
+  assert.equal(origin.status, 403)
+  const oversized = await f.request('/register', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: 'x'.repeat(16_385),
+  })
+  assert.equal(oversized.status, 413)
+  const malformed = await f.request('/register', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{',
+  })
+  assert.equal(malformed.status, 400)
+  const a = await f.begin('Claude')
+  await a.finish((await a.approve()).searchParams.get('code')!)
+  const token = (await a.tokens())!.access_token
+  assert.equal((await f.request('/mcp?access_token=invalid')).status, 401)
+  const auth = { authorization: 'Bearer ' + token }
+  assert.equal((await f.request('/mcp', { headers: auth })).status, 405)
+  f.vault.db.exec('UPDATE connections SET credential = zeroblob(length(credential))')
+  assert.equal((await f.request('/mcp', { headers: auth })).status, 401)
+})
+
+test('expired approvals and codes cannot authorize later access', async t => {
+  const f = await fixture(t)
+  const a = await f.begin('Claude')
+  const clock = t.mock.method(Date, 'now', () => new Date().getTime() + 601_000)
+  await assert.rejects(a.approve())
+  clock.mock.restore()
+  const b = await f.begin('Claude')
+  const code = (await b.approve()).searchParams.get('code')!
+  t.mock.method(Date, 'now', () => new Date().getTime() + 121_000)
+  await assert.rejects(b.finish(code))
+  assert.equal(await checkStatus(f.store.connections[0]), 'disconnected')
+})
+
+test('tool responses wait for persistence and sync failures stay private', async t => {
+  const privateError = randomKey()
+  const f = await fixture(t, async (_, callback) => {
+    await callback(emptyRecord())
+    throw new Error(privateError)
+  })
+  const a = await f.begin('Claude')
+  const sdk = await a.finish((await a.approve()).searchParams.get('code')!)
+  await assert.rejects(sdk.callTool({ name: 'updateGoals', arguments: { content: 'Write test' } }),
+    error => error instanceof StreamableHTTPError && error.code === 503 && !error.message.includes(privateError))
 })

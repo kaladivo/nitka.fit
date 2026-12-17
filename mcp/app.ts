@@ -38,26 +38,31 @@ export function createApp(vault: Vault, run: typeof withRecord) {
     return c.json({ error: 'server_error' }, 500)
   })
   app.use('*', async (c, next) => {
-    c.header('Cache-Control', 'no-store')
-    c.header('Referrer-Policy', 'no-referrer')
-    c.header('X-Content-Type-Options', 'nosniff')
-    c.header('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'")
-    if (c.req.method === 'POST') {
-      const expected = ['/token', '/revoke'].includes(c.req.path) ? 'application/x-www-form-urlencoded' : 'application/json'
-      if (c.req.header('Content-Type')?.split(';')[0].trim().toLowerCase() !== expected) {
-        return c.json({ error: 'invalid_request' }, 415)
-      }
-    }
     await next()
+    c.res.headers.set('Cache-Control', 'no-store')
+    c.res.headers.set('Referrer-Policy', 'no-referrer')
+    c.res.headers.set('X-Content-Type-Options', 'nosniff')
+    c.res.headers.set('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'")
+  })
+  app.use('*', async (c, next) => {
+    const host = new URL(c.req.url).hostname
+    if (host !== 'mcp.nitka.fit' && host !== '127.0.0.1' && host !== 'localhost') return c.body(null, 403)
+    if (c.req.method !== 'POST' || c.req.path === '/mcp') return next()
+    const expected = ['/token', '/revoke'].includes(c.req.path) ? 'application/x-www-form-urlencoded' : 'application/json'
+    if (c.req.header('Content-Type')?.split(';')[0].trim().toLowerCase() !== expected) {
+      return c.json({ error: 'invalid_request' }, 415)
+    }
+    return next()
   })
   app.get('/health', c => c.json({ ok: true }))
   const large = bodyLimit({ maxSize: 1024 * 1024 })
   const small = bodyLimit({ maxSize: 16 * 1024 })
-  app.use('*', (c, next) => (c.req.path === '/mcp' ? large : small)(c, next))
+  app.post('*', (c, next) => (c.req.path === '/mcp' ? large : small)(c, next))
 
   // Serialize edits across assistants sharing a record. Disconnect waits only for that connection's outstanding work.
   const owners = new Map<string, Promise<void>>()
   const active = new Map<string, Promise<void>>()
+  let outstanding = 0
   app.route('/', oauth(vault, async id => { await active.get(id) }))
 
   app.all('/mcp', async c => {
@@ -68,6 +73,9 @@ export function createApp(vault: Vault, run: typeof withRecord) {
     const connection = token && vault.lookup(token)
     if (!connection) return challenge(!!authorization)
     if (c.req.method !== 'POST') return c.body(null, 405, { Allow: 'POST' })
+    if (c.req.header('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
+      return c.json({ error: 'invalid_request' }, 415)
+    }
     const body = await c.req.json<unknown>()
     if (!body || typeof body !== 'object' || Array.isArray(body)) return c.json({ error: 'invalid_request' }, 400)
     const headers = new Headers()
@@ -80,6 +88,8 @@ export function createApp(vault: Vault, run: typeof withRecord) {
 
     const { id, secret } = connection
     const owner = hash(secret)
+    if (outstanding >= 16) return c.json({ error: 'busy' }, 429, { 'Retry-After': '5' })
+    outstanding++
     const work = (owners.get(owner) ?? Promise.resolve()).then(async () => {
       if (!vault.connection(id)) return challenge()
       try {
@@ -100,6 +110,7 @@ export function createApp(vault: Vault, run: typeof withRecord) {
     try {
       return await work
     } finally {
+      outstanding--
       if (owners.get(owner) === done) owners.delete(owner)
       if (active.get(id) === done) active.delete(id)
     }
