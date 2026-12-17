@@ -70,7 +70,20 @@ test('advertises the complete tool set, marks reads and requires OAuth for every
     assert.deepEqual(t._meta?.securitySchemes, [{ type: 'oauth2', scopes: ['fitness'] }])
     assert.equal(t.annotations?.readOnlyHint, reads.includes(t.name))
     assert.equal(t.inputSchema.type, 'object')
+    assert.doesNotMatch(JSON.stringify(t.inputSchema), /"items":\[/, t.name + ' must use a single array item schema')
   }
+})
+
+test('updatePlan accepts a rep count or exactly two positive range endpoints', async () => {
+  const { call, reject, record } = setup()
+  const patch = (reps: number | number[]) => ({
+    ...week, activities: [{ ...week.activities[0], exercises: [{ ...exercise, reps }] }],
+  })
+  for (const reps of [10, [8, 12]]) {
+    await call('updatePlan', patch(reps))
+    assert.deepEqual(record.plans[0].activities[0].exercises?.[0].reps, reps)
+  }
+  for (const reps of [[8], [8, 10, 12], [0, 12]]) await reject('updatePlan', patch(reps))
 })
 
 test('unauthorized calls challenge ChatGPT and HTTP clients without accessing a record', async t => {

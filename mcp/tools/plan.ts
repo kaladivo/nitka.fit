@@ -3,10 +3,11 @@ import { monday } from '../../shared/dates.ts'
 import type { Exercise, FitnessRecord } from '../../shared/types.ts'
 
 const positive = z.int().positive()
+const repRange = z.array(positive).length(2).transform(([min, max]): [number, number] => [min, max])
 const exercise = z.strictObject({
   name: z.string().min(1),
   sets: positive,
-  reps: z.union([positive, z.tuple([positive, positive])]),
+  reps: z.union([positive, repRange]),
   restSec: z.int().nonnegative().optional(),
   rir: z.int().nonnegative().optional(),
   superset: z.string().optional(),
