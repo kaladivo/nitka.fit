@@ -3,10 +3,10 @@ import test from 'node:test'
 import {
   Millis, NonNegativeInt, OwnerSecret, RelayUrl, createAppOwner, createIdFromString,
   createOwnerSecret, createRandomBytes, createSharedOwner, createSlip21, createStore,
-  ok, ownerSecretToMnemonic, testAppOwner, testName, testOwnerSecret, uint8ArrayToBase64Url,
+  ok, ownerSecretToMnemonic, testAppOwner, testCreateLockManager, testName, testOwnerSecret, uint8ArrayToBase64Url,
   type OwnerId, type SyncState,
 } from '@evolu/common'
-import { confirmSync, onOwnerRemoved } from '../logout.ts'
+import { confirmSync, onOwnerRemoved, whileCurrent } from '../logout.ts'
 import { parseRecoverySecret, recoverySecret } from '../recovery.ts'
 import { parseViewerKey, viewerKey } from '../viewerKey.ts'
 
@@ -35,7 +35,7 @@ test('legacy 24-word credentials preserve the master, separate from fitness and 
 test('invalid versions, noncanonical base64url and single-character typos fail', () => {
   const backup = recoverySecret(OwnerSecret.orThrow(new Uint8Array(32)))
   const [version, key, checksum] = backup.split('.')
-  for (const invalid of ['', version, backup + '.', backup.replace('v1', 'v2'), backup.slice(0, -1),
+  for (const invalid of [undefined, null, {}, '', version, backup + '.', backup.replace('v1', 'v2'), backup.slice(0, -1),
     [version, key + '=', checksum].join('.'), [version, key.slice(0, -1) + 'B', checksum].join('.')]) {
     assert.equal(parseRecoverySecret(invalid), undefined)
   }
@@ -45,8 +45,8 @@ test('invalid versions, noncanonical base64url and single-character typos fail',
   }
 })
 
-function complete(owners: OwnerId[], at: number): SyncState {
-  const id = createIdFromString<'SyncTransport'>('relay')
+function snapshot(owners: OwnerId[], at: number, pending?: OwnerId, relay = 'relay'): SyncState {
+  const id = createIdFromString<'SyncTransport'>(relay)
   const time = Millis.orThrow(at)
   return {
     transports: [{
@@ -57,7 +57,10 @@ function complete(owners: OwnerId[], at: number): SyncState {
       type: 'Active', name: testName,
       owners: owners.map(ownerId => ({
         type: 'Writable', ownerId,
-        routes: [{ type: 'Complete', transportId: id, completeAt: time, lastSentAt: time, lastReceivedAt: time }],
+        routes: [{
+          ...ownerId === pending ? { type: 'Pending', failure: null, skippedError: null } : { type: 'Complete' },
+          transportId: id, completeAt: time, lastSentAt: time, lastReceivedAt: time,
+        }],
       })),
     }],
   }
@@ -66,16 +69,38 @@ function complete(owners: OwnerId[], at: number): SyncState {
 test('logout needs a fresh relay confirmation for both private connections and workouts', async () => {
   const owners = [master, fitness]
   const ids = owners.map(owner => owner.id)
-  const state = createStore<SyncState | null>(complete(ids, 1))
-  const confirm = (ack: OwnerId[], at?: number) => confirmSync({
-    name: testName,
-    loadOwnerUsage: async () => ok({ storedBytes: NonNegativeInt.orThrow(1) }),
-    requestSync: () => queueMicrotask(() => state.set(complete(ack, at ?? Date.now()))),
-  }, state, owners, 20)
-  assert.equal(await confirm(ids, 1), false)
-  assert.equal(await confirm([master.id]), false)
-  assert.equal(await confirm([fitness.id]), false)
-  assert.equal(await confirm(ids), true)
+  const tick = Date.now() + 100_000
+  const confirm = (reply: (owner: OwnerId) => SyncState[]) => {
+    const state = createStore<SyncState | null>(snapshot(ids, tick))
+    return confirmSync({
+      name: testName,
+      loadOwnerUsage: async () => ok({ storedBytes: NonNegativeInt.orThrow(1) }),
+      requestSync: owner => reply(owner).forEach(state.set),
+    }, state, owners, 20)
+  }
+  assert.equal(await confirm(() => [snapshot(ids, tick)]), false)
+  assert.equal(await confirm(() => [snapshot(ids, tick, master.id), snapshot(ids, tick)]), false)
+  assert.equal(await confirm(() => [snapshot(ids, tick, fitness.id), snapshot(ids, tick)]), false)
+  assert.equal(await confirm(id => [snapshot(ids, tick, id, 'other'), snapshot(ids, tick)]), false)
+  assert.equal(await confirm(id => [snapshot(ids, tick, id), snapshot(ids, tick)]), true)
+  assert.equal(await confirm(() => [snapshot(ids, 1)]), true)
+})
+
+test('removing an owner releases a pending lock and skips queued work on the disposed database', { timeout: 1000 }, async () => {
+  const locks = testCreateLockManager()
+  const expected = { id: master.id }
+  const current = createStore<typeof expected | null>(expected)
+  const started = Promise.withResolvers<void>()
+  const request = (task: () => Promise<void>) =>
+    locks.request('profile', () => whileCurrent(current, expected, task))
+  const pending = request(() => new Promise(() => started.resolve()))
+  await started.promise
+  const queued = request(() => assert.fail('Unexpected write'))
+  const next = locks.request('profile', () => 'available')
+  const checked = Promise.all([assert.rejects(pending, /Account closed/), assert.rejects(queued, /Account closed/)])
+  current.set(null)
+  await checked
+  assert.equal(await next, 'available')
 })
 
 test('empty owners can be removed offline', async () => {

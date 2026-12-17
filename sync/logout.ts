@@ -6,6 +6,20 @@ import { syncStateToRelaySyncStates } from '@evolu/common/local-first'
 
 type Database = Pick<Evolu<EvoluSchema>, 'name' | 'loadOwnerUsage' | 'requestSync'>
 
+// Evolu drops pending mutation callbacks when another tab removes this database.
+export async function whileCurrent<T, R>(current: ReadonlyStore<T | null>, expected: T, task: () => Promise<R>) {
+  if (current.get() !== expected) throw new Error('Account closed.')
+  const removed = Promise.withResolvers<never>()
+  const stop = current.subscribe(() => {
+    if (current.get() !== expected) removed.reject(new Error('Account closed.'))
+  })
+  try {
+    return await Promise.race([task(), removed.promise])
+  } finally {
+    stop()
+  }
+}
+
 export function onOwnerRemoved(owners: ReadonlyStore<readonly AppOwnerEntry[]>, id: OwnerId, callback: () => void) {
   const check = () => {
     if (owners.get().some(owner => owner.id === id)) return
@@ -27,20 +41,30 @@ export async function confirmSync(
   const stored = owners.filter((_, i) => getOrThrow(usage[i]) !== null)
   if (!stored.length) return true
 
-  // A cached Complete route can predate the final local save.
-  const since = Date.now()
-  for (const owner of stored) db.requestSync(owner.id)
-  return new Promise(resolve => {
-    const finish = (synced: boolean) => {
-      clearTimeout(timer)
-      unsubscribe()
-      resolve(synced)
+  // Compare only worker timestamps. A round can start and finish in the same clock tick.
+  const checks = stored.map(owner => {
+    const routes = () => syncStateToRelaySyncStates(state.get(), db.name, owner.id)
+    const previous = new Map(routes().map(({ route }) => [route.transportId, route.completeAt]))
+    return () => {
+      let fresh = false
+      for (const { route } of routes()) {
+        if (route.type === 'Pending') previous.set(route.transportId, null)
+        if (route.type === 'Complete' && previous.has(route.transportId) &&
+          previous.get(route.transportId) !== route.completeAt) fresh = true
+      }
+      return fresh
     }
-    const timer = setTimeout(() => finish(false), timeout)
-    const unsubscribe = state.subscribe(() => {
-      const synced = stored.every(owner => syncStateToRelaySyncStates(state.get(), db.name, owner.id)
-        .some(({ route }) => route.type === 'Complete' && route.lastSentAt >= since))
-      if (synced) finish(true)
-    })
   })
+  const result = Promise.withResolvers<boolean>()
+  const timer = setTimeout(() => result.resolve(false), timeout)
+  const stop = state.subscribe(() => {
+    if (checks.map(check => check()).every(Boolean)) result.resolve(true)
+  })
+  try {
+    for (const owner of stored) db.requestSync(owner.id)
+    return await result.promise
+  } finally {
+    clearTimeout(timer)
+    stop()
+  }
 }

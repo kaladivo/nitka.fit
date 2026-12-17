@@ -10,15 +10,16 @@ export function recoverySecret(master: OwnerSecret): string {
   return [prefix, uint8ArrayToBase64Url(master), uint8ArrayToBase64Url(checksum)].join('.')
 }
 
-export function parseRecoverySecret(input: string): OwnerSecret | undefined {
+export function parseRecoverySecret(input: unknown): OwnerSecret | undefined {
+  if (typeof input !== 'string') return
   const value = input.trim()
   const [version, key] = value.split('.')
   if (version === prefix) {
     if (key?.length !== 43) return
     const base64 = Base64Url.fromUnknown(key)
     if (!base64.ok) return
-    const master = OwnerSecret.orThrow(base64UrlToUint8Array(base64.value))
-    if (recoverySecret(master) === value) return master
+    const master = OwnerSecret.fromUnknown(base64UrlToUint8Array(base64.value))
+    if (master.ok && recoverySecret(master.value) === value) return master.value
     return
   }
 
