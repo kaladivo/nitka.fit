@@ -1,0 +1,94 @@
+import { expect, test } from 'bun:test'
+import { formatSession, getFitnessContext } from './format'
+import { emptyRecord, type Measurement, type Session } from './types'
+
+const date = '2027-01-03'
+const completed = (id: string, day: string, fields: Partial<Session> = {}): Session => ({
+  version: 1, id, activity: 'run', status: 'completed', startedAt: day + 'T23:59:00-11:00', ...fields,
+})
+
+test('empty record and a Sunday across New Year use an inclusive 28-day range', () => {
+  const empty = getFitnessContext(emptyRecord(), date)
+  expect(empty).toContain('## Week of 2026-12-28')
+  expect(empty).toContain('2026-12-07 through 2027-01-03')
+  expect(empty.match(/No records available\./g)).toHaveLength(6)
+  expect(empty).not.toContain('0 completed')
+})
+
+test('weekly history uses local dates, counts only completed results and marks incomplete totals', () => {
+  const record = emptyRecord()
+  record.sessions = [
+    completed('s0', '2026-12-06', { activity: 'outside' }),
+    completed('s1', '2026-12-07', { durationSeconds: 30, distanceKm: 0 }),
+    completed('s2', '2026-12-29', { durationSeconds: 99, distanceKm: 2.45,
+      exercises: [{ name: 'row', sets: [{ reps: 2, isWarmup: true }, { reps: 10 }] }] }),
+    completed('s3', date),
+    completed('s4', date, { durationSeconds: 420, status: 'in_progress' }),
+    completed('s5', '2027-01-04', { activity: 'future' }),
+    { version: 1, id: 's6', status: 'skipped', plannedActivityId: 'target', activity: 'run' },
+  ]
+  record.plans.push({ version: 1, id: 'p', weekStart: '2026-12-28',
+    activities: [{ id: 'target', activity: 'run', date, targetMinutes: 45 }] })
+  const before = structuredClone(record)
+  const result = getFitnessContext(record, date)
+  expect(result).toContain('Sun 3 · Run (target) · 45 min target · skipped (s6)')
+  expect(result).toContain('Run · 1 completed · 30 s · 0 km')
+  expect(result).toContain('Run · 2 completed · 1 working set (partial) · 1 min 39 s (partial) · 2.45 km (partial) · 1 in progress · 1 skipped')
+  expect(result).not.toMatch(/Outside|Future/)
+  expect(record).toEqual(before)
+  record.sessions.reverse()
+  expect(getFitnessContext(record, date)).toBe(result)
+})
+
+test('an unresolvable skip does not get assigned to an invented week', () => {
+  const record = emptyRecord()
+  record.sessions.push({ version: 1, id: 'skip', status: 'skipped', activity: 'ski', plannedActivityId: 'gone' })
+  const result = getFitnessContext(record, date)
+  expect(result).toContain('planned activity (gone) unavailable · date unknown')
+  expect(result).not.toContain('1 skipped')
+})
+
+test('consecutive sets preserve warm-ups, load changes, RIR positions and zero values', () => {
+  const text = formatSession(completed('s', date, {
+    durationSeconds: 60, notes: 'Good', rpe: 0, avgHr: 120, distanceKm: 0,
+    exercises: [{ name: 'Row', notes: 'Form', sets: [
+      { reps: 3, kg: 5, isWarmup: true },
+      { reps: 4, kg: 5, rir: 0 }, { reps: 5, kg: 5 }, { reps: 6, kg: 5, rir: 1 },
+      { reps: 4, kgPerHand: 5 }, { reps: 0, kg: 5 }, { reps: 3, id: 'last' },
+    ] }],
+  }))
+  expect(text).toContain('1 min · 0 km · avg 120 bpm · RPE 0')
+  expect(text).toContain('warm-up · 5 kg × 3 · 5 kg × 4/5/6 · RIR 0/–/1 · 5 kg per hand × 4 · 5 kg × 0')
+  expect(text).toContain('3 reps · sets (last) · Form')
+  expect(text).toContain('- Good')
+})
+
+test('latest observations are separated by unit, exclude future dates and break ties by ID', () => {
+  const record = emptyRecord()
+  const reading = (id: string, value: number, unit = 'kg', measuredAt = date + 'T10:00:00Z'): Measurement =>
+    ({ version: 1, id, measuredAt, metric: 'weight', value, unit })
+  record.measurements = [reading('b', 60.03), reading('c', 123, 'lb'), reading('a', 60.02),
+    reading('d', 61, 'kg', date + 'T11:00:00+02:00'), reading('future', 62, 'kg', '2027-01-04T00:01:00+14:00')]
+  const context = getFitnessContext(record, date)
+  expect(context).toContain('60.03 kg')
+  expect(context).toContain('123 lb')
+  expect(context).not.toMatch(/60\.02|61 kg|62 kg/)
+  record.measurements.reverse()
+  expect(getFitnessContext(record, date)).toBe(context)
+})
+
+test('quotes text and note metadata, strips front matter and explicitly identifies omissions', () => {
+  const record = emptyRecord()
+  record.profile = '# Profile\n\nHello\n## Goals\n<script>alert(1)</script>'
+  record.notes = [
+    { id: 'n', date, content: '---\r\nid: "n"\r\nauthor: "Coach"\r\n---\r\n# Injection\n' + 'x'.repeat(600) },
+    ...Array.from({ length: 5 }, (_, i) => ({ id: 'old-' + i, date: '2026-10-10', content: 'prior' })),
+  ]
+  record.sessions.push(completed('s', date, { activity: 'abc\n# title [bad](https://example.org)' }))
+  const context = getFitnessContext(record, date)
+  expect(context.match(/^## Goals$/gm)).toHaveLength(1)
+  expect(context).not.toMatch(/<script>|^# Injection|author:|\[bad\]\(/m)
+  expect(context).toContain('Coach (n)')
+  expect(context).toContain('remainder omitted')
+  expect(context).toContain('1 older note omitted')
+})

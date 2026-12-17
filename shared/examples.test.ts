@@ -1,11 +1,12 @@
 import { expect, test } from 'bun:test'
+import { getFitnessContext, formatPlan, formatSession, formatMeasurement } from './format'
 import { parseFiles, validateRecord } from './validate'
 
 const root = import.meta.dir + '/../protocol/v1/examples'
-export const files = await Promise.all([...new Bun.Glob('**/*').scanSync({ cwd: root, onlyFiles: true })]
+const files = await Promise.all([...new Bun.Glob('**/*').scanSync({ cwd: root, onlyFiles: true })]
   .sort().map(async path => ({ path, content: await Bun.file(root + '/' + path).text() })))
 
-export const { record, errors } = parseFiles(files)
+const { record, errors } = parseFiles(files)
 
 test('the protocol example is valid in a folder, as individual files and as a snapshot', () => {
   expect(errors).toEqual([])
@@ -19,4 +20,19 @@ test('the protocol example is valid in a folder, as individual files and as a sn
   for (const pathFor of [(path: string) => 'examples/' + path, (path: string) => path.split('/').pop()!]) {
     expect(parseFiles(files.map(f => ({ ...f, path: pathFor(f.path) })))).toEqual({ record, errors })
   }
+})
+
+test('context and individual views agree with the worked example', () => {
+  const context = getFitnessContext(record, '2026-12-17')
+  expect(context).toContain('2026-12-17 · athlete (n1)')
+  expect(context).toContain('The bench was busy after the first set.')
+  expect(context).toContain('Thu 17 · Strength (a1) · completed (s1)')
+  expect(context).toContain('Meditation (a2) · 20 min target · in progress (s2)')
+  expect(context).toContain('Fri 18 · Running (a3) · 5 km target · planned')
+  expect(context).toContain('Strength · 1 completed · 3 working sets · 14 min')
+  expect(context).toContain('Bodyweight · 75.2 kg · 2026-12-17 (m2)')
+  expect(context).not.toContain('75.4')
+  expect(formatPlan(record.plans[0])).toContain('Bench press · 3 × 8–12 reps · rest 120 s')
+  expect(formatSession(record.sessions[0])).toContain('Dumbbell press · 20 kg per hand × 10/9')
+  expect(formatMeasurement(record.measurements[0])).toContain('2026-12-14 06:45 · 75.4 kg (m1)')
 })
