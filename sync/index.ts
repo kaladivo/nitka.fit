@@ -17,9 +17,13 @@ export async function openProfile(phrase?: string): Promise<ProfileStore> {
   if (restoring && (!restoring.ok || restoring.value.split(' ').length !== 24)) {
     throw new Error('Check the 24 words of your recovery phrase.')
   }
+  if (await run.deps.getDevicePersistence() === 'NotPersisted') {
+    throw new Error('Storage unavailable. Open Nitka outside private browsing to keep your workouts.')
+  }
   const app = await run.orThrow(createEvoluApp(schema, {
     appName: AppName.orThrow('Nitka'),
     createFirstAppOwner: !restoring,
+    startAppOwnerId: restoring ? null : undefined,
     auth: { type: 'InstantStart' },
     transports: relays,
   }))
@@ -28,9 +32,6 @@ export async function openProfile(phrase?: string): Promise<ProfileStore> {
     const current = app.current.get()
     if (!current) throw new Error('No profile available. Restore your recovery phrase.')
     const db = await current.evolu
-    if (await db.devicePersistence === 'NotPersisted') {
-      throw new Error('Storage unavailable. Open Nitka outside private browsing to keep your workouts.')
-    }
     const master = db.appOwner
     const secret = OwnerSecret.orThrow(createSlip21(master.encryptionKey, ['Nitka', 'fitness', 1]))
     const fitness = createSharedOwner(secret)

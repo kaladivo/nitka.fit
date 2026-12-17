@@ -38,8 +38,9 @@ async function exchange(url: string, owner: SharedOwner, writes?: CrdtMessage[])
       socket.onmessage = event => {
         if (event.data instanceof ArrayBuffer) complete(new Uint8Array(event.data))
       }
-      if (request) socket.send(request.slice())
-      else socket.onopen = () => complete(new Uint8Array())
+      if (!request) socket.onopen = () => complete(new Uint8Array())
+      else if (socket.readyState === WebSocket.OPEN) socket.send(request.slice())
+      else fail()
     })
     await receive()
     const send = async (request: ProtocolMessage) => {
@@ -70,11 +71,35 @@ async function sync(owner: SharedOwner, writes?: CrdtMessage[]) {
   const replies = await Promise.allSettled(relays.map(({ url }) => exchange(url, owner, writes)))
   const successful = replies.filter(reply => reply.status === 'fulfilled')
   if (!successful.length) throw new Error('Could not sync with either fitness relay')
-  const history = new Map<string, EncryptedCrdtMessage>()
-  for (const { value } of successful) {
-    for (const [timestamp, message] of value) history.set(timestamp, message)
+  return successful.map(reply => reply.value)
+}
+
+export function replay(owner: SharedOwner, logs: Map<string, EncryptedCrdtMessage>[], now: Millis) {
+  const history = new Map<string, CrdtMessage>()
+  const decode = decryptAndDecodeDbChange(deps)
+  for (const messages of logs) {
+    for (const [key, message] of messages) {
+      // Only an authenticated change can claim a timestamp across relays.
+      if (history.has(key)) continue
+      const change = decode(message, owner.encryptionKey)
+      if (change.ok) history.set(key, { timestamp: message.timestamp, change: change.value })
+    }
   }
-  return [...history.values()].sort((a, b) => orderTimestamp(a.timestamp, b.timestamp))
+  if (!history.size && logs.some(log => log.size)) throw new Error('No verifiable relay history')
+
+  let clock = createInitialTimestamp(deps)
+  const rows = new Map<string, Row>()
+  const receive = receiveTimestamp(deps)
+  const ordered = [...history.values()].sort((a, b) => orderTimestamp(a.timestamp, b.timestamp))
+  for (const { change, timestamp } of ordered) {
+    const next = receive(clock, timestamp, now)
+    // Evolu quarantines future changes. A later request replays them when due.
+    if (!next.ok && next.error.cause === 'remote') continue
+    clock = next.ok ? next.value : next.error.timestamp
+    if (change.table !== 'fitness' || typeof change.values.payload !== 'string') continue
+    rows.set(change.id, { id: id('NitkaRow').orThrow(change.id), payload: change.values.payload })
+  }
+  return { clock, record: readRecord(rows.values()) }
 }
 
 /** The MCP request handler serializes this whole operation per fitness owner. */
@@ -85,20 +110,13 @@ export async function withRecord<T>(
   const encoded = Base64Url.fromUnknown(secret)
   if (!encoded.ok || secret.length !== 43) throw new Error('Invalid fitness credential')
   const owner = createSharedOwner(OwnerSecret.orThrow(Entropy32.orThrow(base64UrlToUint8Array(encoded.value))))
-  const history = await sync(owner)
-  let clock = createInitialTimestamp(deps)
-  const rows = new Map<string, Row>()
-  for (const message of history) {
-    const change = getOrThrow(decryptAndDecodeDbChange(deps)(message, owner.encryptionKey))
-    clock = getOrThrow(receiveTimestamp(deps)(clock, message.timestamp, Millis.orThrow(Date.now())))
-    if (change.table !== 'fitness' || typeof change.values.payload !== 'string') continue
-    rows.set(change.id, { id: id('NitkaRow').orThrow(change.id), payload: change.values.payload })
-  }
-  const record = readRecord(rows.values())
+  let { clock, record } = replay(owner, await sync(owner), Millis.orThrow(Date.now()))
   const previous = recordRows(record)
   const result = await callback(record)
+  const now = Millis.orThrow(Date.now())
   const writes = changes(previous, recordRows(record)).map(({ id, payload }) => {
-    clock = getOrThrow(sendTimestamp(deps)(clock, Millis.orThrow(Date.now())))
+    const next = sendTimestamp(deps)(clock, now)
+    clock = next.ok ? next.value : next.error.timestamp
     const message = {
       timestamp: clock,
       change: DbChange.orThrow({
