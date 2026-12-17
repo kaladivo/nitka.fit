@@ -6,7 +6,9 @@ import { validateRecord } from '../shared/validate.ts'
 import { moveActivity, planPatch, updatePlan } from './tools/plan.ts'
 import { getMeasurements, getPlan, getSessions, listNotes, range, view } from './tools/reads.ts'
 import { createSession, finish, finishSession, logSet, set, skip, start, swap, swapExercise } from './tools/sessions.ts'
+import { scope } from './vault.ts'
 
+const auth = { securitySchemes: [{ type: 'oauth2', scopes: [scope] }] }
 const id = z.string().min(1)
 const date = z.iso.date()
 const content = z.string()
@@ -29,7 +31,7 @@ export function registerTools(server: McpServer, record: FitnessRecord): void {
     run: (source: FitnessRecord, args: z.output<z.ZodObject<S>>) => string,
   ) {
     server.registerTool<z.ZodObject, z.ZodObject<S>>(name, {
-      description, inputSchema, annotations: { readOnlyHint: true, openWorldHint: false },
+      description, inputSchema, _meta: auth, annotations: { readOnlyHint: true, openWorldHint: false },
     }, args => text(run(record, args)))
   }
 
@@ -38,7 +40,7 @@ export function registerTools(server: McpServer, record: FitnessRecord): void {
     run: (draft: FitnessRecord, args: z.output<z.ZodObject<S>>) => string,
   ) {
     server.registerTool<z.ZodObject, z.ZodObject<S>>(name, {
-      description, inputSchema, annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
+      description, inputSchema, _meta: auth, annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
     }, args => {
       const draft = structuredClone(record)
       const saved = run(draft, args)

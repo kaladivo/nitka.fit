@@ -5,7 +5,9 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js'
 import { emptyRecord, type FitnessRecord } from '../shared/types.ts'
+import { createApp } from './app.ts'
 import { registerTools } from './tools.ts'
+import { randomKey, resource, Vault } from './vault.ts'
 
 async function request<T>(record: FitnessRecord, run: (client: Client) => Promise<T>) {
   const server = new McpServer({ name: 'nitka', version: '1' })
@@ -58,16 +60,56 @@ const week = {
 const start = { id: 's1', startedAt, plannedActivityId: 'a1' }
 const first = { sessionId: 's1', exercise: 'Bench press', setId: 'set1', reps: 10, kg: 60 }
 
-test('advertises the complete tool set and marks reads', async () => {
+test('advertises the complete tool set, marks reads and requires OAuth for every tool', async () => {
   const { tools } = await request(emptyRecord(), client => client.listTools())
   const reads = ['getFitnessContext', 'getProfile', 'getGoals', 'listNotes', 'getPlan', 'getSessions', 'getMeasurements']
   const writes = ['updateProfile', 'updateGoals', 'addNote', 'updateNote', 'updatePlan', 'moveActivity',
     'startSession', 'logSet', 'swapExercise', 'finishSession', 'skipActivity', 'recordMeasurement']
   assert.deepEqual(tools.map(t => t.name).sort(), [...reads, ...writes].sort())
   for (const t of tools) {
+    assert.deepEqual(t._meta?.securitySchemes, [{ type: 'oauth2', scopes: ['fitness'] }])
     assert.equal(t.annotations?.readOnlyHint, reads.includes(t.name))
     assert.equal(t.inputSchema.type, 'object')
   }
+})
+
+test('unauthorized calls challenge ChatGPT and HTTP clients without accessing a record', async t => {
+  const vault = new Vault(':memory:')
+  t.after(() => vault.db.close())
+  const run = t.mock.fn(async () => { throw new Error('Unexpected record access') })
+  const app = createApp(vault, run)
+  const post = (body: string, token?: string) => {
+    const headers = new Headers({ 'Content-Type': 'application/json' })
+    if (token) headers.set('Authorization', 'Bearer ' + token)
+    return app.request(resource, { method: 'POST', headers, body })
+  }
+  const challenge = 'Bearer resource_metadata="https://mcp.nitka.fit/.well-known/oauth-protected-resource/mcp", scope="fitness"'
+  for (const [id, token] of [[0, undefined], ['abc', randomKey()]] as const) {
+    const params = { name: 'updateGoals', arguments: { content: 'Private' } }
+    const response = await post(JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params }), token)
+    assert.equal(response.status, 401)
+    assert.equal(response.headers.get('WWW-Authenticate'), challenge + (token ? ', error="invalid_token"' : ''))
+    const text = 'Connect Nitka to access your fitness record.'
+    assert.deepEqual(await response.json(), {
+      jsonrpc: '2.0', id,
+      result: {
+        isError: true, content: [{ type: 'text', text }],
+        _meta: { 'mcp/www_authenticate': [challenge + `, error="invalid_token", error_description="${text}"`] },
+      },
+    })
+  }
+  for (const body of [
+    '{',
+    '{"jsonrpc":"2.0","id":1,"method":"initialize"}',
+    '{"jsonrpc":"2.0","id":1,"method":"tools/call"}',
+    '{"jsonrpc":"2.0","method":"tools/call","params":{"name":"getGoals"}}',
+  ]) {
+    const response = await post(body)
+    assert.equal(response.status, 401)
+    assert.equal(response.headers.get('WWW-Authenticate'), challenge)
+    assert.deepEqual(await response.json(), { error: 'unauthorized' })
+  }
+  assert.equal(run.mock.callCount(), 0)
 })
 
 test('Markdown documents, note revisions and local context', async () => {

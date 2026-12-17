@@ -1,5 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
+import { CallToolRequestSchema, JSONRPCRequestSchema } from '@modelcontextprotocol/sdk/types.js'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { HTTPException } from 'hono/http-exception'
@@ -9,10 +10,22 @@ import { oauth } from './oauth.ts'
 import { registerTools } from './tools.ts'
 import { hash, issuer, resource, scope, type Vault } from './vault.ts'
 
-function challenge(invalid = true) {
-  const metadata = issuer + '/.well-known/oauth-protected-resource/mcp'
-  const value = `Bearer resource_metadata="${metadata}", scope="${scope}"` + (invalid ? ', error="invalid_token"' : '')
-  return Response.json({ error: 'unauthorized' }, { status: 401, headers: { 'WWW-Authenticate': value } })
+const toolCall = JSONRPCRequestSchema.extend(CallToolRequestSchema.shape)
+const bearer = `Bearer resource_metadata="${issuer}/.well-known/oauth-protected-resource/mcp", scope="${scope}"`
+const invalidToken = bearer + ', error="invalid_token"'
+
+function challenge(body: unknown, invalid = true) {
+  const init = { status: 401, headers: { 'WWW-Authenticate': invalid ? invalidToken : bearer } }
+  const call = toolCall.safeParse(body)
+  if (!call.success) return Response.json({ error: 'unauthorized' }, init)
+  const text = 'Connect Nitka to access your fitness record.'
+  return Response.json({
+    jsonrpc: '2.0', id: call.data.id,
+    result: {
+      isError: true, content: [{ type: 'text', text }],
+      _meta: { 'mcp/www_authenticate': [`${invalidToken}, error_description="${text}"`] },
+    },
+  }, init)
 }
 
 async function respond(request: Request, parsedBody: unknown, record: FitnessRecord) {
@@ -71,13 +84,15 @@ export function createApp(vault: Vault, run: typeof withRecord) {
     const authorization = c.req.header('Authorization')
     const token = /^Bearer ([a-z0-9_-]{43})$/i.exec(authorization ?? '')?.[1]
     const connection = token && vault.lookup(token)
-    if (!connection) return challenge(!!authorization)
-    if (c.req.method !== 'POST') return c.body(null, 405, { Allow: 'POST' })
-    if (c.req.header('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
-      return c.json({ error: 'invalid_request' }, 415)
+    const json = c.req.header('Content-Type')?.split(';')[0].trim().toLowerCase() === 'application/json'
+    if (!connection) {
+      const body = c.req.method === 'POST' && json ? await c.req.json<unknown>().catch(() => undefined) : undefined
+      return challenge(body, !!authorization)
     }
+    if (c.req.method !== 'POST') return c.body(null, 405, { Allow: 'POST' })
+    if (!json) return c.json({ error: 'invalid_request' }, 415)
     const body = await c.req.json<unknown>()
-    if (!vault.connection(connection.id)) return challenge()
+    if (!vault.connection(connection.id)) return challenge(body)
     if (!body || typeof body !== 'object' || Array.isArray(body)) return c.json({ error: 'invalid_request' }, 400)
     const headers = new Headers()
     for (const header of ['Accept', 'Content-Type', 'MCP-Protocol-Version']) {
@@ -92,17 +107,17 @@ export function createApp(vault: Vault, run: typeof withRecord) {
     if (outstanding >= 16) return c.json({ error: 'busy' }, 429, { 'Retry-After': '5' })
     outstanding++
     const work = (owners.get(owner) ?? Promise.resolve()).then(async () => {
-      if (!vault.connection(id)) return challenge()
+      if (!vault.connection(id)) return challenge(body)
       try {
         const response = await run(secret, async record => {
-          if (!vault.connection(id)) return challenge()
+          if (!vault.connection(id)) return challenge(body)
           const result = await respond(request, body, record)
           if (!vault.connection(id)) throw new Error('Revoked')
           return result
         })
-        return vault.connection(id) ? response : challenge()
+        return vault.connection(id) ? response : challenge(body)
       } catch {
-        return vault.connection(id) ? c.json({ error: 'sync_unavailable' }, 503) : challenge()
+        return vault.connection(id) ? c.json({ error: 'sync_unavailable' }, 503) : challenge(body)
       }
     })
     const done = work.then(() => {}, () => {})
