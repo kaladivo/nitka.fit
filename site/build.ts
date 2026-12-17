@@ -1,0 +1,70 @@
+import { copyFile, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { dirname, join, relative } from 'node:path'
+import { createHash } from 'node:crypto'
+import { zipSync, strToU8 } from 'fflate'
+import { docs, home, page, version, viewer } from './pages'
+
+const source = '../protocol'
+const out = 'dist'
+await rm(out, { recursive: true, force: true })
+async function write(path: string, value: string | Uint8Array) {
+  const file = join(out, path)
+  await mkdir(dirname(file), { recursive: true })
+  await writeFile(file, value)
+}
+
+const files = new Map<string, string>()
+const directories = new Set<string>()
+for (const path of (await readdir(source, { recursive: true })).sort()) {
+  if (!/\.(md|json)$/.test(path)) continue
+  const content = await readFile(join(source, path), 'utf8')
+  files.set(path, content)
+  await write('protocol/' + path, content)
+  for (let dir = dirname(path); dir !== '.'; dir = dirname(dir)) directories.add(dir)
+}
+const { pages, index } = docs(files)
+for (const [url, html] of pages) await write(url + 'index.html', html)
+for (const dir of directories) {
+  const links = [...files.keys()].filter(file => file.startsWith(dir + '/'))
+    .map(file => `<li><a href="/protocol/${file}">${relative(dir, file)}</a></li>`).join('')
+  await write('protocol/' + dir + '/index.html', page(dir,
+    `<article><h1>${dir}</h1><ul>${links}</ul></article>`))
+}
+await write('protocol/index.html', pages.get('/spec/')!)
+await write('protocol/' + version + '/README.md', index)
+await write('llms.txt', index)
+await write('index.html', home)
+await write('explore/index.html', viewer)
+
+const mark = (await readFile('../assets/brand/split-protocol.svg', 'utf8')).replaceAll('#181a1b', '#f5f5ee')
+await write('mark.svg', mark)
+await write('split.svg', (await readFile('split.svg', 'utf8')).replace('<!-- mark -->', mark.match(/<path.*?\/>/)![0]))
+const fonts = {
+  inter: '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2',
+  barlow: '@fontsource/barlow-condensed/files/barlow-condensed-latin-700-normal.woff2',
+  mono: '@fontsource/dm-mono/files/dm-mono-latin-400-normal.woff2',
+}
+for (const [name, path] of Object.entries(fonts)) {
+  await copyFile('node_modules/' + path, out + '/' + name + '.woff2')
+  await copyFile('node_modules/' + path.split('/files/')[0] + '/LICENSE', out + '/' + name + '-license.txt')
+}
+await copyFile('style.css', out + '/style.css')
+
+const prefix = version + '/examples/'
+const example = [...files].filter(([path]) => path.startsWith(prefix))
+  .map(([path, content]) => ({ path: path.slice(prefix.length), content }))
+await write('example.zip', zipSync(Object.fromEntries(example.map(({path, content}) => [path, strToU8(content)]))))
+const result = await Bun.build({
+  entrypoints: ['viewer.tsx'], target: 'browser', outdir: out, minify: true,
+  define: { EXAMPLE_FILES: JSON.stringify(example) }
+})
+if (!result.success) throw new AggregateError(result.logs, 'Viewer bundle failed')
+
+await write('offline.js', `if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {})`)
+const assets = ['/','/explore/','/style.css','/viewer.js','/offline.js','/split.svg','/mark.svg','/example.zip',
+  ...Object.keys(fonts).map(font => '/' + font + '.woff2')]
+const hash = createHash('sha256')
+for (const url of assets) hash.update(await readFile(join(out, url, url.endsWith('/') ? 'index.html' : '')))
+await write('sw.js', `const CACHE = "nitka-viewer-${hash.digest('hex').slice(0, 12)}"
+const ASSETS = ${JSON.stringify(assets)}
+` + await readFile('sw.js', 'utf8'))

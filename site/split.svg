@@ -1,0 +1,43 @@
+<svg viewBox="0 0 540 475" xmlns="http://www.w3.org/2000/svg" fill="none">
+  <title>Construction of Nitka’s three forward strokes</title>
+  <defs>
+    <pattern id="grid" width="32" height="32" x="14" y="23" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" stroke="#3e4142" stroke-width="1.2"/>
+    </pattern>
+    <radialGradient id="fade" r=".66">
+      <stop offset=".6" stop-color="white"/>
+      <stop offset="1" stop-color="white" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="field"><rect width="540" height="475" fill="url(#fade)"/></mask>
+    <path id="cross" d="M-5 0H5M0-5V5"/>
+    <path id="slash" d="M-4 4L4-4"/>
+  </defs>
+  <rect width="540" height="475" fill="url(#grid)" mask="url(#field)"/>
+  <g stroke="#828580" stroke-width=".8">
+    <path d="M94 26V441 M446 26V441 M46 55H487 M46 407H487"/>
+    <path stroke-dasharray="10 4 2 4" d="M270 8V455 M24 231H518 M65 167H455 M65 300H455"/>
+    <use href="#cross" x="46" y="55"/><use href="#cross" x="494" y="55"/>
+    <use href="#cross" x="46" y="407"/><use href="#cross" x="494" y="407"/>
+  </g>
+  <g transform="translate(94 55) scale(3.2)">
+    <!-- mark -->
+  </g>
+  <g stroke="#7e807d" stroke-width=".8">
+    <path d="M89 393L247 61 M159 448L377 22 M285 401L461 64" stroke-dasharray="10 4 2 4"/>
+    <use href="#cross" x="132.4" y="301.4"/><use href="#cross" x="196.4" y="167"/>
+    <use href="#cross" x="199.6" y="368.6"/><use href="#cross" x="340.4" y="93.4"/>
+    <use href="#cross" x="337.2" y="301.4"/><use href="#cross" x="407.6" y="167"/>
+  </g>
+  <g stroke="#ff5b34">
+    <path d="M85 434H242 M298 434H455 M470 47V205 M470 257V415" />
+    <use href="#slash" x="94" y="434"/><use href="#slash" x="446" y="434"/>
+    <use href="#slash" x="470" y="55"/><use href="#slash" x="470" y="407"/>
+    <path d="M339 93L402 22H434"/>
+    <circle cx="340" cy="93" r="2" fill="#ff5b34"/>
+  </g>
+  <g fill="#ff6946" font-family="monospace" font-size="13" letter-spacing="1" text-anchor="middle">
+    <text x="270" y="438">110</text>
+    <text transform="translate(474 231) rotate(-90)">110</text>
+    <text x="457" y="27">R11.5</text>
+  </g>
+</svg>
