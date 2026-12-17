@@ -1,5 +1,6 @@
 import { unzipSync } from 'fflate'
-import { parseFiles, validateRecord } from '../shared/validate'
+import { parseFiles, parseRecord } from '../shared/validate'
+import { noteParts } from '../shared/note'
 import type { FitnessRecord } from '../shared/types'
 
 export type Source = { path: string; content: string }
@@ -23,19 +24,21 @@ export function inspect(files: Source[], problems: string[] = []) {
   return summarize(record, documents.has('PROFILE.md'), documents.has('GOALS.md'), [...problems, ...errors])
 }
 
-export function inspectEvolu(record: FitnessRecord) {
-  if (validateRecord(record).length) throw new Error('Invalid fitness record')
-  return summarize(record, !!record.profile, !!record.goals, [])
+export function inspectEvolu(snapshot: FitnessRecord) {
+  const { record, errors } = parseRecord(snapshot)
+  const data = summarize(record, !!record.profile, !!record.goals, errors)
+  if (!data.total && errors.length) throw new Error('Invalid fitness record')
+  return data
 }
 
 function inferPath(text: string) {
   if (/^# Profile[ \t]*(?:\r?\n|$)/i.test(text)) return 'PROFILE.md'
   if (/^# Goals[ \t]*(?:\r?\n|$)/i.test(text)) return 'GOALS.md'
-  const front = /^---[ \t]*\r?\n([\s\S]*?)\n---[ \t]*(?:\r?\n|$)/.exec(text)?.[1]
-  if (front) {
-    const date = /^date:\s*(\d{4}-\d\d-\d\d)\s*$/m.exec(front)?.[1]
-    const id = /^id:\s*([^\s/]+)\s*$/m.exec(front)?.[1]
-    if (date && id) return date + '-' + id + '.md'
+  const { doc } = noteParts(text)
+  if (doc) {
+    const date = doc.get('date')
+    const id = doc.get('id')
+    if (typeof date === 'string' && typeof id === 'string') return date + '-' + id + '.md'
   }
   if (text.startsWith('{')) {
     let data: Record<string, unknown>
@@ -51,7 +54,7 @@ export function inspectText(content: string, filename: string) {
   if (!content.trim()) throw new Error('Paste a Markdown or JSON file.')
   if (new Blob([content]).size > limit) throw new Error('Paste up to 16 MB at a time.')
   const path = filename.trim() || inferPath(content.trim())
-  const data = inspect([{ path, content }])
+  const data = inspect([{ path, content: filename.trim() ? content : content.trimStart() }])
   if (!data.total) throw new Error(data.errors[0] ?? 'Use a source file instead of generated context.')
   return data
 }

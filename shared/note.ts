@@ -1,7 +1,7 @@
 import { isMap, parseDocument } from 'yaml'
 import type { Note } from './types'
 
-export function readNote({ content, id, date }: Note): { body: string; author?: string } {
+export function noteParts(content: string) {
   const opening = /^\uFEFF?---[ \t]*\r?\n/.exec(content)
   if (!opening) return { body: content }
 
@@ -13,9 +13,15 @@ export function readNote({ content, id, date }: Note): { body: string; author?: 
   if (doc.errors.length || doc.warnings.length || !isMap(doc.contents)) {
     throw new Error('Invalid note front matter')
   }
+  return { body: rest.slice(closing.index + closing[0].length).trimStart(), doc }
+}
+
+export function readNote({ content, id, date }: Note): { body: string; author?: string } {
+  const { doc, body } = noteParts(content)
+  if (!doc) return { body }
   if (doc.has('id') && doc.get('id') !== id) throw new Error('Note ID mismatch')
   if (doc.has('date') && doc.get('date') !== date) throw new Error('Note date mismatch')
   const author = doc.get('author')
   if (author !== undefined && typeof author !== 'string') throw new Error('Invalid note author')
-  return { body: rest.slice(closing.index + closing[0].length).trimStart(), author }
+  return { body, author }
 }

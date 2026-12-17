@@ -118,18 +118,27 @@ function collector() {
 }
 
 export function validateRecord(record: FitnessRecord): string[] {
+  return parseRecord(record).errors
+}
+
+export function parseRecord(record: FitnessRecord) {
   const batch = collector()
   if (!object(record) || typeof record.profile !== 'string' || typeof record.goals !== 'string') {
-    return ['Invalid profile or goals']
+    return { record: batch.record, errors: ['Invalid profile or goals'] }
   }
+  batch.record.profile = record.profile
+  batch.record.goals = record.goals
   for (const kind of ['plans', 'sessions', 'measurements', 'notes'] as const) {
-    if (!Array.isArray(record[kind])) return ['Expected an array of ' + kind]
+    if (!Array.isArray(record[kind])) {
+      batch.errors.push('Expected an array of ' + kind)
+      continue
+    }
     record[kind].forEach((data, index) => {
       const source = kind + '[' + index + ']'
       batch.attempt(source, () => batch.add(kind, data, source))
     })
   }
-  return batch.errors
+  return { record: batch.record, errors: batch.errors }
 }
 
 export function parseFiles(files: { path: string; content: string }[]) {

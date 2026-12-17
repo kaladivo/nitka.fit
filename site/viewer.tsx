@@ -297,11 +297,12 @@ function Viewer() {
   }
 
   useEffect(() => {
-    if (busy || mode) return
+    if (busy || mode === 'evolu') return
     function paste(event: ClipboardEvent) {
-      if (!event.clipboardData?.files.length) return
+      const files = Array.from(event.clipboardData?.files ?? []).filter(file => /\.(zip|md|json)$/i.test(file.name))
+      if (!files.length) return
       event.preventDefault()
-      fromFiles(Array.from(event.clipboardData.files))
+      fromFiles(files)
     }
     document.addEventListener('paste', paste)
     return () => document.removeEventListener('paste', paste)

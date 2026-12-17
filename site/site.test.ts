@@ -126,6 +126,8 @@ test('pasted files use the same validated format, with an inferred or explicit f
   expect(inspectText('# Goals\nA faster 5 km', '').record.goals).toContain('5 km')
   expect(inspectText('No heading', 'GOALS.md').record.goals).toBe('No heading')
   expect(inspectText('A walk', '2026-12-17-xyz.md').record.notes[0].id).toBe('xyz')
+  const note = '---\nid: "n1"\ndate: "2026-12-17"\nauthor: Dave\n---\nA walk'
+  expect(inspectText('\n  ' + note, '').record.notes[0]).toEqual({id:'n1', date:'2026-12-17', content:note})
   expect(() => inspectText('{', '')).toThrow('JSON syntax')
   expect(() => inspectText('Unnamed', '')).toThrow('original filename')
   expect(() => inspectText('test', '../PROFILE.md')).toThrow('Unsafe path')
@@ -138,6 +140,9 @@ test('synced snapshots validate before display and omit absent documents', async
   const data = await importFiles([file])
   expect(inspectEvolu(data.record)).toEqual(data)
   data.record.plans[0].activities[0].date = 'invalid'
-  expect(() => inspectEvolu(data.record)).toThrow('Invalid fitness record')
+  const partial = inspectEvolu(data.record)
+  expect(partial.record.plans).toHaveLength(0)
+  expect(partial.record.sessions).toEqual(data.record.sessions)
+  expect(partial.errors.join(' ')).toContain('Unavailable planned activity')
   expect(() => inspectEvolu({ ...emptyRecord(), notes: [{ id: 'a', date: '2026-12-17', content: '---\n' }] })).toThrow()
 })
