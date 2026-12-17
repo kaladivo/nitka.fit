@@ -5,15 +5,14 @@ import type { FitnessRecord } from '../shared/types'
 export type Source = { path: string; content: string }
 
 export function inspect(files: Source[], problems: string[] = []) {
-  const { record, errors } = parseFiles(files)
-  const names = new Set(files.map(file => file.path.split('/').pop()))
+  const { record, errors, documents } = parseFiles(files)
   const counts = {
     plans: record.plans.length,
     sessions: record.sessions.length,
     notes: record.notes.length,
     measurements: record.measurements.length,
-    profile: Number(names.has('PROFILE.md')),
-    goals: Number(names.has('GOALS.md')),
+    profile: Number(documents.has('PROFILE.md')),
+    goals: Number(documents.has('GOALS.md')),
   }
   const total = Object.values(counts).reduce((a, b) => a + b, 0)
   return { record, counts, total, errors: [...problems, ...errors] }
@@ -40,6 +39,8 @@ export async function importFiles(selected: File[]) {
     }
   }
   for (const file of selected) {
+    const bytesBefore = remaining
+    const slotsBefore = slots
     try {
       if (/\.zip$/i.test(file.name)) {
         if (file.size > limit) throw new Error('Choose a ZIP under 16 MB.')
@@ -59,6 +60,8 @@ export async function importFiles(selected: File[]) {
         add(file.name, new Uint8Array(await file.arrayBuffer()))
       }
     } catch (error) {
+      remaining = bytesBefore
+      slots = slotsBefore
       problems.push(file.name + ' · ' + (error instanceof Error ? error.message : 'Could not open file'))
     }
   }
@@ -71,5 +74,5 @@ export function asOf(record: FitnessRecord) {
     ...record.sessions.map(s => s.startedAt?.slice(0, 10)),
     ...record.measurements.map(m => m.measuredAt.slice(0, 10)),
   ].filter(Boolean).sort()
-  return dates.at(-1) ?? record.plans[0]?.weekStart ?? new Date().toLocaleDateString('sv-SE')
+  return dates.at(-1) ?? record.plans.map(plan => plan.weekStart).sort().at(-1) ?? new Date().toLocaleDateString('sv-SE')
 }

@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { importFiles, asOf } from './local'
+import { zipSync } from 'fflate'
+import { importFiles, asOf, inspect } from './local'
 import { getFitnessContext } from '../shared/format'
 
 const output = join(import.meta.dir, 'dist')
@@ -47,4 +48,34 @@ test('a broken archive or unsupported JSON never hides other files in the select
   expect(data.record.goals).toContain('mobility')
   expect(data.errors.join('\n')).toContain('bad.zip')
   expect(data.errors.join('\n')).toContain('unsupported version 2')
+})
+
+test('a rejected ZIP leaves the full byte and file budget for later files', async () => {
+  const tooLarge = zipSync({ first: new Uint8Array(16 * 1024 * 1024), extra: new Uint8Array(1) })
+  const tooMany = zipSync(Object.fromEntries(Array.from({ length: 4001 }, (_, i) => [i, new Uint8Array()])), { level: 0 })
+  for (const archive of [tooLarge, tooMany]) {
+    const data = await importFiles([new File([archive], 'large.zip'), new File(['# Goals'], 'GOALS.md')])
+    expect(data.errors).toEqual(['large.zip · Open up to 16 MB or 4,000 files at a time.'])
+    expect(data.record.goals).toBe('# Goals')
+    expect(data.total).toBe(1)
+  }
+})
+
+test('only accepted profile and goals paths count, including empty documents', () => {
+  const rejected = inspect(['./PROFILE.md', '../GOALS.md'].map(path => ({ path, content: 'invalid' })))
+  expect(rejected.errors).toHaveLength(2)
+  expect(rejected.total).toBe(0)
+  const accepted = inspect(['export/PROFILE.md', 'GOALS.md'].map(path => ({ path, content: '' })))
+  expect(accepted.errors).toEqual([])
+  expect(accepted.total).toBe(2)
+})
+
+test('plan-only context starts on the latest week regardless of selection order', () => {
+  const weeks = ['2026-12-07', '2026-12-21', '2026-12-14']
+  const { record, errors } = inspect(weeks.map(weekStart => ({
+    path: weekStart + '.json',
+    content: JSON.stringify({ version: 1, id: weekStart, weekStart, activities: [] }),
+  })))
+  expect(errors).toEqual([])
+  expect(asOf(record)).toBe('2026-12-21')
 })

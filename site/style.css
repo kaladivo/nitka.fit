@@ -27,6 +27,7 @@ button {border: none; background: none; padding: 0; cursor: pointer}
 :focus-visible {outline: 2px solid var(--signal); outline-offset: 3px}
 svg {width: 18px; height: 18px; flex: none}
 .external {transform: rotate(-45deg)}
+.visually-hidden {position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap}
 .skip {position: absolute; top: -100px; background: var(--paper)}
 .skip:focus {top: 8px}
 .frame {width: min(1200px, 88%); margin-inline: auto}
@@ -80,7 +81,7 @@ footer .signal {margin-left: .4em}
 .feature p a, article a:not(.inline, .source a) {text-decoration: underline; text-underline-offset: .22em; text-decoration-color: #878b87; color: var(--ink)}
 .feature p a:hover, article a:hover {text-decoration-color: var(--signal)}
 .inline {display: inline-flex; gap: 10px; font-weight: 550; margin: 20px 24px 0 0}
-.endpoint {display: block; color: var(--ink); width: fit-content; user-select: all; padding-block: 5px}
+.endpoint {display: block; width: fit-content; background: var(--surface); border: 1px solid var(--rule); border-radius: 4px; padding: 8px 12px; user-select: all; cursor: text; overflow-wrap: anywhere}
 .reference {display: grid; grid-template-columns: minmax(210px, 23%) minmax(0, 1fr); gap: clamp(42px, 6vw, 84px); padding: 60px 0 96px}
 .reference aside {border-right: 1px solid var(--rule); padding-right: 12px}
 aside nav {font-size: .92rem; color: var(--muted); line-height: 1.38}
@@ -185,14 +186,15 @@ button:disabled {opacity: .45; cursor: default}
 .record section {border-top: 1px solid var(--rule); padding: 24px 0}
 .record h3 {font-weight: 550; font-size: 1.3rem; letter-spacing: -.02em; margin-bottom: 4px}
 .record .mono {margin-bottom: 10px}
-.record small {margin-left: 8px}
-.record section > small {display: block; margin: 12px 0 0}
+.record h3 small {margin-left: 8px}
+.record section > small {display: block; margin-top: 16px}
 .record p {line-height: 1.65; white-space: pre-wrap}
 .record > p {font-size: 1.08rem; margin-bottom: 16px}
 .jump {display: block; margin-top: 16px; font-size: .92rem; font-weight: 550; text-align: left; overflow-wrap: anywhere; max-width: 100%}
 .jump:first-child {margin: 0 0 14px}
 .exercise {margin: 16px 0; display: grid; grid-template-columns: 35% 1fr; gap: 16px}
 .exercise strong {font-weight: 500}
+.exercise .signal {display: block; font-size: .82rem}
 .exercise p {font-variant-numeric: tabular-nums}
 .exercise > p {grid-column: 1 / -1}
 .raw {white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7}

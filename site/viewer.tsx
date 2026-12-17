@@ -17,6 +17,7 @@ type Open = (group: Selection, index?: number) => void
 const kinds = Object.keys(groups) as Group[]
 const first = (data: typeof example) => kinds.find(key => data.counts[key]) ?? 'plans'
 const status = (item: Session) => item.status.replace('_', ' ')
+const exerciseName = (name: string) => name.trim().toLowerCase()
 const title = (text: string) => text[0].toUpperCase() + text.slice(1)
 const calendar = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
@@ -47,6 +48,7 @@ function load(set: LoggedSet) {
 function SessionDetail({record, session, open}: {record: FitnessRecord; session: Session; open: Open}) {
   const plan = record.plans.find(p => p.activities.some(a => a.id === session.plannedActivityId))
   const activity = plan?.activities.find(a => a.id === session.plannedActivityId)
+  const prescribed = new Set(activity?.exercises?.map(exercise => exerciseName(exercise.name)))
   const day = session.startedAt?.slice(0, 10) ?? activity?.date
   const seconds = session.durationSeconds
   return <>
@@ -56,14 +58,18 @@ function SessionDetail({record, session, open}: {record: FitnessRecord; session:
     </section>}
     {!activity && session.plannedActivityId && <p>Unavailable activity · {session.plannedActivityId}</p>}
     <section>
-      <div class="mono signal">{status(session)} · {session.id}</div>
+      <div class="mono">{status(session)} · {session.id}</div>
       <h3>{title(session.activity)} {session.startedAt && <small>{session.startedAt.slice(11, 16)}</small>}</h3>
       {seconds != null && <p>{Math.floor(seconds / 60)} min {seconds % 60 ? seconds % 60 + ' s' : ''}</p>}
       {session.distanceKm != null && <p>{session.distanceKm} km</p>}
       {session.avgHr != null && <p>Average heart rate · {session.avgHr} bpm</p>}
       {session.rpe != null && <p>Effort · {session.rpe} / 10</p>}
       {session.exercises?.map(exercise => <div class="exercise">
-        <strong>{exercise.name}</strong>
+        <strong>
+          {exercise.name}
+          {prescribed.size > 0 && !prescribed.has(exerciseName(exercise.name)) &&
+            <span class="signal">Not in plan</span>}
+        </strong>
         <div>{exercise.sets.map(set => <p>
           {set.isWarmup ? 'Warm-up · ' : ''}{load(set)}{set.reps} reps{set.rir != null && ' · RIR ' + set.rir}
         </p>)}</div>
@@ -111,7 +117,7 @@ function describe(record: FitnessRecord, group: Group, index: number, open: Open
             <Target item={item} />
             {record.sessions.map((session, i) => session.plannedActivityId === item.id &&
               <button class="jump" onClick={() => open('sessions', i)}>
-                {title(status(session))} · View session {session.id} →
+                <small>{title(status(session))}</small> · View session {session.id} →
               </button>)}
             {!record.sessions.some(s => s.plannedActivityId === item.id) && <small>Planned</small>}
           </section>)}
@@ -220,12 +226,13 @@ function Viewer() {
           {kinds.map(key => <button disabled={!data.counts[key]} aria-pressed={group === key} onClick={() => open(key)}>
             {groups[key]} <span>{data.counts[key]}</span>
           </button>)}
-          <button aria-pressed={group === 'context'} onClick={() => open('context')}>Agent context <span>↗</span></button>
+          <button aria-pressed={group === 'context'} onClick={() => open('context')}>Agent context</button>
         </nav>
         <section class="panel" ref={panel} aria-live="polite">
           {group === 'context' ? <Context key={data === example ? 'example' : 'local'} record={data.record}/> : item && <>
             <div class="file-title">
-              {data.counts[group] === 1 ? <h2>{label(data.record, group, index)}</h2> :
+              <h2 class={data.counts[group] > 1 ? 'visually-hidden' : undefined}>{label(data.record, group, index)}</h2>
+              {data.counts[group] > 1 &&
                 <select aria-label={'Choose from ' + groups[group]} value={index} onChange={e => open(group, Number(e.currentTarget.value))}>
                   {Array.from({ length: data.counts[group] }, (_, i) =>
                     <option value={i}>{label(data.record, group, i)}</option>)}
