@@ -100,13 +100,13 @@ export function Progress({ ratio }: { ratio: number }) {
 }
 
 export function Scale({ ratio, left, right, action, children }: {
-  ratio: number; left: string; right: string; action?: ReactNode; children?: ReactNode
+  ratio: number; left?: string; right: string; action?: ReactNode; children?: ReactNode
 }) {
   const index = Math.floor(Math.min(1, ratio) * 50)
   const scale = action ? 0.5 : 1
   const spacing = useWindowDimensions().width < 360 ? 6 : 12
   return <View style={{ gap: action ? 0 : 8 }}>
-    <View accessibilityRole="progressbar" accessibilityLabel={left + ', ' + right}
+    <View accessibilityRole="progressbar" accessibilityLabel={left ? left + ', ' + right : right}
       aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round(ratio * 100))}
       style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', height: 28 * scale }}>
       {children ?? Array.from({ length: 51 }, (_, i) => <View key={i} style={{
@@ -116,8 +116,8 @@ export function Scale({ ratio, left, right, action, children }: {
     </View>
     <View style={[s.spread, !!action && { gap: spacing }]}>
       {action}
-      <Text aria-hidden style={[s.label, { flexShrink: 1 }, !!action && { marginLeft: 'auto', textAlign: 'right',
-        borderRightWidth: 1, borderRightColor: colors.line, paddingRight: spacing }]}>{left}</Text>
+      {!!left && <Text aria-hidden style={[s.label, { flexShrink: 1 }, !!action && { marginLeft: 'auto', textAlign: 'right',
+        borderRightWidth: 1, borderRightColor: colors.line, paddingRight: spacing }]}>{left}</Text>}
       <Text aria-hidden style={[s.label, { color: colors.ink, flexShrink: 0 }]}>{right}</Text>
     </View>
   </View>

@@ -122,7 +122,8 @@ export default function Strength(controls: Controls & {
   const restDuration = end - (session.nitkaLive?.restStart ?? elapsed)
   const compact = width < 360 || (!desktop && (width <= 430 || height <= 700) && step.name.length > 12)
   const label = current.warm ? 'Warm-up' : step.done >= step.sets ? 'Extra set' : 'Set ' + (step.done + 1) + ' of ' + step.sets
-  const progressLabel = step.superset ? 'Superset ' + step.superset + (desktop ? '  /  ' : '\n') + label : label
+  const mobileSuperset = !desktop && !!step.superset
+  const progressLabel = step.superset ? 'Superset ' + step.superset + ' · ' + label : label
   const changeRest = (restEnd: number) => save(update(session, {}, { restEnd }))
   const action = <View style={{ gap: 8 }}>
     {rest > 0 && <View>
@@ -150,7 +151,9 @@ export default function Strength(controls: Controls & {
 
   return <Frame key={step.slot} controls={controls} sidebar={sidebar} action={action}>
     <View style={{ gap: desktop ? 9 : 4 }}>
-      <Scale action={exerciseList} ratio={done / total} left={progressLabel} right={done + '/' + total + ' sets'}>{marks}</Scale>
+      <Scale action={exerciseList} ratio={done / total} left={mobileSuperset ? undefined : progressLabel}
+        right={done + '/' + total + ' sets'}>{marks}</Scale>
+      {mobileSuperset && <Text style={[s.label, { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 10 }]}>{progressLabel}</Text>}
       <View style={s.spread}>
         <Text accessibilityRole="header" style={[s.title, s.grow, desktop && s.desktopTitle, compact && { fontSize: 32, lineHeight: 34 }]}>{step.name}</Text>
         <Mark size={compact ? 42 : 60} />
