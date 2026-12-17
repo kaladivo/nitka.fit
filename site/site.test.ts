@@ -148,3 +148,20 @@ test('synced snapshots validate before display and omit absent documents', async
   expect(partial.errors.join(' ')).toContain('Unavailable planned activity')
   expect(() => inspectEvolu({ ...emptyRecord(), notes: [{ id: 'a', date: '2026-12-17', content: '---\n' }] })).toThrow()
 })
+
+test('record navigation starts with the latest item while preserving the original snapshot', () => {
+  const source = emptyRecord()
+  for (const [id, date] of [['one', '2026-12-07'], ['two', '2026-12-14']]) {
+    const startedAt = date + 'T09:00:00Z'
+    source.plans.push({ version: 1, id, weekStart: date, activities: [{ id, date, activity: 'run' }] })
+    source.sessions.push({ version: 1, id, plannedActivityId: id, status: 'completed', startedAt, activity: 'run' })
+    source.notes.push({ id, date, content: '## Review' })
+    source.measurements.push({ version: 1, id, metric: 'Weight', unit: 'kg', value: 75, measuredAt: startedAt })
+  }
+  const { record, errors } = inspectEvolu(source)
+  expect(errors).toEqual([])
+  for (const group of ['plans', 'sessions', 'notes', 'measurements'] as const) {
+    expect(record[group].map(item => item.id)).toEqual(['two', 'one'])
+    expect(source[group][0].id).toBe('one')
+  }
+})

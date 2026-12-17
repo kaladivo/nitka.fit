@@ -185,14 +185,34 @@ td {color: var(--muted)}
 button:disabled {opacity: .45; cursor: default}
 .explorer nav button span, .panel small {font: .85rem "DM Mono", monospace; color: var(--quiet)}
 .explorer nav button:last-child {margin-top: 20px}
-.panel {max-width: 795px; overflow-wrap: anywhere; scroll-margin-top: 12px}
+.panel {min-width: 0; max-width: 795px; overflow-wrap: anywhere; scroll-margin-top: 12px}
 .file-title {justify-content: space-between; min-height: 48px; margin-bottom: 20px; gap: 12px}
-.file-title h2, .file-title select {font-size: clamp(18px, 2vw, 25px); letter-spacing: -.03em; font-weight: 600; line-height: 1.3}
-.file-title select, .file-title input {min-width: 0; max-width: 100%; color: var(--ink); background: var(--paper); border: 1px solid #636564; border-radius: 3px; padding: 6px}
-.file-title select {font-family: inherit; cursor: pointer; font-size: clamp(17px, 1.65vw, 21px)}
+.file-title h2:not(.mono) {font-size: clamp(18px, 2vw, 25px); letter-spacing: -.03em; font-weight: 600; line-height: 1.3}
+.file-title input {min-width: 0; max-width: 100%; color: var(--ink); background: var(--paper); border: 1px solid #636564; border-radius: 3px; padding: 6px}
 .file-title button, .file-title label {font-size: .87rem; color: var(--muted)}
 .file-title button {text-decoration: underline; text-underline-offset: .26em}
 .file-title input {margin-left: 12px}
+.file-title:has(h2.mono) {margin-bottom: 6px; min-height: 36px; flex-wrap: nowrap}
+.file-title button {flex: none; min-height: 40px}
+.context-date {font-size: .87rem}
+.browse {border-bottom: 1px solid var(--rule); margin-bottom: 16px}
+.browse-bar, .browse-bar div, .browse-bar button {display: flex; align-items: center}
+.browse-bar {justify-content: space-between; flex-wrap: wrap; padding-bottom: 8px}
+.browse-bar button {gap: 9px; min-height: 44px; font-size: .94rem; font-weight: 550}
+.browse-bar div button {justify-content: center; width: 44px; font-size: 1.22rem}
+.browse-bar div {margin-right: -10px}
+.browse-bar button:enabled:hover, .browse-bar [aria-expanded=true] {color: var(--signal)}
+.browse-bar [aria-expanded=true] svg:last-child {transform: rotate(180deg)}
+#record-list {padding-bottom: 14px}
+#record-list input {background: var(--surface); width: 100%; color: var(--ink); border: 1px solid var(--rule); border-radius: 6px; padding: 10px 14px}
+#record-list input::placeholder {color: var(--quiet)}
+.results {max-height: min(45vh, 360px); overflow: auto; overscroll-behavior: contain; margin-top: 12px}
+.results button {display: flex; align-items: baseline; justify-content: space-between; gap: 4px 20px; width: 100%; text-align: left; padding: 14px; border-left: 2px solid transparent; outline-offset: -2px}
+.results button span {display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden}
+.results button small {flex: none; font-size: .8rem}
+.results button:hover, .results button[aria-current] {background: var(--surface)}
+.results button[aria-current] {border-left-color: var(--signal)}
+.results p {padding: 14px}
 .record section {border-top: 1px solid var(--rule); padding: 24px 0}
 .record h3 {font-weight: 550; font-size: 1.3rem; letter-spacing: -.02em; margin-bottom: 4px}
 .record .mono {margin-bottom: 10px}
@@ -207,6 +227,24 @@ button:disabled {opacity: .45; cursor: default}
 .exercise .signal {display: block; font-size: .82rem}
 .exercise p {font-variant-numeric: tabular-nums}
 .exercise > p {grid-column: 1 / -1}
+.markdown {margin: 0; font-synthesis: style; max-width: 68ch}
+.markdown :is(h3, h4, h5, h6) {margin: 1.45em 0 .5em; letter-spacing: -.025em; font-weight: 600; line-height: 1.3}
+.markdown h3 {font-size: clamp(1.3rem, 2vw, 1.6rem)}
+.markdown h4 {font-size: 1.15rem}
+.markdown :is(h5, h6) {font-size: 1rem}
+.markdown p, .markdown li {max-width: none; white-space: normal; line-height: 1.7}
+.markdown :is(ul, ol) {padding-left: 1.4em}
+.markdown li {margin-block: .42em; padding-left: .2em}
+.markdown li::marker {color: var(--quiet)}
+.markdown li :is(ul, ol) {margin-block: .35em}
+.markdown li.task {list-style: none; padding: 0}
+.markdown input {margin: 0 .55em 0 -1.35em; accent-color: var(--signal)}
+.markdown blockquote {margin: 1.2em 0; border-left: 2px solid var(--rule); padding-left: 1em}
+.markdown hr {margin: 2em 0; border: 0; border-top: 1px solid var(--rule)}
+.markdown :not(pre) > code {background: var(--surface); padding: .1em .3em; border-radius: 3px}
+.markdown [data-align=right] {text-align: right}
+.markdown [data-align=center] {text-align: center}
+.markdown > :first-child {margin-top: 0}
 .raw {white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7}
 @media(max-width: 760px) {
   .viewer {padding: 36px 0 48px}
@@ -221,6 +259,10 @@ button:disabled {opacity: .45; cursor: default}
   .explorer nav button {padding: 10px 8px}
   .explorer nav button:last-child {margin-top: 0; grid-column: 1 / -1}
   .file-title {margin-bottom: 14px}
+  .results button {flex-direction: column; padding: 10px 12px}
+  .browse-bar button {font-size: .87rem; gap: 6px}
+  .browse-bar div button {width: 38px}
+  .browse-bar small {font-size: .75rem}
   .record section {padding: 18px 0}
   .exercise {grid-template-columns: 1fr; gap: 4px}
 }

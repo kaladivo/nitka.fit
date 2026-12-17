@@ -1,5 +1,7 @@
-import { render } from 'preact'
+import { render, type ComponentChildren } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
+import { date, RecordBrowser } from './RecordBrowser'
+import { Markdown } from './Markdown'
 import { duration, getFitnessContext } from '../shared/format'
 import { readNote } from '../shared/note'
 import type { Activity, FitnessRecord, LoggedSet, Session } from '../shared/types'
@@ -20,11 +22,6 @@ const first = (data: typeof example) => kinds.find(key => data.counts[key]) ?? '
 const status = (item: Session) => item.status.replace('_', ' ')
 const exerciseName = (name: string) => name.trim().toLowerCase()
 const title = (text: string) => text[0].toUpperCase() + text.slice(1)
-const calendar = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
-})
-const date = (value: string) => calendar.format(new Date(value))
-
 const shortId = (id: string) => id.length > 14 ? id.slice(0, 8) + '…' : id
 function reference(id: string) {
   return id === shortId(id) ? id : <span title={id}><span aria-hidden="true">{shortId(id)}</span><span class="visually-hidden">{id}</span></span>
@@ -88,31 +85,12 @@ function SessionDetail({record, session, open}: {record: FitnessRecord; session:
   </>
 }
 
-function label(record: FitnessRecord, group: Group, index: number, formatId = shortId) {
-  switch (group) {
-    case 'plans': return 'Week of ' + date(record.plans[index].weekStart)
-    case 'sessions': {
-      const session = record.sessions[index]
-      return title(session.activity) + ' · ' + (session.startedAt?.slice(0, 10) ?? 'Skipped') + ' · ' + formatId(session.id)
-    }
-    case 'notes': {
-      const note = record.notes[index]
-      return date(note.date) + ' · ' + formatId(note.id)
-    }
-    case 'measurements': {
-      const item = record.measurements[index]
-      return title(item.metric) + ' · ' + item.measuredAt.slice(0, 10) + ' · ' + formatId(item.id)
-    }
-    default: return groups[group]
-  }
-}
-
 function describe(record: FitnessRecord, group: Group, index: number, open: Open) {
   switch (group) {
     case 'plans': {
       const plan = record.plans[index]
       return {
-        raw: plan,
+        heading: 'Week of ' + date(plan.weekStart), raw: plan,
         body: <>
           {plan.title && <h3>{plan.title}</h3>}
           {plan.focus && <p>{plan.focus}</p>}
@@ -133,6 +111,7 @@ function describe(record: FitnessRecord, group: Group, index: number, open: Open
     case 'sessions': {
       const session = record.sessions[index]
       return {
+        heading: title(session.activity) + (session.status === 'skipped' ? ' · Skipped' : session.startedAt ? ' · ' + date(session.startedAt) : ''),
         raw: session, body: <SessionDetail {...{ record, session, open }} />
       }
     }
@@ -140,14 +119,14 @@ function describe(record: FitnessRecord, group: Group, index: number, open: Open
       const note = record.notes[index]
       const { body, author } = readNote(note)
       return {
-        raw: note.content,
-        body: <>{author && <div class="mono">{author}</div>}<p>{body}</p></>
+        heading: [date(note.date), author].filter(Boolean).join(' · '), raw: note.content,
+        body: <Markdown text={body} />
       }
     }
     case 'measurements': {
       const item = record.measurements[index]
       return {
-        raw: item, body: <>
+        heading: title(item.metric), raw: item, body: <>
           <div class="mono">{item.measuredAt}</div>
           <h3>{item.value} {item.unit}</h3>
           {item.notes && <p>{item.notes}</p>}
@@ -156,23 +135,27 @@ function describe(record: FitnessRecord, group: Group, index: number, open: Open
     }
     default:
       return {
-        raw: record[group],
-        body: <p>{record[group].replace(/^# (Profile|Goals)\r?\n/i, '').trim() || 'Empty document'}</p>
+        heading: groups[group], raw: record[group],
+        body: <Markdown text={record[group]} title={groups[group]} />
       }
   }
 }
 
-function Context({ record }: {record: FitnessRecord}) {
+function Context({ record, source, toggle }: {record: FitnessRecord; source: boolean; toggle: ComponentChildren}) {
   const [day, choose] = useState(asOf(record))
+  const text = getFitnessContext(record, day)
   return <>
     <div class="file-title">
       <h2>CONTEXT.md</h2>
+      {toggle}
+    </div>
+    <div class="file-title context-date">
       <label>As of <input type="date" value={day} onChange={event => {
         if (event.currentTarget.value) choose(event.currentTarget.value)
       }} /></label>
+      <p>Generated locally. No assistant receives this view.</p>
     </div>
-    <p>Generated here from the open record. No assistant receives this view.</p>
-    <pre class="raw">{getFitnessContext(record, day)}</pre>
+    {source ? <pre class="raw">{text}</pre> : <Markdown text={text} title={'Fitness context · ' + day} />}
   </>
 }
 
@@ -308,6 +291,7 @@ function Viewer() {
     return () => document.removeEventListener('paste', paste)
   }, [busy, mode])
 
+  const toggle = <button aria-pressed={source} onClick={() => setSource(!source)}>{source ? 'Show record' : 'View source'}</button>
   const item = data && group !== 'context' && data.counts[group] ? describe(data.record, group, index, open) : null
   return <>
     <div class="toolbar">
@@ -346,16 +330,13 @@ function Viewer() {
           </button>)}
           <button aria-pressed={group === 'context'} onClick={() => open('context')}>Agent context</button>
         </nav>
-        <section class="panel" ref={panel} aria-live="polite">
-          {group === 'context' ? <Context key={data === example ? 'example' : 'local'} record={data.record}/> : item && <>
+        <section class="panel" ref={panel}>
+          {group === 'context' ? <Context key={data === example ? 'example' : 'local'} record={data.record} source={source} toggle={toggle} /> : item && <>
+            {group !== 'profile' && group !== 'goals' && data.counts[group] > 1 &&
+              <RecordBrowser key={group} record={data.record} group={group} index={index} choose={i => open(group, i)} />}
             <div class="file-title">
-              <h2 title={label(data.record, group, index, String)} class={data.counts[group] > 1 ? 'visually-hidden' : undefined}>{label(data.record, group, index)}</h2>
-              {data.counts[group] > 1 &&
-                <select aria-label={'Choose from ' + groups[group]} value={index} onChange={e => open(group, Number(e.currentTarget.value))}>
-                  {Array.from({ length: data.counts[group] }, (_, i) =>
-                    <option value={i} title={label(data.record, group, i, String)}>{label(data.record, group, i)}</option>)}
-                </select>}
-              <button aria-pressed={source} onClick={() => setSource(!source)}>{source ? 'Show record' : 'View source'}</button>
+              <h2 class={group === 'notes' ? 'mono' : undefined} aria-live="polite">{item.heading}</h2>
+              {toggle}
             </div>
             {source ? <pre class="raw">{typeof item.raw === 'string' ? item.raw : JSON.stringify(item.raw, null, 2)}</pre>
               : <div class="record">{item.body}</div>}

@@ -1,12 +1,22 @@
 import { unzipSync } from 'fflate'
 import { parseFiles, parseRecord } from '../shared/validate'
 import { noteParts } from '../shared/note'
-import type { FitnessRecord } from '../shared/types'
+import { measurementOrder } from '../shared/format'
+import type { FitnessRecord, Session } from '../shared/types'
 
 export type Source = { path: string; content: string }
 const limit = 16 * 1024 * 1024
 
 function summarize(record: FitnessRecord, profile: boolean, goals: boolean, errors: string[]) {
+  const planned = new Map(record.plans.flatMap(p => p.activities.map(a => [a.id, a.date] as const)))
+  const time = (s: Session) => {
+    const day = s.status === 'skipped' ? planned.get(s.plannedActivityId ?? '') : s.startedAt
+    return day ? Date.parse(day) : -Infinity
+  }
+  record.sessions.sort((a, b) => time(b) - time(a) || a.id.localeCompare(b.id))
+  record.notes.sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id))
+  record.plans.sort((a, b) => b.weekStart.localeCompare(a.weekStart))
+  record.measurements.sort((a, b) => measurementOrder(b, a))
   const counts = {
     plans: record.plans.length,
     sessions: record.sessions.length,
