@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Linking, ScrollView, Text, View } from 'react-native'
 import type { Connection, ProfileStore } from '../../shared/types'
+import { AccessPage } from './Account'
 import { downloadPlugin } from './export'
 import { isConsent } from './platform'
-import { Action, colors, Field, fonts, Icon, Mark, Page, Row, styles, Tap } from './ui'
+import { Action, colors, Field, fonts, Icon, Mark, Row, styles, Tap, useDesktop } from './ui'
 import {
   checkStatus, decide, disconnect, getConsent, providers, service,
   type Assistant, type Consent, type Status,
@@ -16,14 +17,22 @@ export default function Connections({ store, onClose }: Props) {
   return <Settings store={store} onClose={onClose} />
 }
 
-function Sheet({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
-  return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page}>
-    <View style={styles.spread}>
-      <Mark size={60} />
+function Sheet({ onClose, title, children }: { onClose: () => void; title?: string; children: React.ReactNode }) {
+  const desktop = useDesktop()
+  const heading = title && <Text accessibilityRole="header" style={[styles.title, desktop && styles.desktopTitle]}>{title}</Text>
+  return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[
+    styles.page, desktop && styles.desktopPage, desktop && { maxWidth: title ? 1100 : 640 },
+  ]}>
+    <View style={[styles.spread, desktop && { ...styles.rule, paddingBottom: 22 }]}>
+      <View style={[styles.row, { gap: 20 }]}>
+        <Mark size={60} />
+        {desktop && heading}
+      </View>
       <Tap label="Close" onPress={onClose} style={styles.touch}>
         <Icon name="x" size={24} color={colors.ink} />
       </Tap>
     </View>
+    {!desktop && heading}
     {children}
   </ScrollView>
 }
@@ -51,11 +60,14 @@ function Explorer({ viewerKey, back }: { viewerKey: string; back: () => void }) 
       setCopy('blocked')
     }
   }
-  return <Page title="Protocol explorer" label="Connections" onBack={back}>
-    <Text style={styles.body}>View your synced Evolu record on nitka.fit. Copy your read-only key, then paste it into “Viewer key” and choose “Open record”.</Text>
-    <Permission icon="lock" title="Keep this key private">
-      Anyone with it can read your past and future synced fitness data. You can’t revoke this access. Never paste the key into a chat.
-    </Permission>
+  return <AccessPage title="Protocol explorer" label="Connections" back={back}
+    detail="For a one-time snapshot, use Settings → Export record and open the ZIP in the explorer."
+    guidance={<>
+      <Text style={styles.body}>View your synced Evolu record on nitka.fit. Copy your read-only key, then paste it into “Viewer key” and choose “Open record”.</Text>
+      <Permission icon="lock" title="Keep this key private">
+        Anyone with it can read your past and future synced fitness data. You can’t revoke this access. Never paste the key into a chat.
+      </Permission>
+    </>}>
     <View style={{ gap: 10 }}>
       <Action title={copy === 'copied' ? 'Viewer key copied' : 'Copy viewer key'} icon={copy === 'copied' ? 'check' : 'copy'}
         disabled={!viewerKey} onPress={copyKey} />
@@ -72,11 +84,11 @@ function Explorer({ viewerKey, back }: { viewerKey: string; back: () => void }) 
       {failed && <Text accessibilityRole="alert" style={styles.hint}>Open this address in your browser.</Text>}
       <Text selectable style={[styles.detail, { textAlign: 'center', fontFamily: fonts.mono }]}>nitka.fit/explore/#evolu</Text>
     </View>
-    <Text style={styles.detail}>For a one-time snapshot, use Settings → Export record and open the ZIP in the explorer.</Text>
-  </Page>
+  </AccessPage>
 }
 
 function Approval({ store }: Pick<Props, 'store'>) {
+  const desktop = useDesktop()
   const [consent, setConsent] = useState<Consent>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -125,9 +137,13 @@ function Approval({ store }: Pick<Props, 'store'>) {
         You can stop future access in Settings → Connections. This won’t erase information already shared.
       </Permission>
     </View>
-    <View style={{ flexGrow: 1, justifyContent: 'flex-end', gap: 8 }}>
-      <Action title={busy ? 'Finishing…' : 'Allow ' + name} disabled={busy} onPress={() => finish(true)} />
-      <Action title="Deny access" tone="outline" disabled={busy} onPress={() => finish(false)} />
+    <View style={desktop ? styles.row : { flexGrow: 1, justifyContent: 'flex-end', gap: 8 }}>
+      <View style={desktop && styles.grow}>
+        <Action title={busy ? 'Finishing…' : 'Allow ' + name} disabled={busy} onPress={() => finish(true)} />
+      </View>
+      <View style={desktop && styles.grow}>
+        <Action title="Deny access" tone="outline" disabled={busy} onPress={() => finish(false)} />
+      </View>
     </View>
   </>
 }
@@ -143,6 +159,7 @@ function Permission({ icon, title, children }: { icon: 'edit-3' | 'lock' | 'link
 }
 
 function Settings({ store, onClose }: Props) {
+  const desktop = useDesktop()
   const [exploring, setExploring] = useState(false)
   const [links, setLinks] = useState(() => store.connections)
   const [manualOpen, setManualOpen] = useState(false)
@@ -176,40 +193,45 @@ function Settings({ store, onClose }: Props) {
   }
 
   if (exploring) return <Explorer viewerKey={store.viewerKey} back={() => setExploring(false)} />
-  return <Sheet onClose={onClose}>
-    <Text accessibilityRole="header" style={styles.title}>Connections</Text>
-    <Text style={styles.body}>Plan your week with an assistant. It can read and update your full fitness record after you approve access here.</Text>
-    {links.length > 0 && <View>
-      <Text style={styles.label}>Your assistants</Text>
-      {links.map(link => <ConnectionRow key={link.id} link={link} disconnecting={disconnecting} remove={remove} />)}
-    </View>}
-    {!!error && <Text accessibilityRole="alert" style={styles.hint}>{error}</Text>}
-    <View style={{ gap: 8 }}>
-      <Action title="Download ChatGPT plugin" icon="download" onPress={download} />
-      <Text style={styles.detail}>In ChatGPT on the web, choose Plugins → Add ZIP file and select nitka-plugin.zip. Install and connect the plugin, then choose Allow ChatGPT in the browser you use for Nitka.</Text>
-      <Tap label="Open ChatGPT Plugins" onPress={() => launch('ChatGPT')} style={{ ...styles.row, minHeight: 44, gap: 8 }}>
-        <Text style={styles.strong}>Open ChatGPT Plugins</Text>
-        <Icon name="external-link" size={16} />
-      </Tap>
-    </View>
-    <View>
-      <Row title="Protocol explorer" icon="book-open" detail="View your Evolu record with a read-only key" onPress={() => setExploring(true)} />
-      <Row title="Manual setup" expanded={manualOpen} onPress={() => setManualOpen(!manualOpen)} />
-      {manualOpen && (['ChatGPT', 'Claude'] as const).map(name => <View key={name}>
-        <Row title={'Connect ' + name} icon="plus" expanded={provider === name}
-          onPress={() => setProvider(provider === name ? undefined : name)} />
-        {provider === name && <View style={{ gap: 12, paddingVertical: 16 }}>
-          <Text style={styles.detail}>{providers[name].steps} Approve in the browser you use for Nitka.</Text>
-          <Text selectable style={{ color: colors.ink, fontFamily: fonts.mono, fontSize: 14 }}>{service}/mcp</Text>
-          <Copy text={service + '/mcp'} label="Copy server URL" />
-          <Action icon="external-link" title={'Open ' + name} onPress={() => launch(name)} />
+  return <Sheet title="Connections" onClose={onClose}>
+    <View style={[{ gap: 20 }, desktop && { ...styles.columns, gap: 52 }]}>
+      <View style={[{ gap: 20 }, desktop && styles.grow]}>
+        <Text style={styles.body}>Plan your week with an assistant. It can read and update your full fitness record after you approve access here.</Text>
+        {links.length > 0 && <View>
+          <Text style={styles.label}>Your assistants</Text>
+          {links.map(link => <ConnectionRow key={link.id} link={link} disconnecting={disconnecting} remove={remove} />)}
         </View>}
-      </View>)}
-    </View>
-    <View style={{ gap: 10 }}>
-      <Text style={styles.heading}>Start a conversation</Text>
-      <Field label="Edit this prompt and paste it into your assistant." multiline value={prompt} onChangeText={setPrompt} style={{ minHeight: 150 }} />
-      <Copy label="Copy prompt" text={prompt} />
+        {!!error && <Text accessibilityRole="alert" style={styles.hint}>{error}</Text>}
+        <View style={{ gap: desktop ? 16 : 8 }}>
+          <Action title="Download ChatGPT plugin" icon="download" onPress={download} />
+          <Text style={styles.detail}>In ChatGPT on the web, choose Plugins → Add ZIP file and select nitka-plugin.zip. Install and connect the plugin, then choose Allow ChatGPT in the browser you use for Nitka.</Text>
+          <Tap label="Open ChatGPT Plugins" onPress={() => launch('ChatGPT')} style={{ ...styles.row, minHeight: 44, gap: 8 }}>
+            <Text style={styles.strong}>Open ChatGPT Plugins</Text>
+            <Icon name="external-link" size={16} />
+          </Tap>
+        </View>
+        <View>
+          <Row title="Protocol explorer" icon="book-open" detail="View your Evolu record with a read-only key" onPress={() => setExploring(true)} />
+          <Row title="Manual setup" expanded={manualOpen} onPress={() => setManualOpen(!manualOpen)} />
+          {manualOpen && (['ChatGPT', 'Claude'] as const).map(name => <View key={name}>
+            <Row title={'Connect ' + name} icon="plus" expanded={provider === name}
+              onPress={() => setProvider(provider === name ? undefined : name)} />
+            {provider === name && <View style={{ gap: 12, paddingVertical: 16 }}>
+              <Text style={styles.detail}>{providers[name].steps} Approve in the browser you use for Nitka.</Text>
+              <Text selectable style={{ color: colors.ink, fontFamily: fonts.mono, fontSize: 14 }}>{service}/mcp</Text>
+              <Copy text={service + '/mcp'} label="Copy server URL" />
+              <Action icon="external-link" title={'Open ' + name} onPress={() => launch(name)} />
+            </View>}
+          </View>)}
+        </View>
+      </View>
+      <View style={[{ gap: 10 }, desktop && {
+        ...styles.grow, borderLeftWidth: 1, borderLeftColor: colors.line, paddingLeft: 52, gap: 18,
+      }]}>
+        <Text style={styles.heading}>Start a conversation</Text>
+        <Field label="Edit this prompt and paste it into your assistant." multiline value={prompt} onChangeText={setPrompt} style={{ minHeight: desktop ? 188 : 150 }} />
+        <Copy label="Copy prompt" text={prompt} />
+      </View>
     </View>
   </Sheet>
 }

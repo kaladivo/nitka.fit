@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AppState, Platform, ScrollView, Text, useWindowDimensions, View } from 'react-native'
 import type { ProfileStore } from '../../shared/types'
-import { Action, colors, Field, fonts, Mark, Page, styles } from './ui'
+import { Action, colors, Field, fonts, Icon, Mark, Page, styles, Tap, useDesktop } from './ui'
 
 function Scale({ filled }: { filled: boolean }) {
   return <View aria-hidden style={{ ...styles.spread, ...styles.grow, gap: 0 }}>
@@ -12,35 +12,67 @@ function Scale({ filled }: { filled: boolean }) {
   </View>
 }
 
+function Gauge({ size }: { size: number }) {
+  return <View style={styles.row} aria-hidden>
+    <Scale filled />
+    <Mark size={size} />
+    <Scale filled={false} />
+  </View>
+}
+
+function Entry({ back, busy, children }: { back?: () => void; busy: boolean; children: React.ReactNode }) {
+  const desktop = useDesktop()
+  const { width, height } = useWindowDimensions()
+  return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[
+    styles.page, desktop && styles.desktopPage, desktop && { maxWidth: 1220 },
+  ]}>
+    <View style={[styles.spread, desktop && { ...styles.rule, paddingBottom: 22 }]}>
+      {back ? <Tap label="Back" onPress={back} disabled={busy} style={{ ...styles.touch, ...styles.row, marginLeft: desktop ? 0 : -9 }}>
+        <Icon name="arrow-left" size={23} />
+        {desktop && <Text style={styles.strong}>Back</Text>}
+      </Tap> : <Text style={{ ...styles.strong, fontSize: desktop ? 32 : 26, lineHeight: desktop ? 44 : 32, fontWeight: '700', letterSpacing: -1 }}>Nitka</Text>}
+      <Text style={styles.label}>{back ? 'Nitka' : 'Fitness tracker'}</Text>
+    </View>
+    <View style={[{ flexGrow: 1 }, desktop && { ...styles.row, gap: 56, paddingVertical: 28 }]}>
+      <View style={[{ flexGrow: 1, gap: 20 }, desktop && { ...styles.grow, gap: 28 }]}>
+        {children}
+      </View>
+      {desktop && <View style={styles.grow}>
+        <Gauge size={Math.min(380, width * 0.28, Math.max(240, height * 0.51))} />
+      </View>}
+    </View>
+  </ScrollView>
+}
+
 export function Welcome({ create, login, busy, error }: {
   create: () => void; login: () => void; busy: boolean; error?: string
 }) {
+  const desktop = useDesktop()
   const { width, height } = useWindowDimensions()
-  const size = Math.min(80, (width - 44) / 5.8, Math.max(42, height * 0.1))
-  return <ScrollView contentContainerStyle={styles.page}>
-    <View style={styles.spread}>
-      <Text style={{ ...styles.strong, fontSize: 26, lineHeight: 32, fontWeight: '700', letterSpacing: -1 }}>Nitka</Text>
-      <Text style={styles.label}>Fitness tracker</Text>
-    </View>
+  const size = desktop ? (Math.min(width, 1220) - 136) / 11.6
+    : Math.min(80, (width - 44) / 5.8, Math.max(42, height * 0.1))
+  return <Entry busy={busy}>
     <View style={{ flexGrow: 1, justifyContent: 'center', gap: 22 }}>
-      <View style={styles.row}>
-        <Scale filled />
-        <Mark size={size * 2.8} />
-        <Scale filled={false} />
-      </View>
-      <Text accessibilityRole="header" style={{ ...styles.title, fontSize: size, lineHeight: size * 0.96, textAlign: 'center' }}>
+      {!desktop && <Gauge size={size * 2.8} />}
+      <Text accessibilityRole="header" style={{ ...styles.title, fontSize: size, lineHeight: size * 0.96, textAlign: desktop ? 'left' : 'center' }}>
         Your training,{'\n'}in one place.
       </Text>
-      <Text style={{ ...styles.body, color: colors.muted, textAlign: 'center', alignSelf: 'center', maxWidth: 300 }}>
+      <Text style={[styles.body, { color: colors.muted }, desktop
+        ? { fontSize: 19, lineHeight: 28, maxWidth: 380 }
+        : { textAlign: 'center', alignSelf: 'center', maxWidth: 300 }]}>
         Plan your week and log each session, even when you’re offline.
       </Text>
     </View>
-    <View style={{ gap: 10 }}>
-      {!!error && <Text style={styles.hint} accessibilityRole="alert">{error}</Text>}
-      <Action title={busy ? 'Creating account…' : 'Create account'} onPress={create} disabled={busy} />
-      <Action title="Log in" onPress={login} tone="outline" disabled={busy} />
+    {!!error && <Text style={styles.hint} accessibilityRole="alert">{error}</Text>}
+    <View style={[{ gap: 10 }, desktop && { flexDirection: 'row', maxWidth: 388 }]}>
+      <View style={desktop && { flex: 1.65 }}>
+        <Action title={busy ? 'Creating account…' : 'Create account'} onPress={create} disabled={busy} />
+      </View>
+      <View style={desktop && styles.grow}>
+        <Action title="Log in" onPress={login} tone="outline" disabled={busy} />
+      </View>
     </View>
-  </ScrollView>
+  </Entry>
 }
 
 function LoginForm({ login, busy }: { login: (secret: string) => void; busy: boolean }) {
@@ -84,6 +116,7 @@ function LoginForm({ login, busy }: { login: (secret: string) => void; busy: boo
 }
 
 export function Login({ submit, back }: { submit: (secret: string) => Promise<void>; back: () => void }) {
+  const desktop = useDesktop()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   async function login(secret: string) {
@@ -98,11 +131,14 @@ export function Login({ submit, back }: { submit: (secret: string) => Promise<vo
       setError(e instanceof Error ? e.message : 'Couldn’t log in. Check your recovery secret and try again.')
     }
   }
-  return <Page title="Log in" onBack={busy ? undefined : back}>
-    <Text style={styles.body}>Use your password manager or copy your secret from Settings on another device.</Text>
-    <LoginForm busy={busy} login={login} />
-    {!!error && <Text style={styles.hint} accessibilityRole="alert">{error}</Text>}
-  </Page>
+  return <Entry busy={busy} back={back}>
+    <View style={[{ gap: 20 }, desktop && { maxWidth: 420 }]}>
+      <Text accessibilityRole="header" style={[styles.title, desktop && { fontSize: 82, lineHeight: 82 }]}>Log in</Text>
+      <Text style={styles.body}>Use your password manager or copy your secret from Settings on another device.</Text>
+      <LoginForm busy={busy} login={login} />
+      {!!error && <Text style={styles.hint} accessibilityRole="alert">{error}</Text>}
+    </View>
+  </Entry>
 }
 
 type PasswordConstructor = new (data: { id: string; password: string; name: string }) => Credential
@@ -120,6 +156,25 @@ async function savePassword(store: ProfileStore) {
 
 export function offerPasswordSave(store: ProfileStore): Promise<void> {
   return savePassword(store).catch(() => undefined)
+}
+
+export function AccessPage({ title, label, back, guidance, detail, children }: {
+  title: string; label?: string; back: () => void; guidance: React.ReactNode; detail: string; children: React.ReactNode
+}) {
+  const desktop = useDesktop()
+  const note = <Text style={styles.detail}>{detail}</Text>
+  return <Page title={title} label={label} onBack={back} desktopWidth={1040}>
+    <View style={[{ gap: 20 }, desktop && { ...styles.columns, gap: 52, paddingTop: 16 }]}>
+      <View style={[{ gap: 20 }, desktop && styles.grow]}>
+        {guidance}
+        {desktop && note}
+      </View>
+      <View style={desktop && { ...styles.grow, borderLeftWidth: 1, borderLeftColor: colors.line, paddingLeft: 52 }}>
+        {children}
+      </View>
+      {!desktop && note}
+    </View>
+  </Page>
 }
 
 export function Backup({ store, done }: { store: ProfileStore; done: () => void }) {
@@ -153,8 +208,9 @@ export function Backup({ store, done }: { store: ProfileStore; done: () => void 
       setMessage('Can’t access the clipboard. Reveal the secret and select it to copy.')
     }
   }
-  return <Page title="Recovery secret" onBack={done}>
-    <Text style={styles.body}>Your recovery secret is your only way to log in on a new device. Nitka can’t reset it.</Text>
+  return <AccessPage title="Recovery secret" back={done}
+    guidance={<Text style={styles.body}>Your recovery secret is your only way to log in on a new device. Nitka can’t reset it.</Text>}
+    detail="Anyone with this secret can read and change your training record. Never share it, even with an assistant.">
     <View style={{ gap: 12 }}>
       <Text style={styles.strong}>Keep it in your password manager.</Text>
       {canSave && <Action title="Save to password manager" onPress={save} />}
@@ -164,6 +220,5 @@ export function Backup({ store, done }: { store: ProfileStore; done: () => void 
       {visible && <Text selectable style={{ ...styles.body, fontFamily: fonts.mono }}>{store.recoverySecret}</Text>}
       {!!message && <Text style={styles.detail} accessibilityLiveRegion="polite">{message}</Text>}
     </View>
-    <Text style={styles.detail}>Anyone with this secret can read and change your training record. Never share it, even with an assistant.</Text>
-  </Page>
+  </AccessPage>
 }
