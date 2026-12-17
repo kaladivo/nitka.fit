@@ -3,7 +3,7 @@ import { Linking, ScrollView, Text, View } from 'react-native'
 import type { Connection, ProfileStore } from '../../shared/types'
 import { downloadPlugin } from './export'
 import { isConsent } from './platform'
-import { Action, colors, Field, fonts, Icon, Mark, Row, styles, Tap } from './ui'
+import { Action, colors, Field, fonts, Icon, Mark, Page, Row, styles, Tap } from './ui'
 import {
   checkStatus, decide, disconnect, getConsent, providers, service,
   type Assistant, type Consent, type Status,
@@ -12,6 +12,11 @@ import {
 type Props = { store: ProfileStore; onClose: () => void }
 
 export default function Connections({ store, onClose }: Props) {
+  if (isConsent()) return <Sheet onClose={onClose}><Approval store={store} /></Sheet>
+  return <Settings store={store} onClose={onClose} />
+}
+
+function Sheet({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
   return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page}>
     <View style={styles.spread}>
       <Mark size={60} />
@@ -19,8 +24,45 @@ export default function Connections({ store, onClose }: Props) {
         <Icon name="x" size={24} color={colors.ink} />
       </Tap>
     </View>
-    {isConsent() ? <Approval store={store} /> : <Settings store={store} />}
+    {children}
   </ScrollView>
+}
+
+function Explorer({ viewerKey, back }: { viewerKey: string; back: () => void }) {
+  const [copy, setCopy] = useState<'copied' | 'blocked'>()
+  const [visible, setVisible] = useState(false)
+  const [failed, setFailed] = useState(false)
+  async function copyKey() {
+    setVisible(false)
+    try {
+      await navigator.clipboard.writeText(viewerKey)
+      setCopy('copied')
+    } catch {
+      setCopy('blocked')
+    }
+  }
+  return <Page title="Protocol explorer" label="Connections" onBack={back}>
+    <Text style={styles.body}>View your synced Evolu record on nitka.fit. Copy your read-only key, then paste it into “Viewer key” and choose “Open record”.</Text>
+    <Permission icon="lock" title="Keep this key private">
+      Anyone with it can read your past and future synced fitness data. You can’t revoke this access. Never paste the key into a chat.
+    </Permission>
+    <View style={{ gap: 10 }}>
+      <Action title={copy === 'copied' ? 'Viewer key copied' : 'Copy viewer key'} icon={copy === 'copied' ? 'check' : 'copy'}
+        disabled={!viewerKey} onPress={copyKey} />
+      {copy === 'blocked' && <>
+        <Text accessibilityRole="alert" style={styles.hint}>Clipboard access was blocked. Reveal the key to copy it manually.</Text>
+        <Action title={visible ? 'Hide viewer key' : 'Reveal viewer key'} icon={visible ? 'eye-off' : 'eye'}
+          tone="outline" onPress={() => setVisible(!visible)} />
+        {visible && <Text selectable style={[styles.detail, { color: colors.ink, fontFamily: fonts.mono }]}>{viewerKey}</Text>}
+      </>}
+      <Action title="Open explorer" icon="external-link" tone="outline" onPress={() => {
+        setFailed(false)
+        Linking.openURL('https://nitka.fit/explore/#evolu').catch(() => setFailed(true))
+      }} />
+      {failed && <Text accessibilityRole="alert" selectable style={styles.hint}>Open nitka.fit/explore/#evolu in your browser.</Text>}
+    </View>
+    <Text style={styles.detail}>For a one-time snapshot, use Settings → Export record and open the ZIP in the explorer.</Text>
+  </Page>
 }
 
 function Approval({ store }: Pick<Props, 'store'>) {
@@ -89,7 +131,8 @@ function Permission({ icon, title, children }: { icon: 'edit-3' | 'lock' | 'link
   </View>
 }
 
-function Settings({ store }: Pick<Props, 'store'>) {
+function Settings({ store, onClose }: Props) {
+  const [exploring, setExploring] = useState(false)
   const [links, setLinks] = useState(() => store.connections)
   const [provider, setProvider] = useState<Assistant>()
   const [disconnecting, setDisconnecting] = useState('')
@@ -120,11 +163,13 @@ function Settings({ store }: Pick<Props, 'store'>) {
     }
   }
 
-  return <>
+  if (exploring) return <Explorer viewerKey={store.viewerKey} back={() => setExploring(false)} />
+  return <Sheet onClose={onClose}>
     <View style={{ gap: 8 }}>
       <Text accessibilityRole="header" style={styles.title}>Connections</Text>
-      <Text style={styles.body}>Plan your week with an assistant. It can read and update your full fitness record after you approve access here.</Text>
+      <Row title="Protocol explorer" icon="book-open" detail="View your Evolu record with a read-only key" onPress={() => setExploring(true)} />
     </View>
+    <Text style={styles.body}>Plan your week with an assistant. It can read and update your full fitness record after you approve access here.</Text>
     {links.length > 0 && <View>
       <Text style={styles.label}>Your assistants</Text>
       {links.map(link => <ConnectionRow key={link.id} link={link} disconnecting={disconnecting} remove={remove} />)}
@@ -155,7 +200,7 @@ function Settings({ store }: Pick<Props, 'store'>) {
       <Field label="Edit this prompt and paste it into your assistant." multiline value={prompt} onChangeText={setPrompt} style={{ minHeight: 150 }} />
       <Copy label="Copy prompt" text={prompt} />
     </View>
-  </>
+  </Sheet>
 }
 
 function ConnectionRow({ link, disconnecting, remove }: {

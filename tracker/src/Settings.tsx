@@ -64,7 +64,7 @@ export default function Settings({ store, record, connect, restore }: {
     <Text style={styles.title} accessibilityRole="header">Settings</Text>
     <View>
       <Text style={styles.label}>Profile and access</Text>
-      <Row title="Connections" icon="link" detail="ChatGPT and Claude" onPress={connect} />
+      <Row title="Connections" icon="link" detail="ChatGPT, Claude and Protocol explorer" onPress={connect} />
       <Row title="Recovery phrase" icon="key" onPress={() => setPage('backup')} />
       <Row title="Restore a profile" icon="refresh-cw" onPress={restore} />
       <Row title="Export record" icon="download" onPress={() => setPage('export')} />
