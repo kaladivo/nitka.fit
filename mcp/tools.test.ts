@@ -249,3 +249,19 @@ test('invalid inputs and cross-record conflicts leave the record untouched', asy
   await reject('moveActivity', { activityId: 'a1', date: '2026-02-29' })
   await reject('updateProfile', { content: 'Oops', extra: 'unexpected' })
 })
+
+test('finishing a tracker workout freezes the clock and drops temporary state on retries', async () => {
+  for (const since of [null, Date.now() - 15000]) {
+    const { record, call, retry } = setup()
+    await call('updatePlan', week)
+    await call('startSession', start)
+    Object.assign(record.sessions[0], {
+      durationSeconds: 30, nitkaLive: { since, restEnd: 60, selected: { slot: 'press' } },
+    })
+    await retry('finishSession', { sessionId: 's1' })
+    const session = record.sessions[0]
+    assert.equal('nitkaLive' in session, false)
+    if (since === null) assert.equal(session.durationSeconds, 30)
+    else assert.ok(session.durationSeconds! >= 45)
+  }
+})

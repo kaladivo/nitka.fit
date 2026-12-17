@@ -1,13 +1,12 @@
+import { elapsedMs, type TimerState } from '../../../shared/elapsed'
 import type { Activity, Exercise, LoggedSet, Session } from '../../../shared/types'
 
 type Result = NonNullable<Session['exercises']>[number] & { nitkaSlot?: string; nitkaSwapId?: string; replaces?: string }
-type LiveState = {
-  since?: number | null
-  remainderMs?: number
+type LiveState = TimerState & {
   restStart?: number
   restEnd?: number
   added?: Exercise[]
-  selected?: { slot: string; extraAt?: number }
+  selected?: { slot: string; done?: number; extraAt?: number }
 }
 
 export type LiveSession = Omit<Session, 'exercises'> & { nitkaLive?: LiveState; exercises?: Result[] }
@@ -15,14 +14,6 @@ export type Step = Exercise & { slot: string; planned: string; done: number }
 
 export function running(session: LiveSession) {
   return session.nitkaLive?.since !== null
-}
-
-function elapsedMs(session: LiveSession, now: number) {
-  const since = session.nitkaLive?.since
-  const baseline = since === undefined ? Date.parse(session.startedAt ?? '') : since
-  const delta = baseline != null && Number.isFinite(baseline) ? Math.max(0, now - baseline) : 0
-  if (since === undefined) return Math.max(delta, (session.durationSeconds ?? 0) * 1000)
-  return (session.durationSeconds ?? 0) * 1000 + (session.nitkaLive?.remainderMs ?? 0) + delta
 }
 
 export function seconds(session: LiveSession, now: number) {
@@ -107,29 +98,41 @@ export function steps(activity: Activity, session: LiveSession): Step[] {
 }
 
 function selection(step: Step) {
-  return step.done >= step.sets ? { slot: step.slot, extraAt: step.done } : { slot: step.slot }
+  return step.done >= step.sets ? { slot: step.slot, extraAt: step.done } : { slot: step.slot, done: step.done }
 }
 
 export function selectStep(session: LiveSession, step: Step): LiveSession {
   return { ...session, nitkaLive: { ...session.nitkaLive, selected: selection(step) } }
 }
 
-export function nextStep(list: Step[], session?: LiveSession) {
-  const selected = session?.nitkaLive?.selected
-  const chosen = selected && list.find(item => item.slot === selected.slot)
-  // An assistant may have completed the slot since it was selected.
-  if (chosen && (chosen.done < chosen.sets || selected.extraAt === chosen.done)) return chosen
+function firstPending(list: Step[]) {
   const first = list.find(step => step.done < step.sets)
   if (!first?.superset) return first
   return list.reduce((next, step) => step.superset === first.superset && step.done < step.sets && step.done < next.done ? step : next, first)
 }
 
-function selectionAfterSet(list: Step[], step: Step, set: LoggedSet) {
-  if (set.isWarmup) return selection(step)
-  if (!step.superset) return step.done + 1 < step.sets ? selection(step) : undefined
+function rotate(list: Step[], step: Step) {
   const group = list.filter(item => item.superset === step.superset)
   const index = group.findIndex(item => item.slot === step.slot)
-  const next = nextStep([...group.slice(index + 1), ...group.slice(0, index), { ...step, done: step.done + 1 }])
+  return firstPending([...group.slice(index + 1), ...group.slice(0, index), step])
+}
+
+export function nextStep(list: Step[], session?: LiveSession) {
+  const selected = session?.nitkaLive?.selected
+  if (!selected) return firstPending(list)
+  const chosen = list.find(item => item.slot === selected.slot)
+  if (chosen?.superset && selected.done !== undefined && chosen.done > selected.done) {
+    return rotate(list, chosen) ?? firstPending(list)
+  }
+  if (chosen && (chosen.done < chosen.sets || selected.extraAt === chosen.done)) return chosen
+  return firstPending(list)
+}
+
+function selectionAfterSet(list: Step[], step: Step, set: LoggedSet) {
+  if (set.isWarmup) return selection(step)
+  const updated = { ...step, done: step.done + 1 }
+  if (!step.superset) return updated.done < updated.sets ? selection(updated) : undefined
+  const next = rotate(list, updated)
   return next && selection(next)
 }
 
@@ -152,7 +155,7 @@ export function logSet(session: LiveSession, list: Step[], step: Step, set: Logg
     && other.done < other.sets && other.done <= step.done)
   const rest = set.isWarmup || inRound ? 0 : step.restSec ?? 90
   const restStart = seconds(session, now)
-  const selected = set.isWarmup || session.nitkaLive?.selected?.slot === step.slot
+  const selected = set.isWarmup || (session.nitkaLive?.selected && nextStep(list, session)?.slot === step.slot)
     ? selectionAfterSet(list, step, set) : undefined
   return update(session, { exercises }, { restStart, restEnd: restStart + rest, selected }, now)
 }

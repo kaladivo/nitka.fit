@@ -188,3 +188,19 @@ test('unused swaps collapse to the original exercise and reverting cancels the s
     expect(logged.exercises?.at(-1)?.replaces).toBe('DB press')
   }
 })
+
+test('supersets rotate after an assistant logs a set or a warm-up becomes a working set', () => {
+  const plan = { ...activity, exercises: [bench, ...['Row', 'Press', 'Curl'].map(name => ({ ...bench, name, superset: 'B' }))] }
+  const list = steps(plan, session)
+  const chosen = selectStep(session, list[2])
+  const remote = reopen({ ...chosen, exercises: [{ name: 'Press', sets: [{ reps: 10 }] }] })
+  const after = steps(plan, remote)
+  expect(nextStep(after, remote)?.name).toBe('Curl')
+  const continued = reopen(logSet(remote, after, after[3], { reps: 10 }))
+  expect(nextStep(steps(plan, continued), continued)?.name).toBe('Row')
+
+  const edited = reopen(logSet(chosen, list, list[2], { reps: 8, isWarmup: true }))
+  expect(nextStep(steps(plan, edited), edited)?.name).toBe('Press')
+  edited.exercises![0].sets[0].isWarmup = false
+  expect(nextStep(steps(plan, edited), edited)?.name).toBe('Curl')
+})

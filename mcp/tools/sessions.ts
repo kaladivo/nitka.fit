@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { elapsedMs, type TimerState } from '../../shared/elapsed.ts'
 import type { Exercise, FitnessRecord, Session } from '../../shared/types.ts'
 
 const id = z.string().min(1)
@@ -46,7 +47,7 @@ type Result = NonNullable<Session['exercises']>[number] & {
 
 type LiveSession = Omit<Session, 'exercises'> & {
   exercises?: Result[]
-  nitkaLive?: { added?: Exercise[] }
+  nitkaLive?: TimerState & { added?: Exercise[] }
 }
 
 function getSession(record: FitnessRecord, id: string): LiveSession {
@@ -155,6 +156,10 @@ export function swapExercise(record: FitnessRecord, { sessionId, from, to, swapI
 export function finishSession(record: FitnessRecord, { sessionId, ...results }: z.infer<typeof finish>) {
   const session = getSession(record, sessionId)
   if (session.status === 'skipped') throw new Error('Cannot finish a skipped session.')
+  if (session.status === 'in_progress' && session.nitkaLive?.since !== undefined && results.durationSeconds === undefined) {
+    session.durationSeconds = Math.floor(elapsedMs(session, Date.now()) / 1000)
+  }
+  delete session.nitkaLive
   Object.assign(session, results)
   session.status = 'completed'
   return sessionId
