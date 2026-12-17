@@ -50,9 +50,14 @@ export async function confirmSync(
   state: ReadonlyStore<SyncState | null>,
   owners: Owner[],
   timeout = 8000,
+  requiredRelays = 1,
 ): Promise<boolean> {
-  const usage = await Promise.all(owners.map(owner => db.loadOwnerUsage(owner)))
-  const stored = owners.filter((_, i) => getOrThrow(usage[i]) !== null)
+  // Deletion must pull even a locally empty owner before deciding what to clear.
+  let stored = owners
+  if (requiredRelays === 1) {
+    const usage = await Promise.all(owners.map(owner => db.loadOwnerUsage(owner)))
+    stored = owners.filter((_, i) => getOrThrow(usage[i]) !== null)
+  }
   if (!stored.length) return true
 
   // Compare only worker timestamps. A round can start and finish in the same clock tick.
@@ -60,13 +65,13 @@ export async function confirmSync(
     const routes = () => syncStateToRelaySyncStates(state.get(), db.name, owner.id)
     const previous = new Map(routes().map(({ route }) => [route.transportId, route.completeAt]))
     return () => {
-      let fresh = false
+      let fresh = 0
       for (const { route } of routes()) {
         if (route.type === 'Pending') previous.set(route.transportId, null)
         if (route.type === 'Complete' && previous.has(route.transportId) &&
-          previous.get(route.transportId) !== route.completeAt) fresh = true
+          previous.get(route.transportId) !== route.completeAt) fresh++
       }
-      return fresh
+      return fresh >= requiredRelays
     }
   })
   const result = Promise.withResolvers<boolean>()

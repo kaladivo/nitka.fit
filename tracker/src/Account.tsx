@@ -45,8 +45,8 @@ function Entry({ back, busy, children }: { back?: () => void; busy: boolean; chi
   </ScrollView>
 }
 
-export function Welcome({ create, login, busy, error }: {
-  create: () => void; login: () => void; busy: boolean; error?: string
+export function Welcome({ create, login, busy }: {
+  create: () => void; login: () => void; busy: boolean
 }) {
   const desktop = useDesktop()
   const { width, height } = useWindowDimensions()
@@ -64,10 +64,9 @@ export function Welcome({ create, login, busy, error }: {
         Plan your week and log each session, even when you’re offline.
       </Text>
     </View>
-    {!!error && <Text style={styles.hint} accessibilityRole="alert">{error}</Text>}
     <View style={[{ gap: 10 }, desktop && { flexDirection: 'row', maxWidth: 388 }]}>
       <View style={desktop && { flex: 1.65 }}>
-        <Action title={busy ? 'Creating account…' : 'Create account'} onPress={create} disabled={busy} />
+        <Action title="Create account" onPress={create} disabled={busy} />
       </View>
       <View style={desktop && styles.grow}>
         <Action title="Log in" onPress={login} tone="outline" disabled={busy} />

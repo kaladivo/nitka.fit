@@ -76,7 +76,7 @@ export interface Connection {
   createdAt: string
   revokeKey: string
 }
-export type ProfileRequest = { type: 'create' } | { type: 'login'; secret: string }
+export type ProfileRequest = { type: 'create'; notices: string } | { type: 'login'; secret: string }
 export interface ProfileStore {
   snapshot(): FitnessRecord
   subscribe(callback: () => void): () => void
@@ -87,6 +87,8 @@ export interface ProfileStore {
   readonly viewerKey: string
   readonly connections: Connection[]
   setConnections(list: Connection[], previous?: Connection[]): Promise<void>
+  readonly deleted: boolean
+  deleteAccount(revoke: (link: Connection) => Promise<void>): Promise<void>
   logout(): Promise<void>
   onLogout(callback: () => void): () => void
   close(): Promise<void>

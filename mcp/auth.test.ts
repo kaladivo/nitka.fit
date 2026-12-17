@@ -44,6 +44,7 @@ async function fixture(t: TestContext, run?: typeof withRecord) {
     secret: randomKey(), viewerKey: randomKey(), recoverySecret: randomKey(), accountId: randomKey(), connections: [],
     async setConnections(links) { store.connections = links },
     subscribe() { return () => {} }, snapshot: () => record,
+    deleted: false, async deleteAccount() {},
     async save() {}, async close() {}, async logout() {}, onLogout() { return () => {} },
   }
   const memory: typeof withRecord = async (secret, callback) => {

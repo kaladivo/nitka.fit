@@ -67,8 +67,36 @@ export function page(title: string, content: string, path: string, description =
     <a href="/protocol/README.md">Source Markdown</a>
     <a href="${agent}">Agent index</a>
     <a href="/example.zip" download>Example ZIP</a>
+    <a href="/support/">Support</a>
+    <a href="/privacy/">Privacy policy</a>
+    <a href="/terms/">Terms of service</a>
   </footer>
 </body></html>`
+}
+
+export function notice(slug: 'privacy' | 'terms', markdown: string) {
+  const renderer = new Renderer()
+  const headings: string[] = []
+  const heading = renderer.heading.bind(renderer)
+  renderer.heading = token => {
+    if (token.depth !== 2) return heading(token)
+    const id = token.text.toLowerCase().replace(/[^a-z0-9]+/g, '-')
+    headings.push(`<a href="#${id}">${escape(token.text)}</a>`)
+    return heading(token).replace('>', ` id="${id}">`)
+  }
+  const body = new Marked().parse(markdown, { renderer, async: false })
+  const nav = headings.join('')
+  const privacy = slug === 'privacy'
+  return page(privacy ? 'Privacy policy' : 'Terms of service', `
+    <div class="reference">
+      <aside>
+        <details><summary>On this page</summary><nav aria-label="Sections">${nav}</nav></details>
+        <nav class="desktop sections" aria-label="Sections"><h2 class="mono">On this page</h2>${nav}</nav>
+      </aside>
+      <article>${body}<a class="inline" href="/support/">Contact Nitka support ${arrow}</a></article>
+    </div>`, '/' + slug + '/', privacy
+    ? 'How Nitka stores and syncs your fitness record, what assistants can access and how to manage your data.'
+    : 'Terms for using Nitka’s fitness tracker, record viewer and assistant connections.')
 }
 
 export const home = page('Nitka Protocol', `
@@ -104,6 +132,48 @@ export const home = page('Nitka Protocol', `
       <a class="inline" href="/explore/#context">See what an assistant reads ${arrow}</a>
     </div>
   </section>`, '/', 'An open format for taking your fitness record with you across apps, assistants and coaches.')
+
+export const support = page('Support', `
+  <section class="feature support">
+    <div>
+      <h1>Nitka support</h1>
+      <p>For help, complaints or privacy requests, email Q platby s.r.o. at <a href="mailto:support@qplatby.cz">support@qplatby.cz</a>.</p>
+      <p>For a technical issue, tell us your device, browser or app, what you tried and the error message. Remove personal details and codes first.</p>
+      <p><strong>Keep your record private.</strong> Never send your recovery secret, viewer key, sign-in links or workout files to support.</p>
+    </div>
+    <div>
+      <details>
+        <summary>How do I connect ChatGPT?</summary>
+        <p>With the Nitka plugin installed, open a new chat and ask “@Nitka, what’s on my plan this week?” Follow the sign-in link in the browser where you use Nitka.</p>
+        <p>Check that you’re in the right account. Approve only a request you started. A connected assistant can read and change your entire fitness record.</p>
+      </details>
+      <details>
+        <summary>Why is Nitka missing on desktop?</summary>
+        <p>Restart ChatGPT and check <strong>Settings → MCP servers</strong>. If Nitka appears, choose <strong>Authenticate</strong> and approve on the same computer.</p>
+        <p>If it’s missing, open <strong>Settings → Connections → Manual setup</strong> in the <a href="${app}">Nitka tracker</a> for the server address and setup steps.</p>
+      </details>
+      <details>
+        <summary>Why is my record empty?</summary>
+        <p>Keep both devices online and give them time to sync. An in-app browser or installed web app can use a separate account. Check the original browser before creating another account or clearing site data.</p>
+        <p>If linking failed, start again from your assistant and open the new request in the browser that shows your workouts.</p>
+      </details>
+      <details>
+        <summary>How do I recover my account?</summary>
+        <p>On a device where you’re still signed in, open <strong>Settings → Recovery secret</strong>. Otherwise check your password manager for app.nitka.fit. Choose <strong>Log in</strong> in Nitka and enter your secret there. Older 24-word backups also work.</p>
+        <p>Support can’t reset your secret. The public relays reset periodically, so a secret alone can’t restore a record once all copies are gone. Keep a private export.</p>
+      </details>
+      <details>
+        <summary>How do I disconnect an assistant?</summary>
+        <p>In Nitka, open <strong>Settings → Connections</strong> and choose <strong>Disconnect</strong> for each connection you want to stop. Logging out alone leaves access active. Manage past chats separately in your assistant.</p>
+      </details>
+      <details>
+        <summary>How do I export or delete my data?</summary>
+        <p>Use <strong>Settings → Export record</strong> for a readable ZIP. Store it privately. You can open a copy in the <a href="/explore/#import">record viewer</a>.</p>
+        <p>Stop editing on other devices. Open <strong>Settings → Delete account</strong> while online to disconnect known assistants, clear the current record and remove this device’s copy. Both relays need to respond. On your other devices, open Nitka and choose <strong>Finish deletion</strong>.</p>
+        <p>Someone with a viewer key can still read older versions while the relays retain them. Devices may upload them again. Remove exports, saved secrets and assistant chats separately. For help with deletion, email support without attaching your record or keys.</p>
+      </details>
+    </div>
+  </section>`, '/support/', 'Contact Nitka support for help with ChatGPT, account recovery, syncing, exports or privacy requests.')
 
 export const viewer = page('Record viewer', `
   <section class="viewer">

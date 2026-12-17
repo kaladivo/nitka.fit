@@ -86,6 +86,41 @@ test('logout needs a fresh relay confirmation for both private connections and w
   assert.equal(await confirm(() => [snapshot(ids, 1)]), true)
 })
 
+test('deletion pulls both owners even on a fresh device and waits for both relays', async () => {
+  const owners = [master, fitness]
+  const ids = owners.map(owner => owner.id)
+  function pair(a: number, b: number): SyncState {
+    const first = snapshot(ids, a)
+    const second = snapshot(ids, b, undefined, 'second')
+    return {
+      transports: [...first.transports, ...second.transports],
+      tenants: [{
+        type: 'Active', name: testName,
+        owners: ids.map(ownerId => ({
+          type: 'Writable', ownerId, routes: [a, b].map((time, index) => ({
+            type: 'Complete', transportId: [first, second][index].transports[0].id,
+            completeAt: Millis.orThrow(time), lastSentAt: Millis.orThrow(time), lastReceivedAt: Millis.orThrow(time),
+          })),
+        })),
+      }],
+    }
+  }
+  for (const second of [1, 2]) {
+    const state = createStore<SyncState | null>(pair(1, 1))
+    const requested: OwnerId[] = []
+    const result = await confirmSync({
+      name: testName,
+      loadOwnerUsage: async () => ok(null),
+      requestSync(id) {
+        requested.push(id)
+        if (id === fitness.id) state.set(pair(2, second))
+      },
+    }, state, owners, 30, 2)
+    assert.deepEqual(requested, ids)
+    assert.equal(result, second === 2)
+  }
+})
+
 test('removing an owner releases a pending lock and skips queued work on the disposed database', { timeout: 1000 }, async () => {
   const locks = testCreateLockManager()
   const expected = { id: master.id }

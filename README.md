@@ -42,11 +42,13 @@ Keep the key private. Anyone who copies it can read past and future synced fitne
 
 ### Sign in on another device
 
-Choose **Create account** to open your first week. Your browser may offer to save your recovery secret as a password. You can also copy it from **Settings → Recovery secret**. Keep it private. Nitka can’t reset it.
+Choose **Create account**, review the terms and privacy notice, then choose **Agree and create account**. Your browser may offer to save your recovery secret as a password. You can also copy it from **Settings → Recovery secret**. Keep it private. Nitka can’t reset it.
 
 Choose **Log in** on another device and autofill or paste your recovery secret. If you saved a 24-word phrase in an earlier version, it still works. Wait for your record to sync before making changes.
 
 **Settings → Log out** removes this account from the current browser after checking that saved changes have synced. Save your secret first. Other devices and assistant connections stay signed in.
+
+**Settings → Delete account** disconnects known assistants and clears the current record across devices. Both relays need to be online. Choose **Finish deletion** on other devices. Earlier versions may remain readable with a viewer key while the relays retain them. See [account deletion](sync/README.md#account-deletion).
 
 ### Continue a workout
 
@@ -74,7 +76,7 @@ Today that routine depends on a Git repository, Markdown notes, weekly JSON file
 
 **A new user with a working ChatGPT or Claude setup can open their first usable workout in under five minutes.** Measure from first launch until the workout is ready to start on the phone.
 
-1. Open the app and choose **Create account** or **Log in**. New users land directly on their weekly plan.
+1. Choose **Create account** and accept the terms to open your weekly plan, or **Log in** to an existing account.
 2. Choose **Connect ChatGPT** or **Connect Claude**. Open the plugin or connector directly where supported. Explain what it can read and change, ask for approval in the tracker, then offer a short, editable prompt.
 3. Paste a trainer's plan, share a photo of a workout diary or ask the assistant to help plan the week. The assistant asks only for missing information and writes the result to the profile.
 4. Return to the app. The week is populated and today's workout is ready. No retyping exercises.

@@ -132,7 +132,7 @@ function Approval({ store }: Pick<Props, 'store'>) {
     {empty && <Text style={styles.hint}>This record is empty. If you expected workouts, wait for sync. To switch accounts, close this request, log out in Settings and log in with the right recovery secret before reconnecting.</Text>}
     <View style={{ gap: 16 }}>
       <Permission icon="edit-3" title="Read and change your entire record">
-        {name === 'Desktop app' ? 'The local app' : name} and Nitka’s connector server can read and edit your profile, goals, coaching notes, plans, sessions and measurements.
+        {name === 'Desktop app' ? 'The local app' : name} and Nitka’s connector server can read and edit your profile, goals, coaching notes, plans, sessions and measurements. Keep medical records out of Nitka and assistant requests.
       </Permission>
       <Permission icon="lock" title="Your recovery secret stays private">
         Nitka shares the fitness record key with its server. Your private settings stay on your devices. Never share your recovery secret with an assistant.
@@ -140,6 +140,10 @@ function Approval({ store }: Pick<Props, 'store'>) {
       <Permission icon="link" title="Access lasts until you disconnect">
         You can stop future access in Settings → Connections. This won’t erase information already shared.
       </Permission>
+      <View style={[styles.row, { flexWrap: 'wrap', gap: 20 }]}>
+        <a href="https://nitka.fit/privacy/" target="_blank" rel="noopener noreferrer" style={{ fontFamily: fonts.body, color: colors.muted }}>Privacy policy</a>
+        <a href="https://nitka.fit/terms/" target="_blank" rel="noopener noreferrer" style={{ fontFamily: fonts.body, color: colors.muted }}>Terms of service</a>
+      </View>
     </View>
     <View style={desktop ? styles.row : { flexGrow: 1, justifyContent: 'flex-end', gap: 8 }}>
       <View style={desktop && styles.grow}>

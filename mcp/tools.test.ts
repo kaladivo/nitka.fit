@@ -60,15 +60,19 @@ const week = {
 const start = { id: 's1', startedAt, plannedActivityId: 'a1' }
 const first = { sessionId: 's1', exercise: 'Bench press', setId: 'set1', reps: 10, kg: 60 }
 
-test('advertises the complete tool set, marks reads and requires OAuth for every tool', async () => {
+test('advertises explicit safety and OAuth annotations for every tool', async () => {
   const { tools } = await request(emptyRecord(), client => client.listTools())
   const reads = ['getFitnessContext', 'getProfile', 'getGoals', 'listNotes', 'getPlan', 'getSessions', 'getMeasurements']
-  const writes = ['updateProfile', 'updateGoals', 'addNote', 'updateNote', 'updatePlan', 'moveActivity',
-    'startSession', 'logSet', 'swapExercise', 'finishSession', 'skipActivity', 'recordMeasurement']
-  assert.deepEqual(tools.map(t => t.name).sort(), [...reads, ...writes].sort())
+  const additions = ['addNote', 'startSession', 'logSet']
+  const changes = ['updateProfile', 'updateGoals', 'updateNote', 'updatePlan', 'moveActivity',
+    'swapExercise', 'finishSession', 'skipActivity', 'recordMeasurement']
+  assert.deepEqual(tools.map(t => t.name).sort(), [...reads, ...additions, ...changes].sort())
   for (const t of tools) {
     assert.deepEqual(t._meta?.securitySchemes, [{ type: 'oauth2', scopes: ['fitness'] }])
-    assert.equal(t.annotations?.readOnlyHint, reads.includes(t.name))
+    assert.equal(t.annotations?.readOnlyHint, reads.includes(t.name), t.name)
+    assert.equal(t.annotations?.destructiveHint, changes.includes(t.name), t.name)
+    assert.equal(t.annotations?.openWorldHint, false, t.name)
+    if (!reads.includes(t.name)) assert.equal(t.annotations?.idempotentHint, true, t.name)
     assert.equal(t.inputSchema.type, 'object')
     assert.doesNotMatch(JSON.stringify(t.inputSchema), /"items":\[/, t.name + ' must use a single array item schema')
   }

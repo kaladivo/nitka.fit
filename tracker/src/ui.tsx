@@ -61,22 +61,23 @@ export function Tap({ children, label, onPress, style, disabled, selected, curre
   </Pressable>
 }
 export function Action({ title, icon, onPress, tone = 'accent', disabled }: {
-  title: string; icon?: IconName; onPress: () => void; tone?: 'accent' | 'dark' | 'outline'; disabled?: boolean
+  title: string; icon?: IconName; onPress: () => void; tone?: 'accent' | 'dark' | 'outline' | 'danger'; disabled?: boolean
 }) {
-  const color = tone === 'dark' ? colors.bg : colors.ink
+  const color = tone === 'dark' || tone === 'danger' ? colors.bg : colors.ink
   return <Tap label={title} onPress={onPress} disabled={disabled}
     style={{ ...styles.row, minHeight: 57, paddingVertical: 13, paddingHorizontal: 16, borderRadius: 13, justifyContent: 'center',
-      backgroundColor: { dark: colors.ink, accent: colors.accent, outline: 'transparent' }[tone],
+      backgroundColor: { danger: colors.warning, dark: colors.ink, accent: colors.accent, outline: 'transparent' }[tone],
       borderColor: colors.line, borderWidth: tone === 'outline' ? 1 : 0 }}>
     {icon && <Icon name={icon} color={color} size={20} />}
     <Text style={[styles.strong, { color, fontSize: 17 }]}>{title}</Text>
   </Tap>
 }
-export function Row({ icon, title, detail, onPress, trailing, selected, expanded }: {
-  icon?: IconName; title: string; detail?: string; onPress: () => void; trailing?: string; selected?: boolean; expanded?: boolean
+export function Row({ icon, title, detail, onPress, trailing, selected, expanded, disabled }: {
+  icon?: IconName; title: string; detail?: string; onPress: () => void; trailing?: string; selected?: boolean; expanded?: boolean; disabled?: boolean
 }) {
   const chevron = expanded === undefined ? 'chevron-right' : expanded ? 'chevron-up' : 'chevron-down'
-  return <Tap onPress={onPress} label={title} selected={selected} expanded={expanded} style={{ ...styles.row, ...styles.rule, minHeight: 60, paddingVertical: 14 }}>
+  return <Tap onPress={onPress} label={title} selected={selected} expanded={expanded} disabled={disabled}
+    style={{ ...styles.row, ...styles.rule, minHeight: 60, paddingVertical: 14 }}>
     {icon && <Icon name={icon} size={20} />}
     <View style={styles.grow}>
       <Text style={styles.strong}>{title}</Text>

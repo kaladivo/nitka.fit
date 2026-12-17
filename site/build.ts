@@ -2,7 +2,7 @@ import { copyFile, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promi
 import { dirname, join, relative } from 'node:path'
 import { createHash } from 'node:crypto'
 import { zipSync, strToU8 } from 'fflate'
-import { docs, home, page, version, viewer } from './pages'
+import { docs, home, notice, page, support, version, viewer } from './pages'
 
 const source = '../protocol'
 const out = 'dist'
@@ -34,6 +34,11 @@ await write('protocol/' + version + '/README.md', index)
 await write('llms.txt', index)
 await write('index.html', home)
 await write('explore/index.html', viewer)
+await write('support/index.html', support)
+for (const slug of ['privacy', 'terms'] as const) {
+  const markdown = await readFile('../legal/' + slug + '.md', 'utf8')
+  await write(slug + '/index.html', notice(slug, markdown))
+}
 
 const mark = (await readFile('../assets/brand/split-protocol.svg', 'utf8')).replaceAll('#181a1b', '#f5f5ee')
 const silhouette = mark.match(/<path.*?\/>/)![0]
@@ -68,7 +73,7 @@ const result = await Bun.build({
 if (!result.success) throw new AggregateError(result.logs, 'Viewer bundle failed')
 
 await write('offline.js', `if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {})`)
-const assets = ['/','/explore/','/style.css','/viewer.js','/offline.js','/split.svg','/mark.svg','/example.zip',
+const assets = ['/','/explore/','/support/','/privacy/','/terms/','/style.css','/viewer.js','/offline.js','/split.svg','/mark.svg','/example.zip',
   '/favicon.svg', ...icons.map(icon => '/' + icon),
   ...Object.keys(fonts).map(font => '/' + font + '.woff2')]
 const hash = createHash('sha256')

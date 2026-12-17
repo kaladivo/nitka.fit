@@ -11,7 +11,7 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const { pathname, origin } = new URL(event.request.url)
   if (origin !== self.location.origin || event.request.method !== 'GET') return
-  const path = pathname === '/explore' ? '/explore/' : pathname
+  const path = ASSETS.includes(pathname + '/') ? pathname + '/' : pathname
   if (ASSETS.includes(path)) {
     event.respondWith(fetch(event.request).catch(() => caches.match(path)))
   }

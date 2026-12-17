@@ -13,8 +13,12 @@ test('all generated pages link to the current source, worked examples and existi
   const paths = readdirSync(output, {recursive: true, encoding: 'utf8'})
   const pages = paths.filter(path => path.endsWith('.html'))
   expect(pages).toContain('spec/index.html')
+  expect(pages).toContain('support/index.html')
   for (const page of pages) {
     const html = readFileSync(join(output, page), 'utf8')
+    expect(html).toContain('href="/support/"')
+    expect(html).toContain('href="/privacy/"')
+    expect(html).toContain('href="/terms/"')
     const policy = page === 'explore/index.html' ? 'wss://evolu.linky.fit wss://evolu.eu.freedomrelay.dev' : "'none'"
     expect(html).toContain(`content="connect-src ${policy}"`)
     const iconLinks = html.matchAll(/<link rel="(?:icon|apple-touch-icon)" href="\/([^?"]+)\?v=\d+"/g)
@@ -32,6 +36,31 @@ test('all generated pages link to the current source, worked examples and existi
     expect(index).toContain('https://nitka.fit/protocol/' + file)
     expect(readFileSync(join(output, 'protocol', file), 'utf8')).toBe(readFileSync(join(import.meta.dir, '../protocol', file), 'utf8'))
   }
+})
+
+test('public notices include all sections, effective dates and contact details, without review notes', () => {
+  for (const slug of ['privacy', 'terms']) {
+    const html = readFileSync(join(output, slug, 'index.html'), 'utf8')
+    const source = readFileSync(join(import.meta.dir, '../legal', slug + '.md'), 'utf8')
+    expect(html).toContain('Effective 17 December 2026')
+    expect(html).toContain('href="mailto:support@qplatby.cz"')
+    expect(html).not.toMatch(/Draft for review|Not in effect|Internal notes/)
+    for (const [, heading] of source.matchAll(/^## (.+)$/gm)) expect(html).toContain(heading + '</h2>')
+    expect(readFileSync(join(output, 'sw.js'), 'utf8')).toContain('"/' + slug + '/"')
+  }
+  expect(existsSync(join(output, 'legal/README.md'))).toBe(false)
+})
+
+test('support is public, works offline and gives users a safe contact route', () => {
+  const support = readFileSync(join(output, 'support/index.html'), 'utf8')
+  expect(support).toContain('Q platby s.r.o.')
+  expect(support).toContain('href="mailto:support@qplatby.cz"')
+  expect(support).toContain('Never send your recovery secret, viewer key')
+  expect(support).toContain('Settings → Delete account')
+  expect(support).toContain('Finish deletion')
+  expect(support).toContain('older versions')
+  expect(support).not.toContain('<form')
+  expect(readFileSync(join(output, 'sw.js'), 'utf8')).toContain('"/support/"')
 })
 
 test('tab icons have a contrasting tile and both desktop sizes are available offline', () => {

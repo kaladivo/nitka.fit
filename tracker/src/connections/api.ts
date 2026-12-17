@@ -51,6 +51,7 @@ export async function decide(store: ProfileStore, consent: Consent, allow: boole
     try {
       await store.setConnections([...store.connections, connection])
     } catch {
+      await revoke(connection).catch(() => {})
       throw new LinkingError('Couldn’t save the connection on this device. Reopen Nitka in your usual browser and start sign-in again.')
     }
   }
@@ -62,8 +63,12 @@ export async function checkStatus({ id, revokeKey }: Connection) {
   return result.status
 }
 
-export async function disconnect(store: ProfileStore, { id, revokeKey }: Connection) {
+export async function revoke({ id, revokeKey }: Connection) {
   const result = await request<{ status: Status }>('disconnect', { id, revokeKey })
   if (result.status !== 'disconnected') throw new Error('Access may still be active')
-  await store.setConnections(store.connections.filter(entry => entry.id !== id))
+}
+
+export async function disconnect(store: ProfileStore, link: Connection) {
+  await revoke(link)
+  await store.setConnections(store.connections.filter(entry => entry.id !== link.id))
 }

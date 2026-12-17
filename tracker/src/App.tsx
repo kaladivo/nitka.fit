@@ -14,7 +14,9 @@ import { useNavigation } from './navigation'
 import Planner from './Planner'
 import Preview from './Preview'
 import RecordBook, { type RecordPage } from './RecordBook'
-import Settings, { Logout, type SettingsPage } from './Settings'
+import { revoke } from './connections/api'
+import { NoticePage, revision, Signup, type Notice } from './Notices'
+import Settings, { DeleteAccount, Logout, type SettingsPage } from './Settings'
 import { Backup, Login, Welcome } from './Account'
 import { offerPasswordSave } from './password'
 
@@ -124,18 +126,21 @@ export default function App() {
 function SignedOut({ busy, error, load, update }: {
   busy: boolean; error?: string; load: (request: ProfileRequest) => Promise<void>; update?: Update
 }) {
-  const [login, nav] = useNavigation(isConsent())
+  const [page, nav] = useNavigation<'welcome' | 'login' | 'signup' | Notice>(isConsent() ? 'login' : 'welcome')
   useEffect(() => {
-    if (!login && !isConsent() && !busy && !error && update) applyUpdate(update)
-  }, [login, busy, error, update])
+    if (page === 'welcome' && !isConsent() && !busy && !error && update) applyUpdate(update)
+  }, [page, busy, error, update])
   useEffect(() => nav.lock(busy), [nav, busy])
-  if (login) return <Login submit={secret => load({ type: 'login', secret })} back={() => {
+  if (page === 'login') return <Login submit={secret => load({ type: 'login', secret })} back={() => {
     if (isConsent()) {
       closeConsent()
-      nav.replace(false)
+      nav.replace('welcome')
     } else nav.back()
   }} />
-  return <Welcome busy={busy} error={error} create={() => load({ type: 'create' })} login={() => nav.push(true)} />
+  if (page === 'terms' || page === 'privacy') return <NoticePage page={page} back={nav.back} />
+  if (page === 'signup') return <Signup back={nav.back} busy={busy} error={error} show={nav.push}
+    create={() => load({ type: 'create', notices: revision })} />
+  return <Welcome busy={busy} create={() => nav.push('signup')} login={() => nav.push('login')} />
 }
 
 function applyUpdate(update: Update) {
@@ -171,7 +176,7 @@ function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
   const [bells] = useState(meditationBells)
   useLayoutEffect(() => bells.sync(all), [bells, all])
   useLayoutEffect(() => () => bells.sync([]), [bells])
-  const root = !screen && !isConsent()
+  const root = !screen && !isConsent() && !store.deleted
   const ongoing = root ? ongoingSessions(all) : []
   const onPlan = root && tab === 'Plan'
   const action = updateAction(update, record.sessions, onPlan && !saving && !error)
@@ -218,6 +223,11 @@ function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
     nav.lock(true)
     try { await store.logout() } finally { nav.lock(false) }
   }
+  async function remove() {
+    if (pending.current) throw new Error('Wait for your last change to save and try again.')
+    nav.lock(true)
+    try { await store.deleteAccount(revoke) } finally { nav.lock(false) }
+  }
   function show(entry: Entry, kind: 'live' | 'preview' = 'preview') {
     if (kind === 'live' && entry.session) bells.open(entry.activity, entry.session)
     const next = { kind, activityId: entry.activity.id, sessionId: entry.session?.id }
@@ -228,6 +238,12 @@ function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
     save({ ...record, sessions: upsert(record.sessions, session) })
   }
   function content() {
+    if (store.deleted || (screen?.kind === 'settings' && screen.page === 'delete')) {
+      return <DeleteAccount back={close} remove={remove} deleted={store.deleted} />
+    }
+    if (screen?.kind === 'settings' && (screen.page === 'terms' || screen.page === 'privacy')) {
+      return <NoticePage page={screen.page} back={close} />
+    }
     if (isConsent()) return <Connections store={store} onClose={() => {
       closeConsent()
       nav.replace({ tab: 'Plan' })

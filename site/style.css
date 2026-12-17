@@ -51,7 +51,7 @@ footer > span {color: var(--ink); margin-right: auto}
 footer .signal {margin-left: .4em}
 
 .hero {display: grid; grid-template-columns: 1fr 1fr; align-items: center; padding: clamp(44px, 4vw, 72px) 0}
-.pitch h1, .feature h2, .viewer h1 {
+.pitch h1, .feature h2, .support h1, .viewer h1 {
   font: 700 clamp(80px, 11vw, 152px)/.86 Barlow, Impact, sans-serif;
   text-transform: uppercase;
   letter-spacing: -.018em;
@@ -80,11 +80,23 @@ footer .signal {margin-left: .4em}
 .feature p:first-child {color: var(--ink)}
 .feature p a, article a:not(.inline, .source a) {text-decoration: underline; text-underline-offset: .22em; text-decoration-color: #878b87; color: var(--ink)}
 .feature p a:hover, article a:hover {text-decoration-color: var(--signal)}
+.support h1 {font-size: clamp(46px, 5.3vw, 78px); line-height: 1; margin-bottom: .45em}
+.support strong {color: var(--ink); font-weight: 600}
+.support details {border-top: 1px solid var(--rule)}
+.support details:last-child {border-bottom: 1px solid var(--rule)}
+.support summary {display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 0; cursor: pointer; font-size: 1.12rem; font-weight: 550}
+.support summary::-webkit-details-marker {display: none}
+.support summary::after {content: ''; width: 8px; height: 8px; border: solid var(--signal); border-width: 0 2px 2px 0; transform: rotate(45deg); flex: none; margin-right: 5px}
+.support details[open] summary::after {transform: rotate(225deg)}
+.support details p {font-size: 1rem}
 .inline {display: inline-flex; gap: 10px; font-weight: 550; margin: 20px 24px 0 0}
 .endpoint {display: block; width: fit-content; background: var(--surface); border: 1px solid var(--rule); border-radius: 4px; padding: 8px 12px; user-select: all; cursor: text; overflow-wrap: anywhere}
 .reference {display: grid; grid-template-columns: minmax(210px, 23%) minmax(0, 1fr); gap: clamp(42px, 6vw, 84px); padding: 60px 0 96px}
 .reference aside {border-right: 1px solid var(--rule); padding-right: 12px}
 aside nav {font-size: .92rem; color: var(--muted); line-height: 1.38}
+@media (min-height: 560px) {
+  aside .sections {position: sticky; top: 32px}
+}
 aside .mono {margin: 0 0 8px; color: var(--quiet)}
 aside nav a {display: block; padding: 6px 6px 6px 0; overflow-wrap: anywhere}
 aside nav a:hover, aside nav [aria-current=page] {color: var(--signal)}

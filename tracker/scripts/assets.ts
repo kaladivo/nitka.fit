@@ -1,5 +1,11 @@
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, cpSync, rmSync } from 'node:fs'
+import { copyFileSync, cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+
+const terms = readFileSync('../legal/terms.md', 'utf8')
+const privacy = readFileSync('../legal/privacy.md', 'utf8')
+const revision = createHash('sha256').update(JSON.stringify([terms, privacy])).digest('hex')
+writeFileSync('src/notices.json', JSON.stringify({ terms, privacy, revision }))
 
 execFileSync('python3', ['../skill/build.py'], { stdio: 'inherit' })
 copyFileSync('../skill/dist/nitka-plugin.zip', 'public/nitka-plugin.zip')

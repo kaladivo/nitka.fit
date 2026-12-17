@@ -14,6 +14,12 @@ If automatic registration is unavailable in ChatGPT, select **User-Defined OAuth
 
 On ChatGPT desktop, open **Settings → MCP servers**. If Nitka is missing, choose **Add server → Streamable HTTP**, enter `https://mcp.nitka.fit/mcp`, save and restart. Choose **Authenticate** and approve on the same computer. Nitka labels loopback connections **Desktop app** because any local process can claim a public client ID. Only approve a sign-in you initiated. The desktop CIMD allows a temporary port on the fixed loopback callback. DCR binds the exact port at registration. Both flows require the same redirect at token exchange and S256 PKCE.
 
+## Tool safety
+
+Every tool acts within the connected fitness record (`openWorldHint: false`). The seven read tools leave it unchanged. Only `addNote`, `startSession` and `logSet` are additive writes. The other nine writes declare `destructiveHint: true` because they can replace data, change a workout or mark an activity skipped. For example, `recordMeasurement` can overwrite an existing reading by ID.
+
+The [tool discovery test](tools.test.ts) checks the flags returned by `tools/list` against each tool’s intended effect. Recheck that list whenever a tool gains a new way to modify a record.
+
 ## Run locally
 
 Use Node 24 and Bun. From the repository root, install each package with its own lockfile.

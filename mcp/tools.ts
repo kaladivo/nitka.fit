@@ -31,16 +31,17 @@ export function registerTools(server: McpServer, record: FitnessRecord): void {
     run: (source: FitnessRecord, args: z.output<z.ZodObject<S>>) => string,
   ) {
     server.registerTool<z.ZodObject, z.ZodObject<S>>(name, {
-      description, inputSchema, _meta: auth, annotations: { readOnlyHint: true, openWorldHint: false },
+      description, inputSchema, _meta: auth, annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     }, args => text(run(record, args)))
   }
 
   function write<S extends z.ZodRawShape>(
-    name: string, description: string, inputSchema: z.ZodObject<S>,
+    name: string, effect: 'append' | 'change', description: string, inputSchema: z.ZodObject<S>,
     run: (draft: FitnessRecord, args: z.output<z.ZodObject<S>>) => string,
   ) {
     server.registerTool<z.ZodObject, z.ZodObject<S>>(name, {
-      description, inputSchema, _meta: auth, annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
+      description, inputSchema, _meta: auth,
+      annotations: { readOnlyHint: false, destructiveHint: effect === 'change', idempotentHint: true, openWorldHint: false },
     }, args => {
       const draft = structuredClone(record)
       const saved = run(draft, args)
@@ -57,7 +58,7 @@ export function registerTools(server: McpServer, record: FitnessRecord): void {
 
   for (const [field, label] of [['profile', 'Profile'], ['goals', 'Goals']] as const) {
     read('get' + label, `Read the current ${field} Markdown.`, z.strictObject({}), source => source[field])
-    write('update' + label, `Replace the ${field} Markdown. Read first and preserve unrelated text.`,
+    write('update' + label, 'change', `Replace the ${field} Markdown. Read first and preserve unrelated text.`,
       z.strictObject({ content }), (draft, args) => {
         draft[field] = args.content
         return field
@@ -66,7 +67,7 @@ export function registerTools(server: McpServer, record: FitnessRecord): void {
 
   read('listNotes', 'Read dated Markdown notes, newest first. Supply id for the original source.',
     range, listNotes)
-  write('addNote', 'Add a dated Markdown note. Choose a unique ID and reuse it for retries.',
+  write('addNote', 'append', 'Add a dated Markdown note. Choose a unique ID and reuse it for retries.',
     z.strictObject({ id, date, content }), (draft, note) => {
       const current = draft.notes.find(n => n.id === note.id)
       if (!current) draft.notes.push(note)
@@ -75,7 +76,7 @@ export function registerTools(server: McpServer, record: FitnessRecord): void {
       }
       return note.id
     })
-  write('updateNote', 'Replace the Markdown of one existing note, optionally correcting its date.',
+  write('updateNote', 'change', 'Replace the Markdown of one existing note, optionally correcting its date.',
     z.strictObject({ id, date: date.optional(), content }), (draft, note) => {
       const current = draft.notes.find(n => n.id === note.id)
       if (!current) throw new Error('Unknown note ID.')
@@ -85,27 +86,27 @@ export function registerTools(server: McpServer, record: FitnessRecord): void {
 
   read('getPlan', 'Read plans by week ID or inclusive activity dates. JSON returns complete matching weeks.',
     view, getPlan)
-  write('updatePlan', 'Patch a plan by ID. New plans need a Monday weekStart. Merge activities by stable ID. New activities need date and activity. Supply the complete exercise list when changing exercises. Only remove unlinked activities using removeActivityIds.',
+  write('updatePlan', 'change', 'Patch a plan by ID. New plans need a Monday weekStart. Merge activities by stable ID. New activities need date and activity. Supply the complete exercise list when changing exercises. Only remove unlinked activities using removeActivityIds.',
     planPatch, updatePlan)
-  write('moveActivity', 'Reschedule one activity by ID, including across weeks. Keeps session links.',
+  write('moveActivity', 'change', 'Reschedule one activity by ID, including across weeks. Keeps session links.',
     z.strictObject({ activityId: id, date }), (draft, args) => moveActivity(draft, args.activityId, args.date))
 
   read('getSessions', 'Read sessions by ID or inclusive local dates. Skips use their planned dates.',
     view, getSessions)
-  write('startSession', 'Start a session with a unique ID and an offset timestamp. Provide plannedActivityId or a spontaneous activity. Reuse the ID on retry.',
+  write('startSession', 'append', 'Start a session with a unique ID and an offset timestamp. Provide plannedActivityId or a spontaneous activity. Reuse the ID on retry.',
     start, createSession)
-  write('logSet', 'Append one actual set to an ongoing session. Use a setId unique within the session, reused on retry. Specify kg or kgPerHand, never both. Use the current exercise name after a swap.',
+  write('logSet', 'append', 'Append one actual set to an ongoing session. Use a setId unique within the session, reused on retry. Specify kg or kgPerHand, never both. Use the current exercise name after a swap.',
     set, logSet)
-  write('swapExercise', 'Switch the first unfinished matching exercise, preserving the plan and logged sets. Choose a unique swapId for each switch and reuse it on retry. Without swapId, identical from/to pairs count as retries.',
+  write('swapExercise', 'change', 'Switch the first unfinished matching exercise, preserving the plan and logged sets. Choose a unique swapId for each switch and reuse it on retry. Without swapId, identical from/to pairs count as retries.',
     swap, swapExercise)
-  write('finishSession', 'Complete a started session, or correct reported results by ID. Omit unknown metrics.',
+  write('finishSession', 'change', 'Complete a started session, or correct reported results by ID. Omit unknown metrics.',
     finish, finishSession)
-  write('skipActivity', 'Skip an unstarted planned activity. Choose a unique session ID and reuse it on retry.',
+  write('skipActivity', 'change', 'Skip an unstarted planned activity. Choose a unique session ID and reuse it on retry.',
     skip, createSession)
 
   read('getMeasurements', 'Read observations by ID, metric or inclusive local dates.',
     view.safeExtend({ metric: z.string().optional() }), getMeasurements)
-  write('recordMeasurement', 'Record an observation with an offset timestamp. Use a new ID per reading. Reuse the ID to retry or correct a reading.',
+  write('recordMeasurement', 'change', 'Record an observation with an offset timestamp. Use a new ID per reading. Reuse the ID to retry or correct a reading.',
     measurement, (draft, reading) => {
       const current = draft.measurements.find(m => m.id === reading.id)
       if (current) Object.assign(current, reading)

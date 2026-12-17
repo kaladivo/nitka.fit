@@ -12,7 +12,8 @@ The recovery secret encodes the master owner secret as Base64URL with a
 version prefix and a four-byte checksum. Older 24-word backups still work.
 Logging out waits for a fresh relay acknowledgment for each owner with data
 before removing the active account locally.
-The master owner syncs the private connection list. A separate writable
+The master owner syncs the private connection list and the signup date and
+revision of the accepted notices. A separate writable
 SharedOwner holds the fitness record. Its secret is derived with SLIP-21 from
 the AppOwner encryption key and the path `["Nitka", "fitness", 1]`. Changing that
 path would open a different record. Only the derived secret goes to the MCP
@@ -30,6 +31,20 @@ A week is one document, as is each logged session. Concurrent changes to the
 same document use Evolu's last-writer-wins ordering. A phone and an assistant
 editing the same workout offline can overwrite one another. Wait for sync
 before switching editors.
+
+## Account deletion
+
+Delete account waits for both relays to sync both owners, even on a new
+device. It revokes known connections before clearing any rows. It writes
+empty payloads, checks the current record and connections after syncing,
+replaces the acceptance receipt with a private deletion marker, then checks
+again before removing the local account. Other devices show Finish deletion
+when the marker arrives. A failed check leaves the device available for retry.
+
+This clears the current view. An old viewer key can still decrypt retained
+history. Only the relay operator can run the relay's `deleteOwner` for each
+owner. Offline replicas may upload changes again, and a relay reset can also
+remove the deletion marker. The recovery secret is still a valid key.
 
 ## Protocol explorer
 
