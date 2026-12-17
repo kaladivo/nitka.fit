@@ -3,6 +3,7 @@ import { Linking, ScrollView, Text, View } from 'react-native'
 import type { Connection, ProfileStore } from '../../shared/types'
 import { AccessPage } from './Account'
 import { downloadPlugin } from './export'
+import { pluginId } from './connections/plugin'
 import { isConsent } from './platform'
 import { Action, colors, Field, fonts, Icon, Mark, Row, styles, Tap, useDesktop } from './ui'
 import {
@@ -204,7 +205,8 @@ function Settings({ store, onClose }: Props) {
         {!!error && <Text accessibilityRole="alert" style={styles.hint}>{error}</Text>}
         <View style={{ gap: desktop ? 16 : 8 }}>
           <Action title="Download ChatGPT plugin" icon="download" onPress={download} />
-          <Text style={styles.detail}>In ChatGPT on the web, upload nitka-plugin.zip in Plugins and install it. In a new chat, ask @Nitka to show your week. When asked to connect, choose Allow ChatGPT in the browser you use for Nitka.</Text>
+          <Text style={styles.detail}>In ChatGPT on the web, choose Plugins → Add ZIP file and install nitka-plugin.zip. In a new chat, ask @Nitka to show your week. When asked to connect, choose Allow ChatGPT in the browser you use for Nitka.</Text>
+          <Text style={styles.detail}>Skill installed but no MCP server? Open Manual setup → Connect ChatGPT below.</Text>
           <Tap label="Open ChatGPT Plugins" onPress={() => launch('ChatGPT')} style={{ ...styles.row, minHeight: 44, gap: 8 }}>
             <Text style={styles.strong}>Open ChatGPT Plugins</Text>
             <Icon name="external-link" size={16} />
@@ -221,6 +223,7 @@ function Settings({ store, onClose }: Props) {
               <Text selectable style={{ color: colors.ink, fontFamily: fonts.mono, fontSize: 14 }}>{service}/mcp</Text>
               <Copy text={service + '/mcp'} label="Copy server URL" />
               <Action icon="external-link" title={'Open ' + name} onPress={() => launch(name)} />
+              {name === 'ChatGPT' && <LinkedPlugin />}
             </View>}
           </View>)}
         </View>
@@ -234,6 +237,34 @@ function Settings({ store, onClose }: Props) {
       </View>
     </View>
   </Sheet>
+}
+
+function LinkedPlugin() {
+  const [input, setInput] = useState('')
+  const [status, setStatus] = useState<'busy' | 'failed' | 'done'>()
+  const id = pluginId(input)
+  async function download() {
+    if (!id || status === 'busy') return
+    setStatus('busy')
+    try {
+      await downloadPlugin(id)
+      setInput('')
+      setStatus('done')
+    } catch {
+      setStatus('failed')
+    }
+  }
+  return <View style={{ gap: 10, paddingTop: 12 }}>
+    <Text style={styles.strong}>Optional · Link the Nitka skill</Text>
+    <Text style={styles.detail}>Open your new Nitka connection in ChatGPT Plugins. Paste its browser URL or the plugin_asdk_app_… ID here. Your browser adds the ID to the ZIP locally. Never paste your recovery secret.</Text>
+    <Field label="ChatGPT plugin URL or ID" autoCapitalize="none" autoComplete="off" autoCorrect={false} spellCheck={false}
+      value={input} editable={status !== 'busy'} onChangeText={value => { setInput(value); setStatus(undefined) }} />
+    {!!input.trim() && !id && <Text accessibilityRole="alert" style={styles.hint}>Use the chatgpt.com/plugins URL with one plugin_asdk_app_… ID, or paste just the ID.</Text>}
+    <Action title={status === 'busy' ? 'Preparing ZIP…' : 'Download linked plugin'} tone="outline" icon="download"
+      disabled={!id || status === 'busy'} onPress={download} />
+    {status === 'failed' && <Text accessibilityRole="alert" style={styles.hint}>Couldn’t prepare the ZIP. Check your connection and try again.</Text>}
+    {status === 'done' && <Text accessibilityLiveRegion="polite" style={styles.detail}>In ChatGPT Plugins, choose Add ZIP file and install nitka-linked-plugin.zip. Try @Nitka in a new chat.</Text>}
+  </View>
 }
 
 function ConnectionRow({ link, disconnecting, remove }: {
