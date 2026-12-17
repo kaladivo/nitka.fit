@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Text, View } from 'react-native'
-import type { Activity, FitnessRecord, ProfileStore, Session } from '../../shared/types'
+import type { Activity, FitnessRecord, ProfileRequest, ProfileStore, Session } from '../../shared/types'
 import { Action, colors, fonts, Icon, Mark, styles, Tap } from './ui'
 import { type Entry, entries, id, schedule, timestamp, upsert, ymd } from './record'
 import { closeConsent, isConsent, open, startOffline } from './platform'
@@ -11,48 +11,95 @@ import Live from './Live'
 import Planner from './Planner'
 import Preview from './Preview'
 import RecordBook from './RecordBook'
-import Settings, { Restore } from './Settings'
+import Settings from './Settings'
+import { Backup, Login, Welcome, offerPasswordSave } from './Account'
 
 const tabs = [['Plan', 'calendar'], ['Record', 'book-open'], ['Settings', 'settings']] as const
 type Tab = typeof tabs[number][0]
-type Screen = { kind: 'restore' | 'connections' } | { kind: 'plan'; initial?: Activity }
+type Screen = { kind: 'backup' | 'connections' } | { kind: 'plan'; initial?: Activity }
   | { kind: 'preview' | 'live'; activityId: string; sessionId?: string }
 
+type AccountState =
+  | { page: 'loading' | 'unavailable' | 'login' }
+  | { page: 'welcome'; error?: string }
+  | { page: 'tracker'; store: ProfileStore }
+
 export default function App() {
-  const [store, setStore] = useState<ProfileStore>()
-  const [error, setError] = useState(false)
+  const [account, setAccount] = useState<AccountState>({ page: 'loading' })
+  const [busy, setBusy] = useState(false)
   const [offlineError, setOfflineError] = useState(false)
   const [update, setUpdate] = useState<Update>()
-  function load() {
-    setError(false)
-    open().then(setStore).catch(() => setError(true))
+  const store = 'store' in account ? account.store : undefined
+
+  async function load(request?: ProfileRequest) {
+    setBusy(true)
+    try {
+      const current = await open(request)
+      if (!current) {
+        setAccount({ page: isConsent() ? 'login' : 'welcome' })
+        return
+      }
+      setAccount({ page: 'tracker', store: current })
+      if (request?.type === 'create') void offerPasswordSave(current)
+    } catch (error) {
+      if (request?.type === 'login') throw error
+      if (request) setAccount({ page: 'welcome', error: error instanceof Error ? error.message : 'Couldn’t create an account. Please try again.' })
+      else setAccount({ page: 'unavailable' })
+    } finally {
+      setBusy(false)
+    }
   }
+
   useEffect(() => {
-    load()
+    void load()
     return startOffline(setUpdate, () => setOfflineError(true))
   }, [])
-  async function restore(phrase: string) {
-    await store?.close()
-    try {
-      setStore(await open(phrase))
-    } catch (e) {
-      try { setStore(await open()) }
-      catch { setStore(undefined); setError(true) }
-      throw e
+
+  useEffect(() => {
+    if (!store) return
+    const unsubscribe = store.onLogout(() => {
+      if (isConsent()) closeConsent()
+      setAccount({ page: 'welcome' })
+    })
+    return () => {
+      unsubscribe()
+      void store.close()
+    }
+  }, [store])
+
+  useEffect(() => {
+    if (account.page === 'welcome' && !busy && update) applyUpdate(update)
+  }, [account.page, busy, update])
+
+  function content() {
+    switch (account.page) {
+      case 'welcome':
+        return <Welcome busy={busy} error={account.error} create={() => load({ type: 'create' })}
+          login={() => setAccount({ page: 'login' })} />
+      case 'login':
+        return <Login submit={secret => load({ type: 'login', secret })} back={() => setAccount({ page: 'welcome' })} />
+      case 'tracker':
+        return <Tracker key={account.store.accountId} store={account.store} update={update} />
+      default:
+        return <View style={[styles.page, { alignItems: 'center', justifyContent: 'center' }]}>
+          <Mark size={87} />
+          {account.page === 'unavailable' ? <>
+            <Text style={styles.heading}>Can’t open Nitka</Text>
+            <Text style={styles.body}>Make sure your browser allows storage. Keep your site data until you’ve backed up your recovery secret.</Text>
+            <Action title="Try again" disabled={busy} onPress={() => load()} />
+          </> : <Text style={styles.label}>Opening Nitka…</Text>}
+        </View>
     }
   }
   return <View style={{ flex: 1, width: '100%', maxWidth: 580, marginHorizontal: 'auto', backgroundColor: colors.bg }}>
-    {offlineError && <Text style={[styles.hint, {padding: 10}]}>Couldn’t install offline support. Reopen Nitka while online to try again.</Text>}
-    {store ? <Tracker store={store} restore={restore} update={update} /> :
-      <View style={[styles.page, { alignItems: 'center', justifyContent: 'center' }]}>
-        <Mark size={87} />
-        {error ? <>
-          <Text style={styles.heading}>Can’t open this profile</Text>
-          <Text style={styles.body}>Make sure this browser allows storage, then try again outside private browsing. Keep your site data until you’ve backed up your phrase.</Text>
-          <Action title="Try again" onPress={load} />
-        </> : <Text style={styles.label}>Opening Nitka…</Text>}
-      </View>}
+    {offlineError && <Text accessibilityRole="alert" style={[styles.hint, {padding: 10}]}>Couldn’t install offline support. Reopen Nitka while online to try again.</Text>}
+    {content()}
   </View>
+}
+
+function applyUpdate(update: Update) {
+  if (update === 'reload') window.location.reload()
+  else update.postMessage('SKIP_WAITING')
 }
 
 function UpdateBanner() {
@@ -69,7 +116,8 @@ function UpdateBanner() {
   </View>
 }
 
-function Tracker({ store, restore, update }: { store: ProfileStore; restore: (phrase: string) => Promise<void>; update?: Update }) {
+function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
+  const [loggingOut, setLoggingOut] = useState(false)
   const [record, setRecord] = useState(() => store.snapshot())
   const pending = useRef(0)
   const [saving, setSaving] = useState(false)
@@ -82,8 +130,7 @@ function Tracker({ store, restore, update }: { store: ProfileStore; restore: (ph
   const action = updateAction(update, record.sessions, onPlan && !saving && !error)
   useEffect(() => {
     if (!action || action === 'defer' || pending.current) return
-    if (action === 'reload') window.location.reload()
-    else action.postMessage('SKIP_WAITING')
+    applyUpdate(action)
   }, [action])
 
   useEffect(() => {
@@ -112,7 +159,12 @@ function Tracker({ store, restore, update }: { store: ProfileStore; restore: (ph
 
   const close = () => setScreen(undefined)
   const connect = () => setScreen({ kind: 'connections' })
-  const recover = () => setScreen({ kind: 'restore' })
+  async function logout() {
+    if (pending.current || error) throw new Error('Check your latest changes are saved before logging out.')
+    setLoggingOut(true)
+    try { await store.logout() }
+    finally { setLoggingOut(false) }
+  }
   function show(entry: Entry, kind: 'live' | 'preview' = 'preview') {
     setScreen({kind, activityId: entry.activity.id, sessionId: entry.session?.id})
   }
@@ -120,12 +172,7 @@ function Tracker({ store, restore, update }: { store: ProfileStore; restore: (ph
     save({ ...record, sessions: upsert(record.sessions, session) })
   }
   function content() {
-    if (screen?.kind === 'restore') return <Restore back={close} restore={async phrase => {
-      await restore(phrase)
-      select(ymd())
-      setTab('Plan')
-      close()
-    }} />
+    if (screen?.kind === 'backup') return <Backup store={store} done={close} />
     if (screen?.kind === 'connections') return <Connections store={store} onClose={() => {
       if (isConsent()) closeConsent()
       close()
@@ -165,12 +212,12 @@ function Tracker({ store, restore, update }: { store: ProfileStore; restore: (ph
         }} />
     }
     if (tab === 'Record') return <RecordBook record={record} entries={all} save={save} open={show} />
-    if (tab === 'Settings') return <Settings store={store} record={record} connect={connect} restore={recover} />
+    if (tab === 'Settings') return <Settings store={store} record={record} connect={connect} backup={() => setScreen({ kind: 'backup' })} logout={logout} />
     return <Week record={record} entries={all} date={date} select={select} add={value => {
       select(value)
       setScreen({kind: 'plan'})
     }}
-      open={item => show(item, item.session?.status === 'in_progress' ? 'live' : 'preview')} connect={connect} restore={recover} />
+      open={item => show(item, item.session?.status === 'in_progress' ? 'live' : 'preview')} connect={connect} />
   }
 
   return <>

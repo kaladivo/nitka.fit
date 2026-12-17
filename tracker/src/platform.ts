@@ -1,9 +1,9 @@
-import type { ProfileStore } from '../../shared/types'
+import type { ProfileRequest, ProfileStore } from '../../shared/types'
 import { watchUpdates, type Update } from './updates'
 
 declare global {
   interface Window {
-    loadNitka(): Promise<{ openProfile: (phrase?: string) => Promise<ProfileStore> }>
+    loadNitka(): Promise<{ openProfile: (request?: ProfileRequest) => Promise<ProfileStore | null> }>
   }
 }
 
@@ -12,9 +12,12 @@ export function startOffline(ready: (update: Update) => void, failed: () => void
     return watchUpdates(navigator.serviceWorker, document, window, ready, failed)
   }
 }
-export async function open(phrase?: string) {
-  const { openProfile } = await window.loadNitka()
-  return openProfile(phrase)
+export async function open(request?: ProfileRequest) {
+  const { openProfile } = await window.loadNitka().catch(() => {
+    throw new Error('Couldn’t open Nitka. Reconnect and try again.')
+  })
+  return openProfile(request)
 }
+
 export const isConsent = () => window.location.pathname === '/connect'
 export const closeConsent = () => window.history.replaceState(null, '', '/')

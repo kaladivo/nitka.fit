@@ -24,10 +24,10 @@ async function fixture(t: TestContext, run?: typeof withRecord) {
   const path = join(dir, 'connections.sqlite')
   const record = emptyRecord()
   const store: ProfileStore & { connections: Connection[] } = {
-    secret: randomKey(), viewerKey: randomKey(), phrase: randomKey(), connections: [],
+    secret: randomKey(), viewerKey: randomKey(), recoverySecret: randomKey(), accountId: randomKey(), connections: [],
     async setConnections(links) { store.connections = links },
     subscribe() { return () => {} }, snapshot: () => record,
-    async save() {}, async close() {},
+    async save() {}, async close() {}, async logout() {}, onLogout() { return () => {} },
   }
   const memory: typeof withRecord = async (secret, callback) => {
     assert.ok(secret === store.secret)
@@ -59,7 +59,7 @@ async function fixture(t: TestContext, run?: typeof withRecord) {
   t.mock.method(globalThis, 'fetch', (input: string, init: RequestInit) => {
     assert.equal(init.credentials, 'include')
     assert.equal(init.redirect, 'error')
-    assert.ok(!String(init.body).includes(store.phrase))
+    assert.ok(!String(init.body).includes(store.recoverySecret))
     return request(input, { ...init, headers: { ...init.headers, cookie, origin: tracker } })
   })
 

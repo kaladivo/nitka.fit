@@ -25,7 +25,7 @@ function Logout({ back, backup, logout }: AccountActions & { back: () => void })
     <Text style={styles.body}>Logging out removes your account and data from this device only. Your encrypted record stays on the relays. Connected assistants keep their access.</Text>
     <Text style={styles.body}>You’ll need your recovery secret to log in again. Never share it with an assistant.</Text>
     <Action title="View recovery secret" icon="key" tone="outline" onPress={backup} disabled={busy} />
-    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: saved, disabled: busy }}
+    <Pressable accessibilityRole="checkbox" aria-checked={saved} accessibilityState={{ disabled: busy }}
       disabled={busy} onPress={() => setSaved(!saved)} style={[styles.row, { minHeight: 44 }]}>
       <Icon name={saved ? 'check-square' : 'square'} />
       <Text style={[styles.strong, styles.grow]}>I’ve saved my recovery secret</Text>
