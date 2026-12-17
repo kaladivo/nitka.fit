@@ -100,7 +100,7 @@ def choose(selected=False):
 
 
 def setup(install):
-    image = screen(3, 'INSTALL IF PROMPTED' if install else 'SIGN IN IF ASKED', 'chatgpt.com/plugins')
+    image = screen(3, 'INSTALL IF PROMPTED' if install else 'CONNECT IF ASKED', 'chatgpt.com/plugins')
     logo(94, 371, 125, app=True)
     text(254, 331, 'Nitka', 60, 650)
     text(254, 406, 'Plan and log your training', 42, 450, muted)
@@ -118,12 +118,14 @@ def approve():
 
 
 def connected():
-    image = screen(4, 'YOU’RE CONNECTED')
-    logo(93, 338)
-    text(209, 330, 'CONNECTIONS', 74, face='title')
-    icon(146, 513, 'check-circle', 88, '#23744D')
-    text(231, 474, 'ChatGPT', 57)
-    text(232, 549, 'Connected', 45, 500, muted)
+    image = screen(4, 'BACK IN CHATGPT', 'chatgpt.com')
+    logo(94, 371, 125, app=True)
+    text(254, 331, 'Nitka', 60, 650)
+    icon(278, 411, 'check-circle', 48, '#23744D')
+    text(320, 406, 'Connected', 44, 500, muted)
+    draw.rounded_rectangle((94, 485, 864, 601), 58, stone)
+    text(144, 539, 'Help me plan my week', 45, 450)
+    icon(793, 544, 'arrow-up-circle', 70)
     return image
 
 
