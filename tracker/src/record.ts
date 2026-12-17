@@ -1,4 +1,5 @@
 import { monday, shift } from '../../shared/dates'
+import { running } from './live/model'
 import type { Activity, FitnessRecord, LoggedSet, Plan, Session } from '../../shared/types'
 
 const pad = (n: number) => String(Math.abs(n)).padStart(2, '0')
@@ -72,6 +73,13 @@ export function setText(set: LoggedSet) {
 }
 
 export type Entry = { activity: Activity; session?: Session; date: string }
+export type OngoingEntry = Entry & { session: Session }
+export function ongoingSessions(items: Entry[]) {
+  return items.filter((item): item is OngoingEntry => item.session?.status === 'in_progress')
+    .sort((a, b) => Number(running(b.session)) - Number(running(a.session)) ||
+      Date.parse(b.session.startedAt!) - Date.parse(a.session.startedAt!))
+}
+
 export function entries(record: FitnessRecord): Entry[] {
   const activities = record.plans.flatMap(plan => plan.activities)
   const linked = new Map<string | undefined, Session[]>()

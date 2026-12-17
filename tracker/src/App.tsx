@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { Text, View } from 'react-native'
 import type { Activity, FitnessRecord, ProfileRequest, ProfileStore, Session } from '../../shared/types'
 import { Action, colors, fonts, Icon, Mark, styles, Tap, useDesktop } from './ui'
-import { type Entry, entries, id, schedule, timestamp, upsert, ymd } from './record'
+import { type Entry, entries, id, ongoingSessions, schedule, timestamp, upsert, ymd } from './record'
 import { closeConsent, isConsent, open, startOffline } from './platform'
 import { updateAction, type Update } from './updates'
 import Connections from './Connections'
 import Week from './Week'
+import SessionBanner from './SessionBanner'
 import Live from './Live'
 import Planner from './Planner'
 import Preview from './Preview'
@@ -19,7 +20,7 @@ const tabs = [['Plan', 'calendar'], ['Record', 'book-open'], ['Settings', 'setti
 type Tab = typeof tabs[number][0]
 type Screen = { kind: 'connections' | 'logout' } | { kind: 'backup'; fromLogout?: boolean } | { kind: 'plan'; initial?: Activity }
   | { kind: 'record'; page: RecordPage } | { kind: 'settings'; page: SettingsPage }
-  | { kind: 'preview' | 'live'; activityId: string; sessionId?: string }
+  | { kind: 'preview' | 'live'; activityId: string; sessionId?: string; fromHistory?: boolean }
 
 type AccountState =
   | { page: 'loading' | 'login' }
@@ -155,6 +156,7 @@ function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
   const [date, select] = useState(() => ymd())
   const [screen, setScreen] = useState<Screen | undefined>(() => isConsent() ? { kind: 'connections' } : undefined)
   const all = entries(record)
+  const ongoing = screen ? [] : ongoingSessions(all)
   const onPlan = !screen && tab === 'Plan'
   const action = updateAction(update, record.sessions, onPlan && !saving && !error)
   useEffect(() => {
@@ -194,7 +196,8 @@ function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
     await store.logout()
   }
   function show(entry: Entry, kind: 'live' | 'preview' = 'preview') {
-    setScreen({kind, activityId: entry.activity.id, sessionId: entry.session?.id})
+    const fromHistory = screen?.kind === 'record' || (screen?.kind === 'preview' && screen.fromHistory)
+    setScreen({ kind, activityId: entry.activity.id, sessionId: entry.session?.id, fromHistory })
   }
   function saveSession(session: Session) {
     save({ ...record, sessions: upsert(record.sessions, session) })
@@ -215,7 +218,7 @@ function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
         close()
       }} />
     if (screen?.kind === 'live' || screen?.kind === 'preview') {
-      const back = tab === 'Record' ? () => recordPage({ kind: 'sessions' }) : close
+      const back = screen.fromHistory ? () => recordPage({ kind: 'sessions' }) : close
       const current = all.find(entry => screen.sessionId ? entry.session?.id === screen.sessionId : entry.activity.id === screen.activityId)
       if (!current) return <View style={[styles.page, desktop && styles.desktopPage, desktop && { maxWidth: 580 }]}>
         <Text style={styles.body}>This session is no longer available.</Text>
@@ -284,6 +287,7 @@ function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
         <Icon name="x" />
       </Tap>}
       {content()}
+      {ongoing.length > 0 && <SessionBanner sessions={ongoing} open={item => show(item, 'live')} />}
     </View>
     {!desktop && !screen && <View accessibilityRole="navigation" style={{ ...styles.row, gap: 0, borderTopColor: colors.line, borderTopWidth: 1 }}>
       {tabs.map(([name, icon]) => {

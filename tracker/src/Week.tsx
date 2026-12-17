@@ -1,36 +1,23 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { ScrollView, Text, useWindowDimensions, View } from 'react-native'
 import { monday, shift } from '../../shared/dates'
-import type { FitnessRecord, Session } from '../../shared/types'
+import type { FitnessRecord } from '../../shared/types'
 import Calendar from './Calendar'
 import { Scale } from './live/Frame'
-import { clock, running, seconds } from './live/model'
+import { running } from './live/model'
 import { actual, dateText, type Entry, nameOf, statuses, target, ymd } from './record'
 import { Action, colors, fonts, Icon, Mark, styles, Tap, useDesktop } from './ui'
 
 const shortDate = (date: string) => dateText(date, { day: 'numeric', month: 'short' })
 const dayNumber = (date: string) => Number(date.slice(-2))
 
-function LiveDetail({ session }: { session: Session }) {
-  const [now, setNow] = useState(Date.now)
-  const active = running(session)
-  useEffect(() => {
-    if (!active) return
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [active])
-  const measures = actual(session)
-  return <Text style={{ ...styles.detail, fontSize: 13, lineHeight: 18, color: colors.warning, fontVariant: ['tabular-nums'] }}>
-    {[active ? 'Live' : 'Paused', clock(seconds(session, now)), measures].filter(Boolean).join(' · ')}
-  </Text>
-}
-
 function SessionLine({ item, onOpen, desktop }: { item: Entry; onOpen: () => void; desktop: boolean }) {
   const split = useWindowDimensions().width >= 1180
   const { activity, session } = item
   const status = session?.status
   const name = nameOf(activity)
-  const label = status ? statuses[status] : 'Planned'
+  const live = session?.status === 'in_progress'
+  const label = live ? (running(session) ? 'Live' : 'Paused') : status ? statuses[status] : 'Planned'
   const detail = session ? [label, actual(session)].filter(Boolean).join(' · ') : target(activity) || label
   return <Tap label={[name, label, dateText(item.date)].join(', ')} onPress={onOpen}
     style={{ ...styles.row, minHeight: 47, gap: 7, paddingVertical: 4,
@@ -39,11 +26,10 @@ function SessionLine({ item, onOpen, desktop }: { item: Entry; onOpen: () => voi
       <Text style={[styles.strong, { lineHeight: 20 }, status === 'skipped' && { color: colors.muted, textDecorationLine: 'line-through' }]}>
         {name}
       </Text>
-      {session?.status === 'in_progress' ? <LiveDetail session={session} /> :
-        <Text style={[styles.detail, { fontSize: 13, lineHeight: 18 }]}>{detail}</Text>}
+      <Text style={[styles.detail, { fontSize: 13, lineHeight: 18 }, live && { color: colors.warning }]}>{detail}</Text>
     </View>
-    <Icon name={status === 'in_progress' ? 'play-circle' : 'chevron-right'} size={17}
-      color={status === 'in_progress' ? colors.accent : colors.muted} />
+    <Icon name={live ? 'play-circle' : 'chevron-right'} size={17}
+      color={live ? colors.accent : colors.muted} />
   </Tap>
 }
 
@@ -88,7 +74,6 @@ export default function Week({ record, entries, date, select, add, open, connect
   const start = monday(date)
   const end = shift(start, 6)
   const from = start.slice(0, 7) === end.slice(0, 7) ? dayNumber(start) : shortDate(start)
-  const live = entries.filter(item => item.session?.status === 'in_progress' && (item.date < start || item.date > end))
   const week = record.plans.find(p => p.weekStart === start)
   const days = Array.from({ length: 7 }, (_, index) => shift(start, index))
   const current = start === monday(today)
@@ -101,9 +86,6 @@ export default function Week({ record, entries, date, select, add, open, connect
     </Tap>)}
   </View>
   const agenda = <>
-    {live.map(item => <View key={item.session!.id} style={{ paddingVertical: 8 }}>
-      <Action title={'Resume ' + nameOf(item.activity)} icon="play" tone="dark" onPress={() => open(item)} />
-    </View>)}
     {!!(week?.title || week?.focus || week?.notes) && <View style={{ ...styles.rule, gap: 5, paddingVertical: 12 }}>
       {!!week.title && <Text style={styles.strong}>{week.title}</Text>}
       {!!week.focus && <Text style={styles.body}>{week.focus}</Text>}

@@ -4,7 +4,7 @@ import { strFromU8, unzipSync } from 'fflate'
 import { emptyRecord, type Activity } from '../../shared/types'
 import { parseFiles, validateRecord } from '../../shared/validate'
 import { archive } from './export'
-import { actual, entries, schedule, timestamp, upsert } from './record'
+import { actual, entries, ongoingSessions, schedule, timestamp, upsert } from './record'
 
 const item: Activity = { id: 'a', activity: 'meditation', date: '2026-12-27', targetMinutes: 20 }
 
@@ -72,4 +72,21 @@ test('latest readings keep each metric and unit distinct and compare instants ac
   expect(latestMeasurements(readings).map(r => r.id)).toEqual(['newer', 'other-metric', 'other-unit'])
   expect([...readings].sort(measurementOrder)[0].id).toBe('older')
   expect(readings).toHaveLength(4)
+})
+
+test('the banner includes only open sessions across weeks and prioritizes running timers', () => {
+  const base = { version: 1 as const, activity: 'run', status: 'in_progress' as const }
+  const paused = { ...base, id: 'paused', startedAt: '2026-12-27T12:00:00Z', nitkaLive: { since: null } }
+  const record = emptyRecord()
+  record.plans = schedule([], item)
+  record.sessions = [
+    paused,
+    { ...base, id: 'done', status: 'completed', startedAt: '2026-12-27T10:00:00Z' },
+    { ...base, id: 'old', startedAt: '2026-12-15T08:30:00+02:00' },
+    { ...base, id: 'new', startedAt: '2026-12-15T07:00:00Z' },
+    { ...base, id: 'skip', status: 'skipped' },
+  ]
+  expect(ongoingSessions(entries(record)).map(x => x.session.id)).toEqual(['new', 'old', 'paused'])
+  record.sessions = [{ ...paused, status: 'completed' }]
+  expect(ongoingSessions(entries(record))).toEqual([])
 })
