@@ -1,11 +1,10 @@
 import type { Activity, Exercise, LoggedSet, Session } from '../../../shared/types'
 
-type Result = NonNullable<Session['exercises']>[number] & { nitkaSlot?: string }
+type Result = NonNullable<Session['exercises']>[number] & { nitkaSlot?: string; replaces?: string }
 type LiveState = {
   since?: number | null
   remainderMs?: number
   restEnd?: number
-  swaps?: { slot: string; name: string }[]
   added?: Exercise[]
 }
 
@@ -61,12 +60,16 @@ export function steps(activity: Activity, session: LiveSession): Step[] {
     const index = seen.get(name) ?? 0
     seen.set(name, index + 1)
     const slot = JSON.stringify([name, index])
-    const swap = session.nitkaLive?.swaps?.find(item => item.slot === slot)
-    const done = (session.exercises ?? []).reduce((count, result: Result) => {
-      const match = result.nitkaSlot ? result.nitkaSlot === slot : index === 0 && key(result.name) === name
-      return match ? count + result.sets.filter(working).length : count
-    }, 0)
-    return { ...exercise, planned: exercise.name, name: swap?.name ?? exercise.name, slot, done }
+    let current = exercise.name
+    let done = 0
+    for (const result of session.exercises ?? []) {
+      const { nitkaSlot, replaces } = result as Result
+      const matches = [name, key(current)].includes(key(replaces || result.name))
+      if (nitkaSlot ? nitkaSlot !== slot : index !== 0 || !matches) continue
+      done += result.sets.filter(working).length
+      if (replaces) current = result.name
+    }
+    return { ...exercise, planned: exercise.name, name: current, slot, done }
   })
 }
 
@@ -77,15 +80,14 @@ export function nextStep(list: Step[]) {
 }
 
 export function swap(session: LiveSession, step: Step, name: string) {
-  const swaps = (session.nitkaLive?.swaps ?? []).filter(item => item.slot !== step.slot)
-  if (name !== step.planned) swaps.push({ slot: step.slot, name })
-  return update(session, {}, { swaps })
+  const replacement: Result = { name, replaces: step.name, nitkaSlot: step.slot, sets: [] }
+  return update(session, { exercises: [...session.exercises ?? [], replacement] })
 }
 
 export function logSet(session: LiveSession, list: Step[], step: Step, set: LoggedSet, now = Date.now()) {
   const exercises: Result[] = [...session.exercises ?? []]
   const last = exercises.at(-1)
-  if (last?.nitkaSlot === step.slot && last.name === step.name) {
+  if (last?.name === step.name && (!last.nitkaSlot || last.nitkaSlot === step.slot)) {
     exercises[exercises.length - 1] = { ...last, sets: [...last.sets, set] }
   } else {
     exercises.push({ name: step.name, nitkaSlot: step.slot, sets: [set] })

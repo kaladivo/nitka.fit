@@ -32,7 +32,7 @@ test('warm-ups stay separate, swaps preserve the plan and all previous sets', ()
   expect(steps(activity, warm)[0].done).toBe(0)
   const work = logSet(warm, list, list[0], { reps: 10, kg: 60 })
   const changed = swap(work, list[0], 'DB press')
-  expect(changed.exercises).toEqual(work.exercises)
+  expect(changed.exercises?.[0]).toEqual(work.exercises?.[0])
   const after = steps(activity, changed)
   expect(after[0]).toMatchObject({ name: 'DB press', done: 1, sets: 2 })
   const final = logSet(changed, after, after[0], { reps: 9, kgPerHand: 20 })
@@ -40,7 +40,7 @@ test('warm-ups stay separate, swaps preserve the plan and all previous sets', ()
   const complete = update(final, { status: 'completed' })
   expect(complete.exercises).toEqual([
     { name: 'Bench press', sets: [{ reps: 5, kg: 20, isWarmup: true }, { reps: 10, kg: 60 }] },
-    { name: 'DB press', sets: [{ reps: 9, kgPerHand: 20 }] },
+    { name: 'DB press', replaces: 'Bench press', sets: [{ reps: 9, kgPerHand: 20 }] },
   ])
   expect(previousSets([complete], 'bench PRESS')).toEqual([{ reps: 10, kg: 60 }])
   expect(activity.exercises?.[0].name).toBe('Bench press')
@@ -64,4 +64,12 @@ test('long durations, decimal commas and invalid input', () => {
   expect(clock(3605)).toBe('1:00:05')
   expect(numeric('42,5')).toBe(42.5)
   for (const input of ['1.5', '12kg', '', '-1', 'Infinity']) expect(numeric(input, true)).toBeNaN()
+})
+
+test('an assistant swap and set advance the active exercise', () => {
+  const assistant = { ...session, exercises: [
+    { name: 'Bench press', sets: [{ reps: 10 }] },
+    { name: 'Dumbbells', replaces: 'Bench press', sets: [] },
+  ] }
+  expect(steps(activity, assistant)[0]).toMatchObject({ name: 'Dumbbells', done: 1 })
 })
