@@ -209,17 +209,23 @@ function history(record: FitnessRecord, from: string, through: string) {
   return lines.join('\n') || none
 }
 
-function latest(readings: Measurement[], date: string) {
+export function measurementOrder(a: Measurement, b: Measurement) {
+  return Date.parse(a.measuredAt) - Date.parse(b.measuredAt) || compare(a.id, b.id)
+}
+
+export function latestMeasurements(readings: Measurement[], date?: string) {
   const groups = new Map<string, Measurement>()
-  const byTime = (a: Measurement, b: Measurement) =>
-    Date.parse(a.measuredAt) - Date.parse(b.measuredAt) || compare(a.id, b.id)
   for (const reading of readings) {
-    if (reading.measuredAt.slice(0, 10) > date) continue
+    if (date && reading.measuredAt.slice(0, 10) > date) continue
     const key = JSON.stringify([reading.metric, reading.unit])
     const previous = groups.get(key)
-    if (!previous || byTime(reading, previous) > 0) groups.set(key, reading)
+    if (!previous || measurementOrder(reading, previous) > 0) groups.set(key, reading)
   }
-  return [...groups.values()].sort(byTime).map(r => '- ' + join(label(r.metric), r.value + ' ' + inline(r.unit),
+  return [...groups.values()].sort(measurementOrder)
+}
+
+function latest(readings: Measurement[], date: string) {
+  return latestMeasurements(readings, date).map(r => '- ' + join(label(r.metric), r.value + ' ' + inline(r.unit),
     r.measuredAt.slice(0, 10) + ' ' + id(r.id))).join('\n') || none
 }
 

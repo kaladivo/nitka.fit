@@ -10,7 +10,7 @@ import Week from './Week'
 import Live from './Live'
 import Planner from './Planner'
 import Preview from './Preview'
-import RecordBook, { type Editor } from './RecordBook'
+import RecordBook, { type RecordPage } from './RecordBook'
 import Settings, { Logout, type SettingsPage } from './Settings'
 import { Backup, Login, Welcome } from './Account'
 import { offerPasswordSave } from './password'
@@ -18,7 +18,7 @@ import { offerPasswordSave } from './password'
 const tabs = [['Plan', 'calendar'], ['Record', 'book-open'], ['Settings', 'settings']] as const
 type Tab = typeof tabs[number][0]
 type Screen = { kind: 'connections' | 'logout' } | { kind: 'backup'; fromLogout?: boolean } | { kind: 'plan'; initial?: Activity }
-  | { kind: 'record'; editor: Editor } | { kind: 'settings'; page: SettingsPage }
+  | { kind: 'record'; page: RecordPage } | { kind: 'settings'; page: SettingsPage }
   | { kind: 'preview' | 'live'; activityId: string; sessionId?: string }
 
 type AccountState =
@@ -187,6 +187,7 @@ function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
   }
 
   const close = () => setScreen(undefined)
+  const recordPage = (page?: RecordPage) => setScreen(page ? { kind: 'record', page } : undefined)
   const connect = () => setScreen({ kind: 'connections' })
   async function logout() {
     if (pending.current || error) throw new Error('Check your latest changes are saved before logging out.')
@@ -214,15 +215,16 @@ function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
         close()
       }} />
     if (screen?.kind === 'live' || screen?.kind === 'preview') {
+      const back = tab === 'Record' ? () => recordPage({ kind: 'sessions' }) : close
       const current = all.find(entry => screen.sessionId ? entry.session?.id === screen.sessionId : entry.activity.id === screen.activityId)
       if (!current) return <View style={[styles.page, desktop && styles.desktopPage, desktop && { maxWidth: 580 }]}>
         <Text style={styles.body}>This session is no longer available.</Text>
-        <Action title="Go back" onPress={close} />
+        <Action title="Go back" onPress={back} />
       </View>
       const { activity, session } = current
       if (screen.kind === 'live' && session) return <Live activity={activity} session={session} record={record}
-        save={saveSession} onClose={close} />
-      return <Preview entry={current} onBack={close} edit={() => setScreen({ kind: 'plan', initial: activity })}
+        save={saveSession} onClose={back} />
+      return <Preview entry={current} onBack={back} edit={() => setScreen({ kind: 'plan', initial: activity })}
         start={() => {
           const active: Session = session ?? {
             version: 1, id: id(), activity: activity.activity, plannedActivityId: activity.id,
@@ -238,12 +240,11 @@ function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
         }}
         undo={() => {
           save({ ...record, sessions: record.sessions.filter(s => s.id !== session?.id) })
-          close()
+          back()
         }} />
     }
     if (tab === 'Record') return <RecordBook record={record} entries={all} save={save} open={show}
-      editor={screen?.kind === 'record' ? screen.editor : undefined}
-      edit={editor => setScreen(editor ? { kind: 'record', editor } : undefined)} />
+      page={screen?.kind === 'record' ? screen.page : undefined} navigate={recordPage} />
     if (tab === 'Settings') return <Settings record={record} connect={connect}
       page={screen?.kind === 'settings' ? screen.page : undefined}
       setPage={page => setScreen(page ? { kind: 'settings', page } : undefined)}

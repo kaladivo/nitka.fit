@@ -94,8 +94,8 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
         props.style]} />
   </View>
 }
-export function Page({ onBack, title, label, children, footer, desktopWidth = 740 }: {
-  onBack?: () => void; title: string; label?: string; children: ReactNode; footer?: ReactNode; desktopWidth?: number
+export function Page({ onBack, title, label, action, children, footer, desktopWidth = 740 }: {
+  onBack?: () => void; title: string; label?: string; action?: ReactNode; children: ReactNode; footer?: ReactNode; desktopWidth?: number
 }) {
   const desktop = useDesktop()
   return <View style={styles.grow}>
@@ -107,7 +107,7 @@ export function Page({ onBack, title, label, children, footer, desktopWidth = 74
             <Icon name="arrow-left" size={23} />
             {desktop && <Text style={styles.strong}>Back</Text>}
           </Tap>
-          <Text style={[styles.label, { flexShrink: 1, textAlign: 'right' }]}>{label ?? 'Nitka'}</Text>
+          {action ?? <Text style={[styles.label, { flexShrink: 1, textAlign: 'right' }]}>{label ?? 'Nitka'}</Text>}
         </View>
         <Text accessibilityRole="header" style={[styles.title, desktop && styles.desktopTitle]}>{title}</Text>
       </View>

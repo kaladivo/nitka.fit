@@ -1,3 +1,4 @@
+import { latestMeasurements, measurementOrder } from '../../shared/format'
 import { expect, test } from 'bun:test'
 import { strFromU8, unzipSync } from 'fflate'
 import { emptyRecord, type Activity } from '../../shared/types'
@@ -58,4 +59,17 @@ test('session totals count working sets and only show final durations', () => {
   }
   expect(actual({ ...session, status: 'in_progress' })).toBe('1 set')
   expect(actual({ ...session, status: 'completed' })).toBe('1 set · 2 min')
+})
+
+test('latest readings keep each metric and unit distinct and compare instants across offsets', () => {
+  const weight = { version: 1 as const, metric: 'Weight', unit: 'kg', value: 76, measuredAt: '2026-12-16T22:00:00Z' }
+  const readings = [
+    { ...weight, id: 'newer' },
+    { ...weight, id: 'older', measuredAt: '2026-12-17T01:00:00+05:00' },
+    { ...weight, id: 'other-unit', unit: 'lb' },
+    { ...weight, id: 'other-metric', metric: 'Lean mass' },
+  ]
+  expect(latestMeasurements(readings).map(r => r.id)).toEqual(['newer', 'other-metric', 'other-unit'])
+  expect([...readings].sort(measurementOrder)[0].id).toBe('older')
+  expect(readings).toHaveLength(4)
 })
