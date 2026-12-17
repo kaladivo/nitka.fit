@@ -1,0 +1,21 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "nitka": {
+      "type": "streamable-http",
+      "url": "https://mcp.nitka.fit/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "authorizationUrl": "https://mcp.nitka.fit/authorize",
+            "tokenUrl": "https://mcp.nitka.fit/token",
+            "registrationUrl": "https://mcp.nitka.fit/register",
+            "client": { "mode": "dcr" },
+            "baseScopes": ["fitness"]
+          }
+        }
+      }
+    }
+  }
+}

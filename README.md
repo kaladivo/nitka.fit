@@ -30,13 +30,15 @@ done
 (cd tracker && bun run build)
 ```
 
-Serve `site/dist` and `tracker/dist` on separate localhost ports. For Expo development run `cd tracker && bun start`. The current release targets the web. See [the skill](skill/README.md) for ChatGPT packaging.
+Serve `site/dist` and `tracker/dist` on separate localhost ports. For Expo development run `cd tracker && bun start`. The current release targets the web. The tracker build uses Python 3 to package the [ChatGPT plugin](skill/README.md).
 
 [Publish the static sites](scripts/publish-web.sh) with `scripts/publish-web.sh site` and `scripts/publish-web.sh tracker` from a Vercel CLI session with access to the projects. The builds use the local checkout. Rebuild the website when [the protocol](protocol/) changes.
 
 ### Connect an assistant
 
-Add `https://mcp.nitka.fit/mcp` as a remote MCP connector with OAuth in a supported client. Approve access in the browser profile that holds your Nitka record. An installed PWA may use different storage from the browser that opens an approval link. Check the profile before approving. You can also use Nitka without connecting an assistant.
+For ChatGPT, [download the Nitka plugin](https://app.nitka.fit/nitka-plugin.zip) and select **Plugins → Add ZIP file** on the web when available. For manual setup or Claude, add `https://mcp.nitka.fit/mcp` as a remote MCP connector with OAuth.
+
+Approve access in the browser profile that holds your Nitka record. An installed PWA may use different storage from the browser that opens an approval link. Check the profile before approving. You can also use Nitka without connecting an assistant.
 
 Each approved client can read **and edit the entire fitness record**. Its token remains usable until revoked. Disconnect it from Settings → Connections. Revoking a token cannot retrieve information already shared. See [the trust model](VISION.md#assistant-connections).
 

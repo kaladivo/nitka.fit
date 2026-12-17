@@ -1,7 +1,14 @@
-# Nitka skill for ChatGPT
+# Nitka for ChatGPT
 
-From the repository root, run `python3 skill/build.py`. The script uses the Python standard library, writes `skill/dist/nitka.zip` and checks the contents against [the source](nitka/SKILL.md). The ZIP contains only `nitka/SKILL.md`, following [OpenAI's skill packaging guide](https://developers.openai.com/api/docs/guides/tools-skills).
+1. [Download the Nitka plugin ZIP](https://app.nitka.fit/nitka-plugin.zip) from the tracker.
+2. On [ChatGPT web](https://chatgpt.com/plugins), open **Plugins → Add ZIP file** and choose `nitka-plugin.zip`. [Availability depends on your account and workspace](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt).
+3. Connect Nitka and approve the request in the browser profile that holds your record. If ZIP uploads are unavailable, add `https://mcp.nitka.fit/mcp` as a custom MCP server with OAuth.
 
-Review the instructions, then choose **Plugins → Skills → Add → Upload from your computer** in ChatGPT and select the ZIP. [Availability and upload permissions](https://help.openai.com/en/articles/20001066-skills-in-chatgpt) depend on your account and workspace.
+The ZIP contains no personal data or credentials. Once authorized, ChatGPT can read and edit your entire fitness record until you disconnect it in **Settings → Connections**. Never share your recovery phrase.
 
-The skill can draft a plan from information you provide. Reading or saving live records requires a separately authorized Nitka connection. Uploading the ZIP does not configure MCP or grant account access.
+## Build locally
+
+Run `python3 skill/build.py` from the repository root. It uses the Python standard library and verifies both archives against their sources.
+
+- `skill/dist/nitka-plugin.zip` bundles the [plugin manifest](plugin.json), [OAuth and MCP settings](mcp.json), tracker icon and [skill](nitka/SKILL.md) in [OpenAI’s plugin format](https://developers.openai.com/plugins/build/plugins).
+- `skill/dist/nitka.zip` contains the same standalone skill for [skill uploads](https://help.openai.com/en/articles/20001066-skills-in-chatgpt). It needs a separately configured connection for live records.

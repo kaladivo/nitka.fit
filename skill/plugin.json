@@ -1,0 +1,27 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "nitka",
+  "version": "1.0.0",
+  "description": "Plan workouts, log sets, runs and meditations, and review your fitness record in Nitka.",
+  "homepage": "https://nitka.fit",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Nitka",
+        "shortDescription": "Plan and log your training",
+        "longDescription": "Turn a training plan into a weekly schedule, swap exercises mid-workout and compare completed sessions with your original plan. Connect Nitka to read and update your fitness record.",
+        "developerName": "Nitka",
+        "category": "Productivity",
+        "capabilities": ["Read", "Write"],
+        "websiteURL": "https://nitka.fit",
+        "defaultPrompt": [
+          "Help me plan my first week in Nitka.",
+          "Compare last week's workouts with my plan in Nitka."
+        ],
+        "brandColor": "#FF4D23",
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/icon.png"
+      }
+    }
+  }
+}
