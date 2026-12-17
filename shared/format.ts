@@ -11,7 +11,8 @@ const none = 'No records available.'
 function escape(text: string) {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/[\\\x60*_[\]|~#]/g, '\\$&')
-    .replace(/^([ \t]*)([-+=]|\d+[.)])/gm, '$1\\$2')
+    .replace(/^([ \t]*)([-+=])/gm, '$1\\$2')
+    .replace(/^([ \t]*\d+)([.)])(?=\s)/gm, '$1\\$2')
 }
 
 const inline = (text: string) => escape(text.replace(/[\r\n\u2028\u2029]+/g, ' '))
@@ -139,9 +140,17 @@ function currentWeek(record: FitnessRecord, week: string) {
   const plan = record.plans.find(p => p.weekStart === week)
   if (!plan) return '## Week of ' + week + '\n' + none
   const lines = [weekTitle(plan)]
+  const links = new Map<string, Session[]>()
+  for (const session of record.sessions) {
+    const key = session.plannedActivityId
+    if (!key) continue
+    const list = links.get(key) ?? []
+    list.push(session)
+    links.set(key, list)
+  }
   for (const item of byDay(plan)) {
-    const linked = record.sessions.filter(s => s.plannedActivityId === item.id)
-      .sort((a, b) => compare(a.startedAt ?? '', b.startedAt ?? '') || compare(a.id, b.id))
+    const linked = links.get(item.id) ?? []
+    linked.sort((a, b) => compare(a.startedAt ?? '', b.startedAt ?? '') || compare(a.id, b.id))
     const result = linked.map(s => status(s) + ' ' + id(s.id)).join(', ') || 'planned'
     lines.push('- ' + join(weekday(item.date) + ' ' + Number(item.date.slice(-2)), activityTarget(item), result))
     for (const exercise of item.exercises ?? []) lines.push('  - Target · ' + prescription(exercise))
@@ -202,10 +211,15 @@ function history(record: FitnessRecord, from: string, through: string) {
 
 function latest(readings: Measurement[], date: string) {
   const groups = new Map<string, Measurement>()
-  const sorted = readings.filter(r => r.measuredAt.slice(0, 10) <= date)
-    .sort((a, b) => Date.parse(a.measuredAt) - Date.parse(b.measuredAt) || compare(a.id, b.id))
-  for (const reading of sorted) groups.set(JSON.stringify([reading.metric, reading.unit]), reading)
-  return [...groups.values()].map(r => '- ' + join(label(r.metric), r.value + ' ' + inline(r.unit),
+  const byTime = (a: Measurement, b: Measurement) =>
+    Date.parse(a.measuredAt) - Date.parse(b.measuredAt) || compare(a.id, b.id)
+  for (const reading of readings) {
+    if (reading.measuredAt.slice(0, 10) > date) continue
+    const key = JSON.stringify([reading.metric, reading.unit])
+    const previous = groups.get(key)
+    if (!previous || byTime(reading, previous) > 0) groups.set(key, reading)
+  }
+  return [...groups.values()].sort(byTime).map(r => '- ' + join(label(r.metric), r.value + ' ' + inline(r.unit),
     r.measuredAt.slice(0, 10) + ' ' + id(r.id))).join('\n') || none
 }
 

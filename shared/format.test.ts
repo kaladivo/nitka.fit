@@ -92,3 +92,14 @@ test('quotes text and note metadata, strips front matter and explicitly identifi
   expect(context).toContain('remainder omitted')
   expect(context).toContain('1 older note omitted')
 })
+
+test('latest readings sort by the selected timestamp and numbered Markdown stays quoted', () => {
+  const record = emptyRecord()
+  record.profile = '1. Keep decimal 1.5 intact.'
+  record.measurements = ['kg', 'lb', 'kg'].map((unit, i) => ({
+    version: 1, id: 'm' + i, metric: 'weight', value: 10, unit, measuredAt: date + 'T0' + i + ':00:00Z',
+  }))
+  const context = getFitnessContext(record, date)
+  expect(context).toContain('1\\. Keep decimal 1.5 intact.')
+  expect(context.indexOf('(m1)')).toBeLessThan(context.indexOf('(m2)'))
+})
