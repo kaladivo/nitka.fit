@@ -4,6 +4,8 @@ Nitka is an open protocol for a [portable fitness record](protocol/README.md) th
 
 [**Product vision and first milestone**](VISION.md) · Build a website where people and agents can read the specification and visitors can explore their own fitness records locally in the browser.
 
+[**Visual direction · Split**](DESIGN.md) · Three forward strokes, drawn flat for the protocol and rendered in vermilion rubber for the tracker.
+
 The whole project will be open source, including the app, the fitness data format and the connectors. The license is still to be chosen.
 
 ## Domains

@@ -2,6 +2,8 @@
 
 People should be able to take their fitness history, goals and plans between apps, assistants and coaches. The first step is to make the [Portable Fitness Record](protocol/README.md) easy to understand and inspect before anyone installs the tracker.
 
+[Split](DESIGN.md) is the chosen visual direction for Nitka. The protocol website uses a flat mark on graphite. The tracker carries the same shape onto a light surface with a dimensional vermilion finish.
+
 ## Milestone 1 · Protocol website and local record viewer
 
 **Planned.** A visitor should be able to read the specification, give it to an agent and explore a complete fitness record in their browser without creating an account.
