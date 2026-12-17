@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Platform, Text, useWindowDimensions, View } from 'react-native'
 import { nameOf } from '../record'
-import { colors, fonts, Icon, Mark, styles as s, Tap } from '../ui'
+import { Action, colors, fonts, Icon, Mark, styles as s, Tap } from '../ui'
 import { Frame, Scale, type Controls } from './Frame'
 import { clock, running, update } from './model'
 
@@ -24,19 +24,22 @@ export default function Timer({ controls, distance, quiet, edit }: {
   const target = Math.round((activity.targetMinutes ?? 0) * 60)
   const remaining = target - elapsed
   const km = session.distanceKm ?? 0
-  const value = distance ? km.toFixed(2) : clock(remaining > 0 ? remaining : remaining === 0 && target ? 0 : elapsed)
+  const countdown = !distance && target > 0
+  const reached = countdown && remaining <= 0
+  const value = distance ? km.toFixed(2) : clock(countdown ? Math.max(0, remaining) : elapsed)
   const size = Math.floor(Math.min(148, width * 0.39, (width - (distance ? 66 : 0)) / (value.length * 0.49)))
   const pace = elapsed && km ? clock(Math.round(elapsed / km)) : '–:––'
   const ratio = activity.targetKm ? km / activity.targetKm : target ? elapsed / target : 0
   const goal = activity.targetKm ? activity.targetKm + ' km' : activity.targetMinutes + ' min'
-  return <Frame controls={controls}>
+  const finish = quiet && reached ? <Action title="Finish session" icon="check" onPress={controls.finish} /> : undefined
+  return <Frame controls={controls} action={finish}>
     <View style={s.spread}>
       <Text accessibilityRole="header" style={[s.grow, s.title]}>{nameOf(activity)}</Text>
       {!quiet && <Mark size={68} />}
     </View>
     <View style={{ flexGrow: 1, justifyContent: 'center', gap: 24 }}>
       <View>
-        <Text style={s.label}>{distance ? 'Distance' : remaining > 0 ? 'Time remaining' : 'Elapsed time'}</Text>
+        <Text style={s.label}>{distance ? 'Distance' : countdown ? 'Time remaining' : 'Elapsed time'}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 9 }}>
           <Text style={[s.title, { fontSize: size, lineHeight: size * 1.05, fontVariant: ['tabular-nums'], letterSpacing: -size * 0.025 }]}>
             {value}
@@ -49,9 +52,9 @@ export default function Timer({ controls, distance, quiet, edit }: {
             <View style={{ height: 3, backgroundColor: colors.line }}>
               <View style={{ height: 3, width: `${Math.min(1, ratio) * 100}%`, backgroundColor: colors.accent }} />
             </View>
-            <Text style={s.label}>{remaining > 0 ? goal + ' practice' : 'Time complete'}</Text>
+            <Text style={s.label}>{remaining > 0 ? goal + ' practice' : clock(elapsed) + ' elapsed'}</Text>
           </View>
-        : <Scale ratio={ratio} left={Math.floor(ratio * 100) + '%'} right={goal + (ratio >= 1 ? ' reached' : ' goal')} />)}
+        : <Scale ratio={ratio} left={reached ? clock(elapsed) + ' elapsed' : Math.floor(ratio * 100) + '%'} right={goal + (ratio >= 1 ? ' reached' : ' goal')} />)}
       {distance && <View style={[s.row, s.rule, { paddingBottom: 20 }]}>
         <Reading label="Time" value={clock(elapsed)} />
         <Reading label="Pace" value={pace} unit="/km" />

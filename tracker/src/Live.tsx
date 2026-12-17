@@ -3,7 +3,7 @@ import { Text, View } from 'react-native'
 import type { Session } from '../../shared/types'
 import { nameOf, setText } from './record'
 import { Action, Field, Page, styles as s } from './ui'
-import { type Controls } from './live/Frame'
+import type { Controls } from './live/Frame'
 import { numeric, running, seconds, steps, toggleTimer, update } from './live/model'
 import Strength from './live/Strength'
 import Timer from './live/Timer'
@@ -45,6 +45,7 @@ function Review({ controls, finishing, distance, quiet, back }: {
   controls: Controls; finishing: boolean; distance: boolean; quiet: boolean; back: () => void
 }) {
   const { save, onClose, activity, session, elapsed } = controls
+  const [initial] = useState(session)
   const [km, setKm] = useState(String(session.distanceKm ?? ''))
   const [hr, setHr] = useState(String(session.avgHr ?? ''))
   const [rpe, setRpe] = useState(String(session.rpe ?? ''))
@@ -55,20 +56,22 @@ function Review({ controls, finishing, distance, quiet, back }: {
   const remaining = steps(activity, session).reduce((sum, step) => sum + Math.max(0, step.sets - step.done), 0)
 
   function submit() {
-    const changes: Partial<Session> = { notes: notes.trim() || undefined }
+    const changes: Partial<Session> = {}
+    if (notes !== (initial.notes ?? '')) changes.notes = notes.trim() || undefined
     if (distance) {
       if (km && !Number.isFinite(numeric(km))) return setError('Enter the distance in kilometres.')
       if (hr && !(numeric(hr, true) >= 1)) return setError('Enter a positive whole number for heart rate.')
-      changes.distanceKm = km ? numeric(km) : undefined
-      changes.avgHr = hr ? numeric(hr, true) : undefined
+      if (km !== String(initial.distanceKm ?? '')) changes.distanceKm = km ? numeric(km) : undefined
+      if (hr !== String(initial.avgHr ?? '')) changes.avgHr = hr ? numeric(hr, true) : undefined
     }
     if (!quiet) {
       if (rpe && !(numeric(rpe) <= 10)) return setError('Rate your effort from 0 to 10.')
-      changes.rpe = rpe ? numeric(rpe) : undefined
+      if (rpe !== String(initial.rpe ?? '')) changes.rpe = rpe ? numeric(rpe) : undefined
     }
     if (finishing) {
-      if (!(numeric(minutes, true) >= 0 && numeric(secs, true) < 60)) return setError('Enter whole minutes and 0 to 59 seconds.')
-      changes.durationSeconds = Number(minutes) * 60 + Number(secs)
+      const duration = numeric(minutes, true) * 60 + numeric(secs, true)
+      if (!Number.isSafeInteger(duration) || Number(secs) >= 60) return setError('Enter whole minutes and 0 to 59 seconds.')
+      changes.durationSeconds = duration
       changes.status = 'completed'
     }
     save(update(session, changes))

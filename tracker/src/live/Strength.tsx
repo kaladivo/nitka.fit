@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Text, TextInput, View } from 'react-native'
 import type { LoggedSet } from '../../../shared/types'
 import { id, nameOf, setText } from '../record'
 import { Action, colors, Field, fonts, Icon, Mark, Page, Row, styles as s, Tap } from '../ui'
 import { Frame, type Controls } from './Frame'
-import { clock, describe, logSet, nextStep, numeric, previousSets, setsFor, steps, swap, update, type Step } from './model'
+import { clock, logSet, nextStep, numeric, previousSets, setsFor, steps, swap, update, type Step } from './model'
 
 type Selection = { exercise: number; index: number; set: LoggedSet }
 
@@ -14,6 +14,8 @@ export default function Strength(controls: Controls) {
   const [selected, select] = useState<string>()
   const list = steps(activity, session)
   const step = list.find(item => item.slot === selected) ?? nextStep(list)
+  const name = step?.name
+  const previous = useMemo(() => name ? previousSets(record.sessions, name) : [], [record.sessions, name])
   const back = () => setPage('log')
   const openList = () => setPage('list')
   const logged = (session.exercises ?? []).flatMap((ex, exercise) => ex.sets.map((set, index) => ({ exercise, index, set })))
@@ -51,7 +53,6 @@ export default function Strength(controls: Controls) {
     {!!logged.length && <View><Text style={s.label}>Logged sets · Tap to edit</Text>{history(logged)}</View>}
   </Frame>
 
-  const previous = previousSets(record.sessions, step.name)
   const recent = setsFor(session, step.name)
   const prior = previous[recent.length] ?? previous.at(-1)
   const reference = recent.at(-1) ?? prior
@@ -92,6 +93,7 @@ function Entry({ controls, step, prior, reference, onSubmit, children }: {
   })
   const end = session.nitkaLive?.restEnd ?? 0
   const rest = end - elapsed
+  const segments = Math.min(step.sets, 12)
   const changeRest = (restEnd: number) => save(update(session, {}, { restEnd }))
   const action = <View style={{ gap: 8 }}>
     {rest > 0 && <View style={[s.spread, { borderTopColor: colors.line, borderTopWidth: 1 }]}>
@@ -110,10 +112,17 @@ function Entry({ controls, step, prior, reference, onSubmit, children }: {
 
   return <Frame controls={controls} action={action}>
     <View style={{ gap: 9 }}>
-      <Text style={[s.label, { color: colors.ink }]}>
-        {step.superset && 'Superset ' + step.superset + '  /  '}
-        {form.values.isWarmup ? 'Warm-up' : step.done >= step.sets ? 'Extra set' : 'Set ' + (step.done + 1) + ' of ' + step.sets}
-      </Text>
+      <View style={s.row}>
+        <Text style={[s.label, { color: colors.ink }]}>
+          {step.superset && 'Superset ' + step.superset + '  /  '}
+          {form.values.isWarmup ? 'Warm-up' : step.done >= step.sets ? 'Extra set' : 'Set ' + (step.done + 1) + ' of ' + step.sets}
+        </Text>
+        <View style={[s.grow, { flexDirection: 'row', gap: 4 }]}>
+          {Array.from({ length: segments }, (_, index) =>
+            <View key={index} style={{ flex: 1, height: 4, backgroundColor:
+              index < Math.floor(step.done / step.sets * segments) ? colors.accent : colors.line }} />)}
+        </View>
+      </View>
       <View style={s.spread}>
         <Text accessibilityRole="header" style={[s.title, s.grow]}>{step.name}</Text>
         <Mark size={60} />
@@ -123,7 +132,7 @@ function Entry({ controls, step, prior, reference, onSubmit, children }: {
       {!!step.notes && <Text style={s.detail}>{step.notes}</Text>}
     </View>
     <View style={{ gap: 10 }}>
-      {!!prior && <Text style={s.detail}>Previous · {describe(prior)}</Text>}
+      {!!prior && <Text style={s.detail}>Previous · {setText(prior)}</Text>}
       {form.fields}
     </View>
     {children}
@@ -186,7 +195,8 @@ function EditSet({ controls, item, back }: { controls: Controls; item: Selection
       sets[item.index] = { ...other, ...form.values }
     }
     exercises[item.exercise] = { ...exercise, sets }
-    save(update(session, { exercises }))
+    const removedLast = remove && item.exercise === exercises.length - 1 && item.index === sets.length
+    save(update(session, { exercises }, removedLast ? { restEnd: 0 } : {}))
     back()
   }
   return <Page title={result.name} label="Edit set" onBack={back}

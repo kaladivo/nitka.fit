@@ -73,3 +73,22 @@ test('an assistant swap and set advance the active exercise', () => {
   ] }
   expect(steps(activity, assistant)[0]).toMatchObject({ name: 'Dumbbells', done: 1 })
 })
+
+test('repeated exercise names stay separate after assistant logging and a retried set', () => {
+  const block = { ...bench, sets: 1 }
+  const plan = { ...activity, exercises: [block, block] }
+  const first = { ...session, exercises: [{ name: bench.name, sets: [{ reps: 10 }] }] }
+  const list = steps(plan, first)
+  const set = { id: 'set2', reps: 9 }
+  const second = logSet(first, list, list[1], set)
+  const retry = logSet(second, list, list[1], set)
+  expect(steps(plan, retry).map(step => step.done)).toEqual([1, 1])
+  expect(retry).toBe(second)
+})
+
+test('finishing early drops unused replacements and keeps unknown fields', () => {
+  const original = { ...session, weather: 'clear' }
+  const changed = swap(original, steps(activity, original)[0], 'DB press')
+  const complete = update(changed, { status: 'completed', durationSeconds: 100 })
+  expect(complete).toMatchObject({ weather: 'clear', durationSeconds: 100, exercises: [] })
+})

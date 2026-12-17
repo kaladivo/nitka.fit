@@ -8,7 +8,7 @@ type LiveState = {
   added?: Exercise[]
 }
 
-export type LiveSession = Session & { nitkaLive?: LiveState; exercises?: Result[] }
+export type LiveSession = Omit<Session, 'exercises'> & { nitkaLive?: LiveState; exercises?: Result[] }
 export type Step = Exercise & { slot: string; planned: string; done: number }
 
 export function running(session: LiveSession) {
@@ -32,7 +32,9 @@ export function update(session: LiveSession, changes: Partial<Session>, state: L
   const next: LiveSession = { ...session, durationSeconds: Math.floor(elapsed / 1000), ...changes }
   if (next.status === 'completed') {
     delete next.nitkaLive
-    if (next.exercises) next.exercises = next.exercises.map(({ nitkaSlot, ...result }: Result) => result)
+    if (next.exercises) next.exercises = next.exercises
+      .filter(result => !result.nitkaSlot || result.sets.length || result.notes)
+      .map(({ nitkaSlot, ...result }) => result)
   } else {
     next.nitkaLive = { ...session.nitkaLive, since: running(session) ? now : null, remainderMs: elapsed % 1000, ...state }
   }
@@ -50,7 +52,7 @@ export function clock(total: number) {
 }
 
 const key = (name: string) => name.trim().toLowerCase()
-export const working = (set: LoggedSet) => !set.isWarmup
+const working = (set: LoggedSet) => !set.isWarmup
 
 export function steps(activity: Activity, session: LiveSession): Step[] {
   const list = [...activity.exercises ?? [], ...session.nitkaLive?.added ?? []]
@@ -59,11 +61,12 @@ export function steps(activity: Activity, session: LiveSession): Step[] {
     const name = key(exercise.name)
     const index = seen.get(name) ?? 0
     seen.set(name, index + 1)
+    // v1 allows repeated exercise names and has no exercise IDs.
     const slot = JSON.stringify([name, index])
     let current = exercise.name
     let done = 0
     for (const result of session.exercises ?? []) {
-      const { nitkaSlot, replaces } = result as Result
+      const { nitkaSlot, replaces } = result
       const matches = [name, key(current)].includes(key(replaces || result.name))
       if (nitkaSlot ? nitkaSlot !== slot : index !== 0 || !matches) continue
       done += result.sets.filter(working).length
@@ -86,8 +89,10 @@ export function swap(session: LiveSession, step: Step, name: string) {
 
 export function logSet(session: LiveSession, list: Step[], step: Step, set: LoggedSet, now = Date.now()) {
   const exercises: Result[] = [...session.exercises ?? []]
+  if (set.id && exercises.some(result => result.sets.some(logged => logged.id === set.id))) return session
   const last = exercises.at(-1)
-  if (last?.name === step.name && (!last.nitkaSlot || last.nitkaSlot === step.slot)) {
+  const firstSlot = list.find(item => item.name === step.name)?.slot
+  if (last?.name === step.name && (last.nitkaSlot ?? firstSlot) === step.slot) {
     exercises[exercises.length - 1] = { ...last, sets: [...last.sets, set] }
   } else {
     exercises.push({ name: step.name, nitkaSlot: step.slot, sets: [set] })
@@ -112,12 +117,8 @@ export function setsFor(session: Session, name: string) {
   return (session.exercises ?? []).flatMap(ex => key(ex.name) === key(name) ? ex.sets.filter(working) : [])
 }
 
-export function describe(set: LoggedSet) {
-  const load = set.kgPerHand != null ? set.kgPerHand + ' kg/hand' : set.kg != null ? set.kg + ' kg' : ''
-  return (load ? load + ' × ' : '') + set.reps + ' reps' + (set.rir != null ? ' · ' + set.rir + ' RIR' : '')
-}
-
 export function numeric(text: string, integer = false) {
   const value = Number(text.trim().replace(',', '.'))
-  return /^\d+(?:[.,]\d*)?$/.test(text.trim()) && Number.isFinite(value) && (!integer || Number.isSafeInteger(value)) ? value : NaN
+  if (integer) return /^\d+$/.test(text.trim()) && Number.isSafeInteger(value) ? value : NaN
+  return /^\d+(?:[.,]\d*)?$/.test(text.trim()) && Number.isFinite(value) ? value : NaN
 }
