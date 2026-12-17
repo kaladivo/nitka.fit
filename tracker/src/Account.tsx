@@ -156,10 +156,11 @@ function SavePasswordForm({ store, submitted }: { store: ProfileStore; submitted
     if (!(password instanceof HTMLInputElement)) return
     if (!confirmSecret(password, store.recoverySecret)) return password.reportValidity()
     submitted()
-    // Signal same-page submission to password managers without changing the URL.
-    window.history.replaceState(window.history.state, '')
   }}>
-    <input name="username" type="text" autoComplete="username" readOnly hidden value={store.accountId} />
+    <label style={{ display: 'grid', gap: 6 }}>
+      <Text style={styles.label}>Account ID (username)</Text>
+      <input name="username" type="text" autoComplete="username" readOnly value={store.accountId} style={inputStyle} />
+    </label>
     <label htmlFor="password" style={{ display: 'grid', gap: 6 }}>
       <Text style={styles.label}>Confirm recovery secret</Text>
       <input id="password" name="password" type="password" autoComplete="current-password" required
@@ -193,8 +194,13 @@ export function Backup({ store, done }: { store: ProfileStore; done: () => void 
   const [visible, setVisible] = useState(false)
   const [message, setMessage] = useState('')
   const web = Platform.OS === 'web'
-  const [mode, setMode] = useState<'direct' | 'manual' | 'form' | 'requested'>(() => web ? passwordManager().mode : 'manual')
+  const [mode, setMode] = useState<'direct' | 'manual' | 'form' | 'saving' | 'requested' | 'submitted'>(() => web ? passwordManager().mode : 'manual')
+  const requested = mode === 'requested' || mode === 'submitted'
   const site = web ? window.location.origin : 'https://app.nitka.fit'
+  useEffect(() => {
+    // Signal a same-page submission after the password form has left the DOM.
+    if (mode === 'submitted') window.history.replaceState(window.history.state, '')
+  }, [mode])
   useEffect(() => {
     const listener = AppState.addEventListener('change', state => {
       if (state !== 'active') setVisible(false)
@@ -206,14 +212,14 @@ export function Backup({ store, done }: { store: ProfileStore; done: () => void 
       if (Platform.OS === 'web') window.removeEventListener('pagehide', hide)
     }
   }, [])
-  function submitted() {
+  function changeMode(next: 'saving' | 'submitted' | 'form') {
     setVisible(false)
     setMessage('')
-    setMode('requested')
+    setMode(next)
   }
   async function save() {
-    submitted()
-    if (!await offerPasswordSave(store)) setMode('form')
+    changeMode('saving')
+    setMode(await offerPasswordSave(store) ? 'requested' : 'form')
   }
   async function copy(field: 'accountId' | 'recoverySecret') {
     try {
@@ -228,17 +234,18 @@ export function Backup({ store, done }: { store: ProfileStore; done: () => void 
     detail="Anyone with this secret can read and change your training record. Never share it, even with an assistant.">
     <View style={{ gap: 12 }}>
       <Text style={styles.strong} accessibilityLiveRegion="polite">
-        {mode === 'requested' ? 'Check your password manager for Nitka.' : 'Keep it in your password manager.'}
+        {requested ? 'Check your password manager for Nitka.' : 'Keep it in your password manager.'}
       </Text>
-      {mode === 'direct' && <Action title="Save to password manager" onPress={save} />}
+      {(mode === 'direct' || mode === 'saving') && <Action title={mode === 'saving' ? 'Requesting save…' : 'Save to password manager'} onPress={save} disabled={mode === 'saving'} />}
+      {requested && <Action title="No prompt? Try the save form" tone="outline" onPress={() => changeMode('form')} />}
       {mode === 'form' && <Text style={styles.detail}>Copy your secret and paste it below. Your browser may offer to save it when you confirm.</Text>}
       {web && <Action title="Copy secret" icon="copy" tone="outline" onPress={() => copy('recoverySecret')} />}
       {!!message && <Text style={styles.detail} accessibilityLiveRegion="polite">{message}</Text>}
-      {mode === 'form' && <SavePasswordForm store={store} submitted={submitted} />}
+      {mode === 'form' && <SavePasswordForm store={store} submitted={() => changeMode('submitted')} />}
       <Text selectable style={styles.detail}>
         To save manually, add a login for {site}. Use your account ID as the username and your recovery secret as the password.
       </Text>
-      <Text selectable style={{ ...styles.body, fontFamily: fonts.mono }}>{store.accountId}</Text>
+      {mode !== 'form' && <Text selectable style={{ ...styles.body, fontFamily: fonts.mono }}>{store.accountId}</Text>}
       {web && <Action title="Copy account ID" icon="copy" tone="outline" onPress={() => copy('accountId')} />}
       <Action title={visible ? 'Hide secret' : 'Reveal secret'} icon={visible ? 'eye-off' : 'eye'} tone="outline"
         onPress={() => setVisible(!visible)} />
