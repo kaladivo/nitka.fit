@@ -1,0 +1,76 @@
+# Workout App
+
+An open-source fitness tracker for seeing your week, doing today's session and keeping a history you can take anywhere. Plan with ChatGPT, Claude or a human coach. Open the app when it's time to train.
+
+This repository starts with the product brief. The whole project will be open source, including the app, the fitness data format and the connectors. The license is still to be chosen.
+
+## Why build it?
+
+Entering a trainer's plan exercise by exercise is tedious. When the bench is taken, changing a workout should be easy. When you go for a run after lifting, both sessions should fit on the same day.
+
+A personal prototype already supports a useful routine. An agent reads goals and past results, writes a weekly plan, and syncs it through Evolu. The athlete logs sets on a phone. At the end of the week, the agent can see what actually happened and adjust the next plan.
+
+Today that routine depends on a Git repository, Markdown notes, weekly JSON files and a CLI. The new app should make it accessible to someone with a phone and an existing assistant. Build it fresh. Keep personal records and credentials out of this repository.
+
+## The first five minutes
+
+**A new user with a working ChatGPT or Claude setup can open their first usable workout in under five minutes.** Measure from first launch until the workout is ready to start on the phone.
+
+1. Open the app. A new encrypted Evolu profile is created locally without registration, email, social login or a questionnaire. Returning users can restore an existing profile with their recovery phrase.
+2. Choose **Connect ChatGPT** or **Connect Claude**. Link directly to the plugin or connector where supported. Offer a short, editable prompt to get started.
+3. Paste a trainer's plan, share a photo of a workout diary or ask the assistant to help plan the week. The assistant asks only for missing information and writes the result to the profile.
+4. Return to the app. The week is populated and today's workout is ready. No retyping exercises.
+
+The opening prompt could be as simple as this.
+
+> Help me set up my training. Ask if I already have a plan. If I do, use it. Otherwise, ask what you need to plan my first week. Save my goals and schedule, then add the sessions to my calendar.
+
+There is no starter workout library, built-in coach or in-app chat. The assistant handles the conversation. The tracker remains usable for manual logging without an assistant.
+
+## What the app should do exceptionally well
+
+- **Show the plan.** Make today and the week easy to read, with a month view for the bigger picture. Support several sessions per day and distinguish planned, moved, skipped and completed work.
+- **Guide the session.** Show only the controls that matter for the activity in front of the user. A gym session can have warm-ups, supersets, previous weights, editable reps, quick swaps and rest timers. A run can show distance, duration and effort. A 20-minute meditation may need only a timer and a completion button.
+- **Keep an accurate history.** Logging should be fast offline. A change to the plan must preserve completed work. Whether a set is logged by hand or through an assistant, it belongs to the same session.
+
+Keep the feature set focused. A capability in the protocol earns a place in the UI only when it makes a real task easier. Avoid social feeds, ads, busy dashboards and unnecessary setup.
+
+## The portable fitness record
+
+Define an open, versioned format that different clients and assistants can read and write. Evolu stores and syncs the record. The format describes what the data means. A connector translates assistant requests into operations on that data.
+
+| Record | What travels with the user |
+| --- | --- |
+| Profile | Preferences, equipment, schedule and constraints |
+| Goals | Long-term direction, milestones and current priorities |
+| Coaching notes | Decisions, reasoning, observations and weekly reviews |
+| Plan | Dated sessions, recurring activities, exercises and targets |
+| History | Actual sets, times, distances, effort, substitutions, skips and notes |
+
+Use structured data for things the app needs to display, measure or update. Keep free-form context as editable Markdown in Evolu, including the kind of coaching memory previously kept in `GOALS.md`. A new assistant should be able to pick up where the previous one left off. Allow a complete export.
+
+Start with these scenarios when designing the format and the ChatGPT and Claude tools.
+
+- “The bench is taken. Swap the remaining sets and keep the two I've finished.”
+- “Move today's gym session to Friday. Leave tonight's run where it is.”
+- “Here's my run screenshot. Log it against the planned run.”
+- “Add 20 minutes of meditation every evening before bed.”
+- “Review what I actually did, update my goals and plan next week.”
+
+A change to one session should not require replacing a week. Use stable identities so renaming an exercise or moving a session preserves its history. Retrying a request should not double-log an activity.
+
+## First version and tradeoffs
+
+Start with a free, phone-first, offline-capable PWA. Focus on the tracker, the portable record and connections to ChatGPT and Claude. Explore a shared MCP interface for both assistants. Verify the actual installation and write flows on a phone before promising one-tap setup.
+
+**For the first prototype, pair by sharing the Evolu recovery phrase with the connector.** This deliberately defers a separate permission system. Anyone with the phrase can read and change the entire profile. There is no independent revocation for that copy. Encryption protects stored and synced data, and the connector and assistant can see the data they process. Explain this before pairing. Keep real phrases out of source, examples, URLs and logs.
+
+Later, explore limited access for trainers, physiotherapists and doctors. A trainer might edit the plan while a physiotherapist reviews selected activities. An assistant can prepare a report from an export. A professional portal, granular sharing, notifications, native apps, Apple Health and Watch integration are outside the first version.
+
+Keep core tracking, history and export free. Optional paid native features or managed services are ideas to test. No pricing model has been chosen.
+
+## What to learn from existing products
+
+[Strong](https://help.strongapp.io/article/235-export-workout-data) inspired the gym logging experience. [Kraftlab](https://kraftlab.app/) showed how lifting and running can share a calendar, but the first-use experience felt overwhelming and buggy in our trial. [Tally](https://tallyworkout.app/connect/mcp) and [MakoFit](https://mako.fit/) are references for live assistant edits. [Swole Protocol](https://swoleprotocol.com/how-it-works) inspired the idea of training memory that follows the user between assistants.
+
+The first test is whether someone can bring their own plan, start training in under five minutes and come back next week without needing help.
