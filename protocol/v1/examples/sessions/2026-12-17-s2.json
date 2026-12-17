@@ -1,0 +1,9 @@
+{
+  "$schema": "../../schemas/session.schema.json",
+  "version": 1,
+  "id": "s2",
+  "plannedActivityId": "a2",
+  "activity": "meditation",
+  "startedAt": "2026-12-17T20:00:00+01:00",
+  "status": "in_progress"
+}

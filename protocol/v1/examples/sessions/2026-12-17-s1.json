@@ -1,0 +1,20 @@
+{
+  "$schema": "../../schemas/session.schema.json",
+  "version": 1,
+  "id": "s1",
+  "plannedActivityId": "a1",
+  "activity": "strength",
+  "startedAt": "2026-12-17T07:00:00+01:00",
+  "status": "completed",
+  "durationSeconds": 840,
+  "exercises": [
+    { "name": "Bench press", "sets": [{ "kg": 60, "reps": 10 }] },
+    {
+      "name": "Dumbbell press",
+      "sets": [
+        { "kgPerHand": 20, "reps": 10 },
+        { "kgPerHand": 20, "reps": 9 }
+      ]
+    }
+  ]
+}

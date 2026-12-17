@@ -37,7 +37,9 @@ Keep the feature set focused. A capability in the protocol earns a place in the 
 
 ## The portable fitness record
 
-Define an open, versioned format that different clients and assistants can read and write. Evolu stores and syncs the record. The format describes what the data means. A connector translates assistant requests into operations on that data.
+The [Portable Fitness Record v1](protocol/README.md) defines the data shared by the tracker and assistants. Evolu will store and sync it. The specification includes JSON Schemas, [a fictional fitness record](protocol/v1/examples/) and [Markdown formats for agents](protocol/v1/formats/README.md).
+
+Start with the [example context document](protocol/v1/formats/context.md#example-contextmd). It shows what a new assistant can learn in one read. Follow the IDs back to individual records to inspect a session or change a plan. The formatter and connectors are still to be built.
 
 | Record | What travels with the user |
 | --- | --- |
@@ -45,7 +47,8 @@ Define an open, versioned format that different clients and assistants can read 
 | Goals | Long-term direction, milestones and current priorities |
 | Coaching notes | Decisions, reasoning, observations and weekly reviews |
 | Plan | Dated sessions, recurring activities, exercises and targets |
-| History | Actual sets, times, distances, effort, substitutions, skips and notes |
+| Sessions | Actual sets, times, distances, effort, substitutions, skips and notes |
+| Measurements | Timestamped observations such as bodyweight or resting heart rate |
 
 Use structured data for things the app needs to display, measure or update. Keep free-form context as editable Markdown in Evolu, including the kind of coaching memory previously kept in `GOALS.md`. A new assistant should be able to pick up where the previous one left off. Allow a complete export.
 

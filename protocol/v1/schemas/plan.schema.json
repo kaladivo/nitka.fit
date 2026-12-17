@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/kaladivo/workout-app/main/protocol/v1/schemas/plan.schema.json",
+  "title": "Weekly fitness plan",
+  "type": "object",
+  "required": ["version", "id", "weekStart", "activities"],
+  "properties": {
+    "version": { "const": 1 },
+    "id": { "type": "string", "minLength": 1 },
+    "weekStart": { "type": "string", "format": "date", "description": "Monday in the user's local calendar." },
+    "title": { "type": "string" },
+    "focus": { "type": "string" },
+    "notes": { "type": "string" },
+    "activities": { "type": "array", "items": { "$ref": "#/$defs/activity" } }
+  },
+  "$defs": {
+    "activity": {
+      "type": "object",
+      "required": ["id", "date", "activity"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "date": { "type": "string", "format": "date" },
+        "activity": { "type": "string", "minLength": 1, "examples": ["strength", "meditation", "running", "walking", "cycling", "yoga", "mobility"] },
+        "title": { "type": "string" },
+        "notes": { "type": "string" },
+        "targetMinutes": { "type": "number", "exclusiveMinimum": 0 },
+        "targetKm": { "type": "number", "exclusiveMinimum": 0 },
+        "exercises": { "type": "array", "items": { "$ref": "#/$defs/exercise" } }
+      }
+    },
+    "exercise": {
+      "type": "object",
+      "required": ["name", "sets", "reps"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "sets": { "type": "integer", "minimum": 1 },
+        "reps": {
+          "description": "An exact count or an inclusive [minimum, maximum] range.",
+          "oneOf": [
+            { "type": "integer", "minimum": 1 },
+            { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "integer", "minimum": 1 } }
+          ]
+        },
+        "restSec": { "type": "integer", "minimum": 0 },
+        "rir": { "type": "integer", "minimum": 0 },
+        "superset": { "type": "string" },
+        "notes": { "type": "string" }
+      }
+    }
+  }
+}

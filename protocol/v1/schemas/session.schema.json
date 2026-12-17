@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/kaladivo/workout-app/main/protocol/v1/schemas/session.schema.json",
+  "title": "Activity session",
+  "type": "object",
+  "required": ["version", "id", "activity", "status"],
+  "properties": {
+    "version": { "const": 1 },
+    "id": { "type": "string", "minLength": 1 },
+    "plannedActivityId": { "type": "string", "minLength": 1 },
+    "activity": { "type": "string", "minLength": 1 },
+    "status": { "enum": ["in_progress", "completed", "skipped"] },
+    "startedAt": { "type": "string", "format": "date-time" },
+    "durationSeconds": { "type": "integer", "minimum": 0 },
+    "distanceKm": { "type": "number", "minimum": 0 },
+    "avgHr": { "type": "integer", "minimum": 1 },
+    "rpe": { "type": "number", "minimum": 0, "maximum": 10 },
+    "notes": { "type": "string" },
+    "exercises": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "sets"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "sets": { "type": "array", "items": { "$ref": "#/$defs/set" } },
+          "notes": { "type": "string" }
+        }
+      }
+    }
+  },
+  "if": { "properties": { "status": { "const": "skipped" } } },
+  "then": { "properties": { "plannedActivityId": true }, "required": ["plannedActivityId"] },
+  "else": { "properties": { "startedAt": true }, "required": ["startedAt"] },
+  "$defs": {
+    "set": {
+      "type": "object",
+      "required": ["reps"],
+      "properties": {
+        "reps": { "type": "integer", "minimum": 0 },
+        "kg": { "type": "number", "minimum": 0 },
+        "kgPerHand": { "type": "number", "minimum": 0 },
+        "rir": { "type": "integer", "minimum": 0 },
+        "isWarmup": { "type": "boolean" }
+      },
+      "dependentSchemas": { "kg": { "properties": { "kgPerHand": false } } }
+    }
+  }
+}

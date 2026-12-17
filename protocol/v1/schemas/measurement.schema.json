@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/kaladivo/workout-app/main/protocol/v1/schemas/measurement.schema.json",
+  "title": "Fitness measurement",
+  "type": "object",
+  "required": ["version", "id", "measuredAt", "metric", "value", "unit"],
+  "properties": {
+    "version": { "const": 1 },
+    "id": { "type": "string", "minLength": 1 },
+    "measuredAt": { "type": "string", "format": "date-time" },
+    "metric": { "type": "string", "minLength": 1, "examples": ["bodyweight", "restingHeartRate", "waist"] },
+    "value": { "type": "number" },
+    "unit": { "type": "string", "minLength": 1, "examples": ["kg", "bpm", "cm"] },
+    "notes": { "type": "string" }
+  }
+}

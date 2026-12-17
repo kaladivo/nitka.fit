@@ -1,0 +1,18 @@
+{
+  "$schema": "../../schemas/plan.schema.json",
+  "version": 1,
+  "id": "w1",
+  "weekStart": "2026-12-14",
+  "activities": [
+    {
+      "id": "a1",
+      "date": "2026-12-17",
+      "activity": "strength",
+      "exercises": [
+        { "name": "Bench press", "sets": 3, "reps": [8, 12], "restSec": 120 }
+      ]
+    },
+    { "id": "a2", "date": "2026-12-17", "activity": "meditation", "targetMinutes": 20 },
+    { "id": "a3", "date": "2026-12-18", "activity": "running", "targetKm": 5 }
+  ]
+}

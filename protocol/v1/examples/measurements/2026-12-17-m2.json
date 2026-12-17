@@ -1,0 +1,9 @@
+{
+  "$schema": "../../schemas/measurement.schema.json",
+  "version": 1,
+  "id": "m2",
+  "measuredAt": "2026-12-17T06:45:00+01:00",
+  "metric": "bodyweight",
+  "value": 75.2,
+  "unit": "kg"
+}
