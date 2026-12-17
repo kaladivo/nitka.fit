@@ -1,25 +1,38 @@
 import { useState } from 'react'
 import { Text, View } from 'react-native'
-import type { Activity, Session } from '../../shared/types'
-import { actual, dateText, nameOf, setText, target, type Entry } from './record'
-import { statuses } from './Home'
+import type { Session } from '../../shared/types'
+import { actual, dateText, nameOf, setText, statuses, type Entry } from './record'
 import { Action, Mark, Page, Row, styles } from './ui'
 
-function Plan({ item }: {item: Activity}) {
-  return <View style={{gap: 11}}>
-    <Text style={styles.label}>Plan · {dateText(item.date)}</Text>
-    {!!target(item) && <Text style={styles.body}>{target(item)}</Text>}
-    {item.exercises?.map((e, i) => <View key={i} style={[styles.rule, {paddingVertical: 8, gap: 4}]}>
-      <Text style={styles.strong}>{e.name}</Text>
-      <Text style={styles.detail}>{[
-        e.sets + ' × ' + (Array.isArray(e.reps) ? e.reps.join('–') : e.reps) + ' reps',
+function Plan({ activity, date, session }: Entry) {
+  const { targetKm, targetMinutes, exercises, notes } = activity
+  const goal = targetKm ?? targetMinutes
+  if (!goal && !exercises?.length && !notes && activity.date === date) return null
+  return <View style={{ gap: 12 }}>
+    <Text style={styles.label}>{activity.date === date ? 'Plan' : 'Planned for ' + dateText(activity.date)}</Text>
+    {!!goal && <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 7, flexWrap: 'wrap' }}>
+      <Text style={session || exercises?.length ? styles.heading : [styles.title, { fontSize: 84, lineHeight: 86 }]}>
+        {goal}
+      </Text>
+      <Text style={styles.strong}>{targetKm ? 'km' : 'min'}</Text>
+      {!!targetKm && !!targetMinutes && <Text style={styles.body}>in {targetMinutes} min</Text>}
+    </View>}
+    {exercises?.map((e, i) => {
+      const details = [
         e.restSec !== undefined && e.restSec + ' s rest',
         e.rir !== undefined && e.rir + ' RIR',
         e.superset && 'Superset ' + e.superset,
-      ].filter(Boolean).join(' · ')}</Text>
-      {!!e.notes && <Text style={styles.detail}>{e.notes}</Text>}
-    </View>)}
-    {!!item.notes && <Text style={styles.body}>{item.notes}</Text>}
+      ].filter(Boolean).join(' · ')
+      return <View key={i} style={[styles.rule, { paddingBottom: 14, gap: 5 }]}>
+        <View style={[styles.spread, { alignItems: 'baseline' }]}>
+          <Text style={[styles.strong, styles.grow]}>{e.name}</Text>
+          <Text style={styles.strong}>{e.sets} × {Array.isArray(e.reps) ? e.reps.join('–') : e.reps} reps</Text>
+        </View>
+        {!!details && <Text style={styles.detail}>{details}</Text>}
+        {!!e.notes && <Text style={styles.detail}>{e.notes}</Text>}
+      </View>
+    })}
+    {!!notes && <Text style={styles.body}>{notes}</Text>}
   </View>
 }
 
@@ -53,7 +66,7 @@ export default function Preview({ entry, onBack, start, edit, skip, undo }: {
     : session.status === 'skipped' ? <Action title="Undo skip" icon="rotate-ccw" onPress={undo} /> : null
   return <Page title={nameOf(activity)} onBack={onBack} label={dateText(date)} footer={footer}>
     {session && <Result session={session} />}
-    {(!session || session.plannedActivityId) && <Plan item={activity} />}
+    {(!session || session.plannedActivityId) && <Plan {...entry} />}
     {!session && <View>
       <Row title="Edit or move" icon="edit-2" onPress={edit} />
       {confirm ? <View style={{ gap: 12, marginTop: 15 }}>

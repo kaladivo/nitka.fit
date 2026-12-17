@@ -1,5 +1,5 @@
 import Feather from '@expo/vector-icons/Feather'
-import { useState, type ComponentProps, type ReactNode } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 import {
   Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
   type TextInputProps, type ViewStyle,
@@ -34,7 +34,7 @@ export const styles = StyleSheet.create({
 
 export type IconName = ComponentProps<typeof Feather>['name']
 export function Icon({ name, size = 21, color = colors.ink }: { name: IconName; size?: number; color?: string }) {
-  return <Feather name={name} size={size} color={color} />
+  return <Feather aria-hidden name={name} size={size} color={color} />
 }
 export function Mark({ size = 56 }: { size?: number }) {
   return <Image source={require('../../assets/brand/split-app.webp')} resizeMode="contain" style={{ width: size, height: size }} />
@@ -75,24 +75,24 @@ export function Row({ icon, title, detail, onPress, trailing }: {
   </Tap>
 }
 export function Field({ label, ...props }: TextInputProps & { label: string }) {
-  const [focus, setFocus] = useState(false)
   return <View style={{ gap: 6 }}>
-    <Text style={[styles.detail, { color: colors.ink, fontWeight: '500' }]}>{label}</Text>
+    <Text style={styles.label}>{label}</Text>
     <TextInput accessibilityLabel={label} placeholderTextColor={colors.muted}
-      onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
       {...props} style={[styles.field, props.multiline && { minHeight: 105, textAlignVertical: 'top' },
-        focus && { borderColor: colors.ink }, props.style]} />
+        props.style]} />
   </View>
 }
 export function Page({ onBack, title, label, children, footer }: {
-  onBack: () => void; title: string; label?: string; children: ReactNode; footer?: ReactNode
+  onBack?: () => void; title: string; label?: string; children: ReactNode; footer?: ReactNode
 }) {
   return <View style={styles.grow}>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page}>
       <View style={{ gap: 12 }}>
         <View style={styles.spread}>
-          <Tap label="Back" onPress={onBack} style={{...styles.touch, marginLeft: -9}}><Icon name="arrow-left" size={23} /></Tap>
-          <Text style={styles.label}>{label ?? 'Nitka'}</Text>
+          <Tap label="Back" disabled={!onBack} onPress={() => onBack?.()} style={{...styles.touch, marginLeft: -9}}>
+            <Icon name="arrow-left" size={23} />
+          </Tap>
+          <Text style={[styles.label, { flexShrink: 1, textAlign: 'right' }]}>{label ?? 'Nitka'}</Text>
         </View>
         <Text accessibilityRole="header" style={styles.title}>{title}</Text>
       </View>
