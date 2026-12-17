@@ -28,9 +28,8 @@ for (const dir of directories) {
   const links = [...files.keys()].filter(file => file.startsWith(dir + '/'))
     .map(file => `<li><a href="/protocol/${file}">${relative(dir, file)}</a></li>`).join('')
   await write('protocol/' + dir + '/index.html', page(dir,
-    `<article><h1>${dir}</h1><ul>${links}</ul></article>`))
+    `<article><h1>${dir}</h1><ul>${links}</ul></article>`, '/protocol/' + dir + '/'))
 }
-await write('protocol/index.html', pages.get('/spec/')!)
 await write('protocol/' + version + '/README.md', index)
 await write('llms.txt', index)
 await write('index.html', home)
@@ -56,6 +55,7 @@ for (const [name, path] of Object.entries(fonts)) {
   await copyFile('node_modules/' + path.split('/files/')[0] + '/LICENSE', out + '/' + name + '-license.txt')
 }
 await copyFile('style.css', out + '/style.css')
+await copyFile('share.png', out + '/share.png')
 
 const prefix = version + '/examples/'
 const example = [...files].filter(([path]) => path.startsWith(prefix))

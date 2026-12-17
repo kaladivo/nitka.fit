@@ -5,6 +5,9 @@ export const version = 'v1'
 const spec = '/spec/'
 const agent = '/protocol/' + version + '/README.md'
 const app = 'https://app.nitka.fit'
+const origin = 'https://nitka.fit'
+const imageAlt = 'Nitka Protocol logo with three chalk strokes and vermilion dimensions on a graphite grid.'
+const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
 const arrow = '<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 10h15m-6-6 6 6-6 6"/></svg>'
 const external = arrow.replace('<svg ', '<svg class="external" ')
 const records = [
@@ -12,8 +15,11 @@ const records = [
   ['Plans', 'plans'], ['Sessions', 'sessions'], ['Measurements', 'measurements'],
 ]
 
-export function page(title: string, content: string, current = '/') {
+export function page(title: string, content: string, path: string, description = 'Read the Nitka specification, JSON schemas and examples for a portable fitness record.') {
   const links = [[spec, 'Specification'], ['/explore/', 'Record viewer'], ['/#agents', 'For agents']]
+  const current = path.startsWith(spec) || path === '/protocol/' ? spec : path
+  const name = escape(path === '/' ? title : title + ' · Nitka Protocol')
+  const url = escape(origin + path)
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -21,8 +27,24 @@ export function page(title: string, content: string, current = '/') {
   <meta http-equiv="Content-Security-Policy" content="connect-src 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#191b1c">
-  <meta name="description" content="Nitka is an open format for taking your fitness record between apps, assistants and coaches. Read the spec or explore a record locally.">
-  <title>${title} · Nitka</title>
+  <title>${name}</title>
+  <meta name="description" content="${escape(description)}">
+  <link rel="canonical" href="${url}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Nitka">
+  <meta property="og:url" content="${url}">
+  <meta property="og:title" content="${name}">
+  <meta property="og:description" content="${escape(description)}">
+  <meta property="og:image" content="${origin}/share.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="${imageAlt}">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="${name}">
+  <meta name="twitter:description" content="${escape(description)}">
+  <meta name="twitter:image" content="${origin}/share.png">
+  <meta name="twitter:image:alt" content="${imageAlt}">
   <link rel="icon" href="/favicon.ico" sizes="16x16 32x32">
   <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
@@ -48,7 +70,7 @@ export function page(title: string, content: string, current = '/') {
 </body></html>`
 }
 
-export const home = page('Portable fitness record', `
+export const home = page('Nitka Protocol', `
   <section class="hero">
     <div class="pitch">
       <h1>Nitka<br>Protocol</h1>
@@ -80,14 +102,14 @@ export const home = page('Portable fitness record', `
       <code class="endpoint">https://mcp.nitka.fit/mcp</code>
       <a class="inline" href="/explore/#context">See what an assistant reads ${arrow}</a>
     </div>
-  </section>`)
+  </section>`, '/', 'An open format for taking your fitness record with you across apps, assistants and coaches.')
 
 export const viewer = page('Record viewer', `
   <section class="viewer">
     <h1>Record viewer</h1>
     <div id="viewer"></div><noscript>Enable JavaScript to inspect files on this device.</noscript>
     <script type="module" src="/viewer.js"></script>
-  </section>`, '/explore/')
+  </section>`, '/explore/', 'Explore a sample week or open your own fitness record privately in your browser.')
 
 const raw = (file: string) => '/protocol/' + file
 const route = (file: string) => spec + file.replace(/README\.md$/, '').replace(/\.(md|json)$/, '/')
@@ -97,7 +119,6 @@ const groups = [
   ['JSON Schemas', version + '/schemas/'],
   ['Example files', version + '/examples/'],
 ]
-const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 
 export function docs(files: Map<string, string>) {
   const names = new Map<string, string>()
@@ -112,7 +133,7 @@ export function docs(files: Map<string, string>) {
     '# Nitka Protocol ' + version,
     'Read the specification first. Use the bundled schemas for validation. All examples are fictional.',
     ...linkGroups.flatMap(({label, entries}) => [
-      '## ' + label, entries.map(([file, title]) => `- [${title}](https://nitka.fit${raw(file)})`).join('\n')
+      '## ' + label, entries.map(([file, title]) => `- [${title}](${origin}${raw(file)})`).join('\n')
     ])
   ].join('\n\n') + '\n'
   const pages = new Map<string, string>()
@@ -144,7 +165,7 @@ export function docs(files: Map<string, string>) {
       <div><h2 class="mono">${label}</h2>
       ${entries.map(([path, name]) => `<a href="${route(path)}" ${path === file ? 'aria-current="page"' : ''}>${name}</a>`).join('')}
       </div>`).join('')
-    pages.set(route(file), page(title, `
+    const content = `
       <div class="reference">
         <aside>
           <details><summary>Browse specification</summary><nav aria-label="Reference">${nav}</nav></details>
@@ -156,7 +177,9 @@ export function docs(files: Map<string, string>) {
           ${html}
           <a class="inline" href="/explore/">Open the record viewer ${arrow}</a>
         </article>
-      </div>`, spec))
+      </div>`
+    pages.set(route(file), page(title, content, route(file)))
+    if (file === 'README.md') pages.set('/protocol/', page(title, content, '/protocol/'))
   }
   return { pages, index }
 }

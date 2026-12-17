@@ -40,6 +40,24 @@ test('tab icons have a contrasting tile and both desktop sizes are available off
   for (const file of icons) expect(worker).toContain(`"/${file}"`)
 })
 
+test('every page has a static link preview with its own address and the full-size protocol image', () => {
+  const image = readFileSync(join(output, 'share.png'))
+  expect(image.toString('hex', 0, 8)).toBe('89504e470d0a1a0a')
+  expect([image.readUInt32BE(16), image.readUInt32BE(20)]).toEqual([1200, 630])
+  const paths = readdirSync(output, {recursive: true, encoding: 'utf8'})
+  for (const file of paths.filter(path => path.endsWith('index.html'))) {
+    const url = 'https://nitka.fit/' + file.slice(0, -'index.html'.length)
+    const head = readFileSync(join(output, file), 'utf8').split('</head>')[0]
+    const title = head.match(/<title>(.+)<\/title>/)?.[1]
+    expect(head).toContain(`rel="canonical" href="${url}"`)
+    expect(head).toContain(`property="og:url" content="${url}"`)
+    expect(head).toContain(`property="og:title" content="${title}"`)
+    expect(head).toContain('property="og:image" content="https://nitka.fit/share.png"')
+    expect(head).toContain('name="twitter:card" content="summary_large_image"')
+    expect(head).toContain('name="twitter:image" content="https://nitka.fit/share.png"')
+  }
+})
+
 test('the downloadable example opens in the viewer and generates the linked context', async () => {
   const file = new File([readFileSync(join(output, 'example.zip'))], 'example.zip')
   const { record, errors, counts } = await importFiles([file])
