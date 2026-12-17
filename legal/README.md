@@ -19,7 +19,13 @@ The DigitalOcean Frankfurt connector and Caddy had no request logging enabled at
 
 ## Public plugin
 
-Worldwide availability is the goal. Consider Czechia first after Czech localisation and review of consumer information, withdrawal, remedies and [ADR](https://coi.gov.cz/en/information-about-adr/). A plugin country restriction does not restrict direct access to the tracker. No country selection has been applied.
+Launch the public plugin in the [27 EU member states](https://european-union.europa.eu/principles-countries-history/eu-countries_en). Set `publication.countries` in the separate submission package to the following list.
+
+```json
+["AT","BE","BG","CY","CZ","DE","DK","EE","ES","FI","FR","GR","HR","HU","IE","IT","LT","LU","LV","MT","NL","PL","PT","RO","SE","SI","SK"]
+```
+
+Check localisation, consumer information, withdrawal, remedies and [ADR](https://coi.gov.cz/en/information-about-adr/) for the launch markets. Plugin availability does not restrict direct access to the tracker.
 
 The private package requests Nitka as the developer name. [OpenAI’s submission rules](https://developers.openai.com/plugins/deploy/submission) use the selected verified identity for the directory. Verify the displayed name, support page and approved public legal URLs before submission.
 
