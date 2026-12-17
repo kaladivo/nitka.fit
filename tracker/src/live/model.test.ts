@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import type { Activity, Session } from '../../../shared/types'
-import { clock, isStrength, logSet, nextStep, numeric, previousSets, seconds, selectionAfterSet, steps, swap, toggleTimer, update } from './model'
+import { clock, isStrength, logSet, nextStep, numeric, previousSets, seconds, selectStep, steps, swap, toggleTimer, update, type LiveSession } from './model'
 
 const start = Date.parse('2026-01-01T10:00:00Z')
 const session: Session = {
@@ -100,34 +100,62 @@ test('existing sets open the strength log even without a plan or a familiar acti
   expect(isStrength(other, { ...session, exercises: [{ name: 'Press', sets: [{ reps: 10 }] }] })).toBe(true)
 })
 
-test('an out-of-order selection survives warm-ups and working sets until it is complete', () => {
+function reopen(value: LiveSession): LiveSession {
+  return JSON.parse(JSON.stringify(value))
+}
+
+test('an out-of-order selection survives reloads, warm-ups and working sets until it is complete', () => {
   const plan = { ...activity, exercises: [bench, { ...bench, name: 'Row' }] }
-  let current = session
-  let selected: string | undefined = steps(plan, current)[1].slot
+  let current = reopen(selectStep(session, steps(plan, session)[1]))
   for (const set of [{ reps: 4, isWarmup: true }, { reps: 10 }, { reps: 9 }]) {
     const list = steps(plan, current)
-    const step = list.find(item => item.slot === selected)!
+    const step = nextStep(list, current)!
     expect(step.name).toBe('Row')
-    current = logSet(current, list, step, set)
-    selected = selectionAfterSet(list, step, set)
+    current = reopen(logSet(current, list, step, set))
   }
-  expect(selected).toBeUndefined()
-  expect(nextStep(steps(plan, current))?.name).toBe(bench.name)
+  expect(current.nitkaLive?.selected).toBeUndefined()
+  expect(nextStep(steps(plan, current), current)?.name).toBe(bench.name)
 })
 
 test('a later superset rotates from the chosen member before returning to earlier work', () => {
   const plan = { ...activity, exercises: [bench, ...['Row', 'Press', 'Curl'].map(name => ({ ...bench, name, superset: 'B' }))] }
-  let current = session
-  let selected: string | undefined = steps(plan, current)[2].slot
+  let current = selectStep(session, steps(plan, session)[2])
   for (const name of ['Press', 'Curl', 'Row', 'Press', 'Curl', 'Row']) {
     const list = steps(plan, current)
-    const step = list.find(item => item.slot === selected)!
+    const step = nextStep(list, current)!
     expect(step.name).toBe(name)
-    current = logSet(current, list, step, { reps: 10 })
-    selected = selectionAfterSet(list, step, { reps: 10 })
+    current = reopen(logSet(current, list, step, { reps: 10 }))
   }
-  expect(selected).toBeUndefined()
-  expect(nextStep(steps(plan, current))?.name).toBe(bench.name)
+  expect(current.nitkaLive?.selected).toBeUndefined()
+  expect(nextStep(steps(plan, current), current)?.name).toBe(bench.name)
+})
+
+test('a newly added duplicate exercise and its swap resume in the right slot during a paused rest', () => {
+  const first = steps(activity, session)
+  const paused = toggleTimer(logSet(session, first, first[0], { reps: 10 }, start + 3000), start + 8000)
+  const added = update(paused, {}, { added: [bench] })
+  const second = steps(activity, added)[1]
+  const selected = reopen(selectStep(added, second))
+  expect(nextStep(steps(activity, selected), selected)).toEqual(second)
+  const swapped = reopen(swap(selected, second, 'DB press'))
+  expect(nextStep(steps(activity, swapped), swapped)?.name).toBe('DB press')
+  expect(swapped.nitkaLive).toMatchObject({ since: null, restEnd: 63 })
+  expect(seconds(swapped, start + 90000)).toBe(8)
+  expect(update(swapped, { status: 'completed' }).nitkaLive).toBeUndefined()
+})
+
+test('a remote completion releases the selection, but an intentional extra set survives reload', () => {
+  const plan = { ...activity, exercises: [bench, { ...bench, name: 'Row', sets: 1 }] }
+  const selected = selectStep(session, steps(plan, session)[1])
+  const remote = { ...selected, exercises: [{ name: 'Row', sets: [{ reps: 10 }] }] }
+  const list = steps(plan, remote)
+  expect(nextStep(list, remote)).toBe(list[0])
+  expect(nextStep(steps(activity, selected), selected)?.name).toBe(bench.name)
+  const extra = reopen(selectStep(remote, list[1]))
+  expect(nextStep(list, extra)).toBe(list[1])
+  const logged = logSet(extra, list, list[1], { reps: 8 })
+  expect(nextStep(steps(plan, logged), logged)?.name).toBe(bench.name)
+  expect(nextStep(steps(plan, logged), extra)?.name).toBe(bench.name)
 })
 
 test('completion transfers a pending MCP swap to the first logged set in its own slot', () => {

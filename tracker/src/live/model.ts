@@ -7,6 +7,7 @@ type LiveState = {
   restStart?: number
   restEnd?: number
   added?: Exercise[]
+  selected?: { slot: string; extraAt?: number }
 }
 
 export type LiveSession = Omit<Session, 'exercises'> & { nitkaLive?: LiveState; exercises?: Result[] }
@@ -105,23 +106,36 @@ export function steps(activity: Activity, session: LiveSession): Step[] {
   })
 }
 
-export function nextStep(list: Step[]) {
+function selection(step: Step) {
+  return step.done >= step.sets ? { slot: step.slot, extraAt: step.done } : { slot: step.slot }
+}
+
+export function selectStep(session: LiveSession, step: Step): LiveSession {
+  return { ...session, nitkaLive: { ...session.nitkaLive, selected: selection(step) } }
+}
+
+export function nextStep(list: Step[], session?: LiveSession) {
+  const selected = session?.nitkaLive?.selected
+  const chosen = selected && list.find(item => item.slot === selected.slot)
+  // An assistant may have completed the slot since it was selected.
+  if (chosen && (chosen.done < chosen.sets || selected.extraAt === chosen.done)) return chosen
   const first = list.find(step => step.done < step.sets)
   if (!first?.superset) return first
   return list.reduce((next, step) => step.superset === first.superset && step.done < step.sets && step.done < next.done ? step : next, first)
 }
 
-export function selectionAfterSet(list: Step[], step: Step, set: LoggedSet) {
-  if (set.isWarmup) return step.slot
-  if (!step.superset) return step.done + 1 < step.sets ? step.slot : undefined
+function selectionAfterSet(list: Step[], step: Step, set: LoggedSet) {
+  if (set.isWarmup) return selection(step)
+  if (!step.superset) return step.done + 1 < step.sets ? selection(step) : undefined
   const group = list.filter(item => item.superset === step.superset)
   const index = group.findIndex(item => item.slot === step.slot)
-  return nextStep([...group.slice(index + 1), ...group.slice(0, index), { ...step, done: step.done + 1 }])?.slot
+  const next = nextStep([...group.slice(index + 1), ...group.slice(0, index), { ...step, done: step.done + 1 }])
+  return next && selection(next)
 }
 
 export function swap(session: LiveSession, step: Step, name: string) {
   const replacement: Result = { name, replaces: step.name, nitkaSlot: step.slot, sets: [] }
-  return update(session, { exercises: [...session.exercises ?? [], replacement] })
+  return update(session, { exercises: [...session.exercises ?? [], replacement] }, { selected: selection(step) })
 }
 
 export function logSet(session: LiveSession, list: Step[], step: Step, set: LoggedSet, now = Date.now()) {
@@ -138,7 +152,9 @@ export function logSet(session: LiveSession, list: Step[], step: Step, set: Logg
     && other.done < other.sets && other.done <= step.done)
   const rest = set.isWarmup || inRound ? 0 : step.restSec ?? 90
   const restStart = seconds(session, now)
-  return update(session, { exercises }, { restStart, restEnd: restStart + rest }, now)
+  const selected = set.isWarmup || session.nitkaLive?.selected?.slot === step.slot
+    ? selectionAfterSet(list, step, set) : undefined
+  return update(session, { exercises }, { restStart, restEnd: restStart + rest, selected }, now)
 }
 
 export function previousSets(sessions: Session[], name: string) {

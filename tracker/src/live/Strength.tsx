@@ -4,16 +4,15 @@ import type { LoggedSet } from '../../../shared/types'
 import { id, nameOf, setText } from '../record'
 import { Action, colors, Field, fonts, Icon, Mark, Page, Row, styles as s, Tap } from '../ui'
 import { Frame, Progress, Scale, type Controls } from './Frame'
-import { clock, logSet, nextStep, numeric, previousSets, selectionAfterSet, setsFor, steps, swap, update, type Step } from './model'
+import { clock, logSet, nextStep, numeric, previousSets, selectStep, setsFor, steps, swap, update, type Step } from './model'
 
 type Selection = { exercise: number; index: number; set: LoggedSet }
 
 export default function Strength(controls: Controls) {
   const { activity, record, session, save, finish } = controls
   const [page, setPage] = useState<'log' | 'list' | 'swap' | 'add' | Selection>('log')
-  const [selected, select] = useState<string>()
   const list = steps(activity, session)
-  const step = list.find(item => item.slot === selected) ?? nextStep(list)
+  const step = nextStep(list, session)
   const name = step?.name
   const previous = useMemo(() => name ? previousSets(record.sessions, name) : [], [record.sessions, name])
   const back = () => setPage('log')
@@ -28,11 +27,10 @@ export default function Strength(controls: Controls) {
   }
 
   if (typeof page === 'object') return <EditSet controls={controls} item={page} back={back} />
-  if (page === 'swap' || page === 'add') return <ChangeExercise controls={controls} step={page === 'swap' ? step : undefined}
-    back={back} onDone={slot => { select(slot); back() }} />
+  if (page === 'swap' || page === 'add') return <ChangeExercise controls={controls} step={page === 'swap' ? step : undefined} back={back} />
   if (page === 'list') return <Page title="Exercises" label={nameOf(activity)} onBack={back}>
     <View>{list.map(item => <Row key={item.slot} title={item.name} trailing={item.done + '/' + item.sets}
-      detail={prescription(item)} onPress={() => { select(item.slot); back() }} />)}</View>
+      detail={prescription(item)} onPress={() => { save(selectStep(session, item)); back() }} />)}</View>
     <Action title="Add exercise" tone="outline" icon="plus" onPress={() => setPage('add')} />
     {!!activity.notes && <Text style={s.body}>{activity.notes}</Text>}
     {!!logged.length && <View><Text style={s.label}>Logged sets · Tap to edit</Text>{history(logged)}</View>}
@@ -57,10 +55,8 @@ export default function Strength(controls: Controls) {
   const prior = previous[recent.length] ?? previous.at(-1)
   const reference = recent.at(-1) ?? prior
   return <Entry key={JSON.stringify([step.slot, step.name, logged.length])}
-    controls={controls} step={step} done={done} total={total} prior={prior} reference={reference} onSubmit={set => {
-      save(logSet(session, list, step, set))
-      if (selected || set.isWarmup) select(selectionAfterSet(list, step, set))
-    }}>
+    controls={controls} step={step} done={done} total={total} prior={prior} reference={reference}
+    onSubmit={set => save(logSet(session, list, step, set))}>
     <View style={s.spread}>
       <Tap label="Exercises" onPress={openList} style={{ ...s.row, gap: 7, minHeight: 44 }}>
         <Icon name="list" size={18} />
@@ -204,8 +200,8 @@ function EditSet({ controls, item, back }: { controls: Controls; item: Selection
   </Page>
 }
 
-function ChangeExercise({ controls, step, back, onDone }: {
-  controls: Controls; step?: Step; back: () => void; onDone: (slot: string | undefined) => void
+function ChangeExercise({ controls, step, back }: {
+  controls: Controls; step?: Step; back: () => void
 }) {
   const { session, save, activity } = controls
   const [name, setName] = useState('')
@@ -215,10 +211,12 @@ function ChangeExercise({ controls, step, back, onDone }: {
   const title = step ? 'Swap exercise' : 'Add exercise'
   function submit() {
     const exercise = { name: name.trim(), sets: numeric(sets, true), reps: numeric(reps, true) }
-    const next = step ? swap(session, step, exercise.name)
-      : update(session, {}, { added: [...session.nitkaLive?.added ?? [], exercise] })
-    save(next)
-    onDone(step?.slot ?? steps(activity, next).at(-1)?.slot)
+    if (step) save(swap(session, step, exercise.name))
+    else {
+      const next = update(session, {}, { added: [...session.nitkaLive?.added ?? [], exercise] })
+      save(selectStep(next, steps(activity, next).at(-1)!))
+    }
+    back()
   }
   return <Page title={title} onBack={back} label={nameOf(activity)}
     footer={<Action title={title} icon={step ? 'repeat' : 'plus'} disabled={!valid} onPress={submit} />}>
