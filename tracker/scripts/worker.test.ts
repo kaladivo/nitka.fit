@@ -26,7 +26,7 @@ function browser() {
   function install(id: string) {
     const cacheName = key(id)
     const cache = caches.open(cacheName)
-    const urls = ['/index.html', '/sync/index.js', '/nitka-plugin.zip', bundle(id)]
+    const urls = ['/index.html', '/sync/index.js', '/nitka-plugin.zip', '/tracker.js']
     for (const path of urls) cache.put(path, new Response(id))
     const events = new Map<string, (event: object) => void>()
     const self = {
@@ -58,8 +58,8 @@ test('a tab opening across activation can still fetch the script named by its ol
   first.cache.put('/obsolete.js', new Response('obsolete'))
   const next = install('b')
   await next.activate()
-  expect(await next.read(bundle('a'))).toBe('a')
-  expect(await next.read(bundle('a'))).toBe('a')
+  expect(await next.read(bundle('a'))).toBe('b')
+  expect(await next.read('/tracker.js')).toBe('b')
   expect(await next.read(bundle('b'))).toBe('b')
   expect(await next.read('/')).toBe('b')
   expect(await next.read('/connect')).toBe('b')
@@ -69,20 +69,17 @@ test('a tab opening across activation can still fetch the script named by its ol
   expect(await next.read('/share.png')).toBeUndefined()
   expect(await next.read(bundle('a'), 'POST')).toBeUndefined()
   expect(await next.read('https://other.example' + bundle('a'))).toBeUndefined()
-  expect(caches.keys()).toEqual([key('a'), key('b')])
+  expect(caches.keys()).toEqual([key('b')])
 })
 
-test('retain the last active build, skipping failed installs and superseded updates', async () => {
+test('the entry follows the active cache and ignores staging builds', async () => {
   const { install, caches } = browser()
   caches.open('unrelated')
-  await install('a').activate()
-  await install('b').activate()
-  caches.open(key('c'))
-  install('d')
-  const last = install('e')
-  await last.activate()
-  expect(caches.keys()).toEqual(['unrelated', key('b'), key('e')])
-  expect(await last.read(bundle('b'))).toBe('b')
-  expect(await last.read(bundle('a'))).toBe('network')
-  expect(await last.read(bundle('d'))).toBe('network')
+  const active = install('a')
+  await active.activate()
+  const next = install('b')
+  expect(await active.read('/tracker.js')).toBe('a')
+  await next.activate()
+  expect(await next.read('/tracker.js')).toBe('b')
+  expect(caches.keys()).toEqual(['unrelated', key('b')])
 })

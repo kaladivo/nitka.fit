@@ -1,5 +1,8 @@
 {
-  "rewrites": [{ "source": "/connect", "destination": "/index.html" }],
+  "rewrites": [
+    { "source": "/connect", "destination": "/index.html" },
+    { "source": "/_expo/static/js/web/index-:hash([a-f0-9]{32}).js", "destination": "/tracker.js" }
+  ],
   "headers": [
     {
       "source": "/(.*)",
@@ -13,6 +16,10 @@
     {
       "source": "/share.png",
       "headers": [{ "key": "Cross-Origin-Resource-Policy", "value": "cross-origin" }]
+    },
+    {
+      "source": "/tracker.js",
+      "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
     },
     {
       "source": "/sw.js",
