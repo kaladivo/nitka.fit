@@ -2,7 +2,8 @@ import { expect, test } from 'bun:test'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { zipSync } from 'fflate'
-import { importFiles, asOf, inspect } from './local'
+import { importFiles, asOf, inspect, inspectText, inspectEvolu } from './local'
+import { emptyRecord } from '../shared/types'
 import { getFitnessContext } from '../shared/format'
 
 const output = join(import.meta.dir, 'dist')
@@ -14,6 +15,8 @@ test('all generated pages link to the current source, worked examples and existi
   expect(pages).toContain('spec/index.html')
   for (const page of pages) {
     const html = readFileSync(join(output, page), 'utf8')
+    const policy = page === 'explore/index.html' ? 'wss://evolu.linky.fit wss://evolu.eu.freedomrelay.dev' : "'none'"
+    expect(html).toContain(`content="connect-src ${policy}"`)
     for (const icon of icons) expect(html).toContain(`href="/${icon}"`)
     for (const [, path, hash] of html.matchAll(/(?:href|src)="(\/[^"#]*)(#[^"]+)?"/g)) {
       const file = join(output, path, path.endsWith('/') ? 'index.html' : '')
@@ -109,4 +112,32 @@ test('plan-only context starts on the latest week regardless of selection order'
   })))
   expect(errors).toEqual([])
   expect(asOf(record)).toBe('2026-12-21')
+})
+
+test('pasted files use the same validated format, with an inferred or explicit filename', () => {
+  const sources = join(import.meta.dir, '../protocol/v1/examples')
+  for (const group of ['sessions', 'plans', 'measurements', 'notes']) {
+    for (const filename of readdirSync(join(sources, group))) {
+      const content = readFileSync(join(sources, group, filename), 'utf8')
+      expect(inspectText(content, '')).toEqual(inspect([{path: filename, content}]))
+    }
+  }
+  expect(inspectText('# Profile\nCyclist', '').record.profile).toContain('Cyclist')
+  expect(inspectText('# Goals\nA faster 5 km', '').record.goals).toContain('5 km')
+  expect(inspectText('No heading', 'GOALS.md').record.goals).toBe('No heading')
+  expect(inspectText('A walk', '2026-12-17-xyz.md').record.notes[0].id).toBe('xyz')
+  expect(() => inspectText('{', '')).toThrow('JSON syntax')
+  expect(() => inspectText('Unnamed', '')).toThrow('original filename')
+  expect(() => inspectText('test', '../PROFILE.md')).toThrow('Unsafe path')
+  expect(() => inspectText('{"version":2,"weekStart":"2026-12-14"}', '')).toThrow('unsupported version')
+})
+
+test('synced snapshots validate before display and omit absent documents', async () => {
+  expect(inspectEvolu(emptyRecord()).total).toBe(0)
+  const file = new File([readFileSync(join(output, 'example.zip'))], 'example.zip')
+  const data = await importFiles([file])
+  expect(inspectEvolu(data.record)).toEqual(data)
+  data.record.plans[0].activities[0].date = 'invalid'
+  expect(() => inspectEvolu(data.record)).toThrow('Invalid fitness record')
+  expect(() => inspectEvolu({ ...emptyRecord(), notes: [{ id: 'a', date: '2026-12-17', content: '---\n' }] })).toThrow()
 })

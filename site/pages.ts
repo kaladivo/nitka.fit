@@ -24,7 +24,7 @@ export function page(title: string, content: string, path: string, description =
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="connect-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="connect-src ${path === '/explore/' ? 'wss://evolu.linky.fit wss://evolu.eu.freedomrelay.dev' : "'none'"}">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#191b1c">
   <title>${name}</title>
@@ -91,7 +91,7 @@ export const home = page('Nitka Protocol', `
       <p>You finish one set of bench press. Someone else needs the bench, so you switch to dumbbells. What should your coach see next week?</p>
       <p>The plan keeps your original target. The session records every set you did. A note explains why you switched. Follow the links between them in the example week.</p>
       <a class="inline" href="/explore/#plans">Follow the bench press ${arrow}</a>
-      <a class="inline" href="/explore/#import">Open your own export ${arrow}</a>
+      <a class="inline" href="/explore/#import">Open your own record ${arrow}</a>
     </div>
   </section>
   <section class="feature" id="agents">
@@ -107,7 +107,7 @@ export const home = page('Nitka Protocol', `
 export const viewer = page('Record viewer', `
   <section class="viewer">
     <h1>Record viewer</h1>
-    <div id="viewer"></div><noscript>Enable JavaScript to inspect files on this device.</noscript>
+    <div id="viewer"></div><noscript>Enable JavaScript to inspect records on this device.</noscript>
     <script type="module" src="/viewer.js"></script>
   </section>`, '/explore/', 'Explore a sample week or open your own fitness record privately in your browser.')
 
