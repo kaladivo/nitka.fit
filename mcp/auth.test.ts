@@ -10,6 +10,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { UnauthorizedError, type OAuthClientProvider } from '@modelcontextprotocol/sdk/client/auth.js'
 import { StreamableHTTPClientTransport, StreamableHTTPError } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import type { OAuthClientInformationMixed, OAuthTokens } from '@modelcontextprotocol/sdk/shared/auth.js'
+import { chatGPTPublicClientId } from '../shared/chatgpt.ts'
 import { emptyRecord, type Connection, type ProfileStore } from '../shared/types.ts'
 import type { withRecord } from '../sync/server.ts'
 import { checkStatus, decide, disconnect, getConsent, providers, type Assistant } from '../tracker/src/connections/api.ts'
@@ -81,9 +82,9 @@ async function fixture(t: TestContext, run?: typeof withRecord) {
     return request(input, { ...init, headers: { ...init.headers, cookie, origin: tracker } })
   })
 
-  async function begin(name: Assistant, method = 'none', clientMetadataUrl?: string) {
+  async function begin(name: Assistant, method = 'none', clientMetadataUrl?: string, registeredId?: string) {
     const redirectUrl = providers[name].callback
-    let info: OAuthClientInformationMixed | undefined
+    let info: OAuthClientInformationMixed | undefined = registeredId ? { client_id: registeredId } : undefined
     let tokens: OAuthTokens | undefined
     let verifier = ''
     let authorization = new URL(issuer)
@@ -148,6 +149,41 @@ async function fixture(t: TestContext, run?: typeof withRecord) {
     },
   }
 }
+
+test('ChatGPT manual client accepts a blank or omitted secret and still requires consent and PKCE', async t => {
+  const f = await fixture(t)
+  const client_id = chatGPTPublicClientId
+  for (const blank of [true, false]) {
+    const register = t.mock.method(f.vault, 'register')
+    const a = await f.begin('ChatGPT', 'none', undefined, client_id)
+    assert.equal(a.authorization.searchParams.get('client_id'), client_id)
+    const wrong = new URL(a.authorization)
+    wrong.searchParams.set('redirect_uri', providers.Claude.callback)
+    assert.equal((await f.request(wrong)).status, 400)
+    const code = (await a.approve()).searchParams.get('code')!
+    const fields = {
+      client_id, code, grant_type: 'authorization_code', code_verifier: a.verifier,
+      redirect_uri: providers.ChatGPT.callback, resource, ...(blank ? { client_secret: '' } : {}),
+    }
+    const redeem = (extra: Record<string, string>, headers?: HeadersInit) => f.request('/token', {
+      method: 'POST', headers, body: new URLSearchParams({ ...fields, ...extra }),
+    })
+    assert.equal((await redeem({ client_secret: 'invalid' })).status, 401)
+    assert.equal((await redeem({}, { Authorization: 'Basic ' + Buffer.from(client_id + ':').toString('base64') })).status, 401)
+    assert.equal((await redeem({ code_verifier: randomKey() })).status, 400)
+    const response = await redeem({})
+    assert.equal(response.status, 200)
+    const { access_token: token } = await response.json()
+    assert.ok(f.vault.lookup(token))
+    assert.equal(register.mock.callCount(), 0)
+    assert.equal(f.metadata.mock.callCount(), 0)
+    f.restart()
+    assert.ok(f.vault.lookup(token))
+    const revoke = await f.request('/revoke', { method: 'POST', body: new URLSearchParams({ client_id, token }) })
+    assert.equal(revoke.status, 200)
+    assert.ok(!f.vault.lookup(token))
+  }
+})
 
 test('ChatGPT uses CIMD without registration, enforces PKCE and can revoke after restart', async t => {
   const f = await fixture(t)

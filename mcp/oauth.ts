@@ -58,7 +58,7 @@ function authenticate(vault: Vault, params: URLSearchParams, header?: string) {
   if (params.has('client_assertion') || params.has('client_assertion_type')) return
   let id = params.get('client_id')
   let secret = params.get('client_secret')
-  let method = secret === null ? 'none' : 'client_secret_post'
+  let method = secret ? 'client_secret_post' : 'none'
   if (header) {
     if (!/^Basic [a-zA-Z0-9+/]+=*$/i.test(header) || secret !== null) return
     const [username, password, extra] = Buffer.from(header.slice(6), 'base64').toString().split(':')

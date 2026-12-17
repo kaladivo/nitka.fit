@@ -9,6 +9,8 @@ Add `https://mcp.nitka.fit/mcp` as a remote MCP server with OAuth. ChatGPT and C
 
 Start from **Settings → Connections** in the tracker to copy the public URL and find an editable opening prompt. Use the same browser profile that holds your record. A standalone PWA or in-app browser may have separate storage. If the record is empty, wait for sync. To switch accounts, close the request, log out in Settings and log in with the right recovery secret before pairing.
 
+If automatic registration is unavailable in ChatGPT, select **User-Defined OAuth Client**. In Nitka, open **Settings → Connections → Manual setup → Connect ChatGPT → Can’t create the plugin?** and copy the [public client ID](../shared/chatgpt.ts). Leave the client secret blank. If prompted, choose token authentication `none` and scope `fitness`. This client is registered on startup and still requires the exact ChatGPT callback, S256 PKCE and your approval. Never enter your Nitka recovery secret in ChatGPT.
+
 ## Run locally
 
 Use Node 24 and Bun. From the repository root, install each package with its own lockfile.
