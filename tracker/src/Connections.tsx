@@ -113,13 +113,13 @@ function Approval({ store }: Pick<Props, 'store'>) {
       <Text accessibilityRole="header" style={styles.title}>Connect {name}?</Text>
       <Text style={styles.body}>Approve only if you started this request in your own {name} account.</Text>
     </View>
-    {empty && <Text style={styles.hint}>This profile is empty. If you already track workouts in Nitka, restore your profile in Settings before connecting.</Text>}
+    {empty && <Text style={styles.hint}>This record is empty. If you expected workouts, wait for sync. To switch accounts, close this request, log out in Settings and log in with the right recovery secret before reconnecting.</Text>}
     <View style={{ gap: 16 }}>
       <Permission icon="edit-3" title="Read and change your entire record">
         {name} and Nitka’s connector server can read and edit your profile, goals, coaching notes, plans, sessions and measurements.
       </Permission>
-      <Permission icon="lock" title="Your recovery phrase stays here">
-        Nitka shares the key for this fitness record with its server. Your private settings and recovery phrase stay on your devices.
+      <Permission icon="lock" title="Your recovery secret stays private">
+        Nitka shares the fitness record key with its server. Your private settings stay on your devices. Never share your recovery secret with an assistant.
       </Permission>
       <Permission icon="link" title="Access lasts until you disconnect">
         You can stop future access in Settings → Connections. This won’t erase information already shared.

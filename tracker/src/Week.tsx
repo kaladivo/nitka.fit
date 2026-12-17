@@ -71,9 +71,9 @@ function AgendaDay({ date, items, open, add }: {
   </View>
 }
 
-export default function Week({ record, entries, date, select, add, open, connect, restore }: {
+export default function Week({ record, entries, date, select, add, open, connect }: {
   record: FitnessRecord; entries: Entry[]; date: string; select: (date: string) => void; add: (date: string) => void
-  open: (item: Entry) => void; connect: () => void; restore: () => void
+  open: (item: Entry) => void; connect: () => void
 }) {
   const [month, setMonth] = useState(false)
   const today = ymd()
@@ -130,10 +130,6 @@ export default function Week({ record, entries, date, select, add, open, connect
       <Tap label="Connect ChatGPT or Claude" style={{ ...styles.row, minHeight: 44, gap: 8 }} onPress={connect}>
         <Icon name="link" size={17} /><Text style={styles.strong}>Connect ChatGPT or Claude</Text>
       </Tap>
-      <Tap label="Restore a profile" style={{ ...styles.row, minHeight: 44, gap: 8 }} onPress={restore}>
-        <Icon name="key" size={17} /><Text style={styles.strong}>Restore a profile</Text>
-      </Tap>
-      <Text style={styles.detail}>Save your recovery phrase in Settings.</Text>
     </View>}
   </ScrollView>
 }
