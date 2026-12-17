@@ -48,7 +48,7 @@ export default function Strength(controls: Controls & {
   const add = () => setPage('add')
   const exercises = (desktop || page === 'list') && <>
     {!!list.length && <View>{list.map(item => {
-      const current = desktop && item.slot === step?.slot
+      const current = item.slot === step?.slot
       return <View key={item.slot} style={current && { borderLeftWidth: 3, borderLeftColor: colors.accent, paddingLeft: 12 }}>
         <Row selected={current} title={item.name} trailing={item.done + '/' + item.sets}
           detail={prescription(item)} onPress={() => { save(selectStep(session, item)); if (page === 'list') back() }} />
@@ -110,8 +110,9 @@ export default function Strength(controls: Controls & {
     setDrafts(all => ({ ...all, [row]: { ...all[row], ...patch } }))
   }
   const values = readSet(current)
-  const swapAction = <Tap label="Swap exercise" onPress={() => setPage('swap')} style={{ ...s.row, gap: 7, minHeight: 44 }}>
-    <Icon name="repeat" size={17} /><Text style={s.strong}>Swap</Text>
+  const exerciseList = !desktop && <Tap label="Exercises" onPress={openList} style={{ ...s.row, gap: 6, minHeight: 44 }}>
+    <Icon name="list" size={16} />
+    <Text style={[s.strong, { fontSize: 15 }]}>Exercises</Text>
   </Tap>
   const { elapsed } = controls
   const end = session.nitkaLive?.restEnd ?? 0
@@ -119,6 +120,7 @@ export default function Strength(controls: Controls & {
   const restDuration = end - (session.nitkaLive?.restStart ?? elapsed)
   const compact = width < 360 || (!desktop && (width <= 430 || height <= 700) && step.name.length > 12)
   const label = current.warm ? 'Warm-up' : step.done >= step.sets ? 'Extra set' : 'Set ' + (step.done + 1) + ' of ' + step.sets
+  const progressLabel = step.superset ? 'Superset ' + step.superset + (desktop ? '  /  ' : '\n') + label : label
   const changeRest = (restEnd: number) => save(update(session, {}, { restEnd }))
   const action = <View style={{ gap: 8 }}>
     {rest > 0 && <View>
@@ -145,29 +147,24 @@ export default function Strength(controls: Controls & {
   </View>
 
   return <Frame key={step.slot} controls={controls} sidebar={sidebar} action={action}>
-    <View style={{ gap: 9 }}>
-      <Scale compact={!desktop} ratio={done / total} left={step.superset ? 'Superset ' + step.superset + '  /  ' + label : label}
-        right={done + '/' + total + ' sets'}>{marks}</Scale>
+    <View style={{ gap: desktop ? 9 : 4 }}>
+      <Scale action={exerciseList} ratio={done / total} left={progressLabel} right={done + '/' + total + ' sets'}>{marks}</Scale>
       <View style={s.spread}>
         <Text accessibilityRole="header" style={[s.title, s.grow, desktop && s.desktopTitle, compact && { fontSize: 32, lineHeight: 34 }]}>{step.name}</Text>
         <Mark size={compact ? 42 : 60} />
       </View>
       <View style={s.spread}>
-        <Text style={[s.strong, {flexShrink: 1}]}>{prescription(step)}</Text>
-        {desktop && swapAction}
+        <Text style={[s.strong, { flexShrink: 1 }, width < 365 && { fontSize: 14 }]}>{prescription(step)}</Text>
+        <Tap label="Swap exercise" onPress={() => setPage('swap')} style={{ ...s.row, gap: desktop ? 7 : 5, minHeight: 44 }}>
+          <Icon name="repeat" size={desktop ? 17 : 16} />
+          <Text style={[s.strong, !desktop && { fontSize: 15 }]}>Swap</Text>
+        </Tap>
       </View>
       {step.name !== step.planned && <Text style={s.detail}>In place of {step.planned}</Text>}
       {!!step.notes && <Text style={s.detail}>{step.notes}</Text>}
     </View>
     <SetTable step={step} session={session} previous={previous} recent={recent}
       pending={pending} change={change} edit={edit} />
-    {!desktop && <View style={s.spread}>
-      <Tap label="Exercises" onPress={openList} style={{ ...s.row, gap: 7, minHeight: 44 }}>
-        <Icon name="list" size={18} />
-        <Text style={s.strong}>Exercises</Text>
-      </Tap>
-      {swapAction}
-    </View>}
   </Frame>
 }
 
