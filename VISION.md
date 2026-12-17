@@ -6,7 +6,7 @@ People should be able to take their fitness history, goals and plans between app
 
 ## Milestone 1 · Protocol website and local record viewer
 
-**Planned.** A visitor should be able to read the specification, give it to an agent and explore a complete fitness record in their browser without creating an account.
+A visitor can [read the specification](https://nitka.fit/spec/), give it to an agent and [explore a complete fitness record](https://nitka.fit/explore/) in their browser without creating an account.
 
 ### Read the specification
 
@@ -23,19 +23,19 @@ Show every imported profile, goal document, note, plan, session and measurement.
 
 **Personal files stay in the browser.** Read, validate and display them locally. Never upload their contents to the website, analytics or an AI service. Keep the demo read-only and let visitors clear their data.
 
-Direct import from Evolu is an option to explore. The first demo should work with local files alone.
+The viewer can also open a [read-only snapshot from Evolu](tracker/README.md#open-your-synced-record-in-the-explorer) with a viewer key.
 
 ### How we'll know it works
 
 A visitor can open the example week, follow the planned bench press to the logged dumbbell substitution and read the note explaining the change. They can repeat that journey with their own export. After the site loads, the file import and viewer should still work with the network disconnected.
 
-## What follows
+## Fitness tracker
 
-The [fitness tracker](README.md#the-first-five-minutes) will use the same record for day-to-day planning and logging. The website gives people a way to inspect their data independently of the tracker.
+The [fitness tracker](tracker/README.md) uses the same record for day-to-day planning and logging. The website gives people a way to inspect their data independently of the tracker.
 
 ## Assistant connections
 
-**Planned for the tracker.** We will host one MCP server for ChatGPT and Claude. Users can connect either assistant without running a server, creating another login or pasting credentials into chat. The [local viewer](#explore-a-record) stays independent and never sends imported files to this service.
+We host one [MCP server](mcp/README.md) for ChatGPT and Claude. Users can connect either assistant without running a server, creating another login or pasting credentials into chat. The [local viewer](#explore-a-record) stays independent and never sends imported files to this service.
 
 ### One record, two Evolu owners
 

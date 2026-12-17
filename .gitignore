@@ -3,8 +3,11 @@
 !.env.example
 .DS_Store
 
-# Local training history and coaching notes
+# Personal records and local connections
 /examples/personal/
+nitka-????-??-??.zip
+nitka-linked-plugin.zip
+connections.sqlite*
 
 node_modules/
 dist/

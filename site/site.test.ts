@@ -16,6 +16,7 @@ test('all generated pages link to the current source, worked examples and existi
   expect(pages).toContain('support/index.html')
   for (const page of pages) {
     const html = readFileSync(join(output, page), 'utf8')
+    expect(html).toContain('href="https://github.com/kaladivo/nitka.fit"')
     expect(html).toContain('href="/support/"')
     expect(html).toContain('href="/privacy/"')
     expect(html).toContain('href="/terms/"')

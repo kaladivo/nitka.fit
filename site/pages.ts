@@ -17,7 +17,10 @@ const records = [
 ]
 
 export function page(title: string, content: string, path: string, description = 'Read the Nitka specification, JSON schemas and examples for a portable fitness record.') {
-  const links = [[spec, 'Specification'], ['/explore/', 'Record viewer'], ['/#agents', 'For agents']]
+  const links = [
+    [spec, 'Specification'], ['/explore/', 'Record viewer'], ['/#agents', 'For agents'],
+    ['https://github.com/kaladivo/nitka.fit', 'GitHub'],
+  ]
   const current = path.startsWith(spec) || path === '/protocol/' ? spec : path
   const name = escape(path === '/' ? title : title + ' · Nitka Protocol')
   const url = escape(origin + path)

@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 304" fill="#f5f5ee" text-anchor="middle">
+  <title>Bench press to dumbbell press</title>
+  <defs>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#323536"/>
+    </pattern>
+    <g id="plates">
+      <rect x="0" y="-55" width="22" height="110" rx="5"/>
+      <rect x="26" y="-40" width="16" height="80" rx="4"/>
+      <rect x="46" y="-14" width="9" height="28" rx="2"/>
+    </g>
+    <g id="dumbbell" fill="#ff5b34">
+      <rect x="-28" y="-7" width="56" height="14" rx="3"/>
+      <path d="M-29-34h-24l-8 9v50l8 9h24l5-6v-56zM29-34h24l8 9v50l-8 9H29l-5-6v-56z"/>
+      <path d="M-61-18h37m48 0h37M-61 18h37m48 0h37" stroke="#191b1c" stroke-width="2"/>
+    </g>
+  </defs>
+  <rect width="960" height="304" fill="#191b1c" rx="12"/>
+  <rect width="960" height="304" fill="url(#grid)" rx="12"/>
+  <g stroke="#737875" fill="none">
+    <path d="M32 128H928M240 60V196M720 60V196" stroke-dasharray="10 5 2 5"/>
+    <path d="M24 32h16m-8-8v16m888-8h16m-8-8v16M24 272h16m-8-8v16m888-8h16m-8-8v16"/>
+  </g>
+  <g transform="translate(240 128)">
+    <path d="M-100-5H100V5H-100zM-166-8h18V8h-18zM148-8h18V8h-18z"/>
+    <use href="#plates" x="96"/>
+    <use href="#plates" x="96" transform="scale(-1 1)"/>
+  </g>
+  <path d="M446 128h66m-18-18 18 18-18 18" stroke="#ff5b34" stroke-width="4" fill="none"/>
+  <use href="#dumbbell" transform="translate(644 128) rotate(-26)"/>
+  <use href="#dumbbell" transform="translate(796 128) rotate(-26)"/>
+  <g font-family="monospace" font-size="18" letter-spacing="2" fill="#ff7957">
+    <text x="240" y="46">SET 01</text>
+    <text x="720" y="46">SETS 02–03</text>
+  </g>
+  <g font-family="Arial, sans-serif" font-size="32" font-weight="700">
+    <text x="240" y="228">Bench press</text>
+    <text x="720" y="228">Dumbbell press</text>
+  </g>
+  <g font-family="Arial, sans-serif" font-size="23" fill="#c4c6c5">
+    <text x="240" y="266">60 kg × 10 reps</text>
+    <text x="720" y="266">20 kg per hand × 10, 9 reps</text>
+  </g>
+</svg>

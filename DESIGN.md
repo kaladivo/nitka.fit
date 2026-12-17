@@ -1,6 +1,6 @@
 # Nitka visual direction · Split
 
-**Selected direction · Study 03 of 05.** Use Split for both the [protocol website](VISION.md) and the [fitness tracker](README.md#the-first-five-minutes). The protocol looks like a precision drawing. The app feels like a piece of sports equipment you can hold.
+The [protocol website](https://nitka.fit/) and the [fitness tracker](tracker/README.md) share the Split mark. The protocol looks like a precision drawing. The app feels like a piece of sports equipment you can hold.
 
 The running screen illustrates the visual language. The same hierarchy should work for lifting, meditation and a mixed week of activities.
 
@@ -58,7 +58,3 @@ Lead with the activity and one dominant value. Place the 3D mark beside the titl
 | Meditation | Time remaining | Pause |
 
 For a quiet session, reduce the number of readings and marks on screen. Keep the shared type, spacing and color roles. The identity should still be recognizable without the 3D object.
-
-## Local reference
-
-In the uncommitted `Nitka-Identity-Studies.html` gallery, press **3** to open Split. **Compare marks** shows the two finishes side by side. The gallery is a design reference and is not required to build the product.
