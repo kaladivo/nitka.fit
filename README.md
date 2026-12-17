@@ -2,7 +2,9 @@
 
 An open-source fitness tracker for seeing your week, doing today's session and keeping a history you can take anywhere. Plan with ChatGPT, Claude or a human coach. Open the app when it's time to train.
 
-This repository starts with the product brief. The whole project will be open source, including the app, the fitness data format and the connectors. The license is still to be chosen.
+[**Product vision and first milestone**](VISION.md) · Build a website where people and agents can read the specification and visitors can explore their own fitness records locally in the browser.
+
+The whole project will be open source, including the app, the fitness data format and the connectors. The license is still to be chosen.
 
 ## Why build it?
 
