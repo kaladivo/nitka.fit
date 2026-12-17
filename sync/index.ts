@@ -5,7 +5,7 @@ import {
 } from '@evolu/common'
 import { createEvoluDeps, createRun } from '@evolu/web'
 import type { Connection, ProfileRequest, ProfileStore } from '../shared/types.ts'
-import { confirmSync, onOwnerRemoved, whileCurrent } from './logout.ts'
+import { confirmSync, logoutIfCurrent, onOwnerRemoved, whileCurrent } from './logout.ts'
 import { parseRecoverySecret, recoverySecret } from './recovery.ts'
 import { viewerKey } from './viewerKey.ts'
 import { changes, connectionRows, readRecord, recordRows, relays, type Row } from './rows.ts'
@@ -130,12 +130,11 @@ async function open(secretToAdd?: OwnerSecret): Promise<ProfileStore | null> {
       logout() {
         return loggingOut ??= enqueue(async () => {
           if (!app.appOwners.get().some(owner => owner.id === master.id)) return
-          const synced = await whileCurrent(app.current, current, () =>
-            confirmSync(db, run.deps.syncState, [master, fitness]))
-          if (!synced) {
-            throw new ProfileError('Some changes may still be syncing. Check your connection and try logging out again.')
-          }
-          if (app.current.get() === current) getOrThrow(await app.remove(master.id))
+          await logoutIfCurrent(app.current, current, async () => {
+            if (!await confirmSync(db, run.deps.syncState, [master, fitness])) {
+              throw new ProfileError('Some changes may still be syncing. Check your connection and try logging out again.')
+            }
+          }, async () => { getOrThrow(await app.remove(master.id)) })
         }).catch(error => {
           loggingOut = undefined
           if (error instanceof ProfileError) throw error

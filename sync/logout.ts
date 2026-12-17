@@ -6,18 +6,32 @@ import { syncStateToRelaySyncStates } from '@evolu/common/local-first'
 
 type Database = Pick<Evolu<EvoluSchema>, 'name' | 'loadOwnerUsage' | 'requestSync'>
 
+class AccountClosed extends Error {}
+
 // Evolu drops pending mutation callbacks when another tab removes this database.
 export async function whileCurrent<T, R>(current: ReadonlyStore<T | null>, expected: T, task: () => Promise<R>) {
-  if (current.get() !== expected) throw new Error('Account closed.')
+  if (current.get() !== expected) throw new AccountClosed('Account closed.')
   const removed = Promise.withResolvers<never>()
   const stop = current.subscribe(() => {
-    if (current.get() !== expected) removed.reject(new Error('Account closed.'))
+    if (current.get() !== expected) removed.reject(new AccountClosed('Account closed.'))
   })
   try {
     return await Promise.race([task(), removed.promise])
   } finally {
     stop()
   }
+}
+
+export async function logoutIfCurrent<T>(
+  current: ReadonlyStore<T | null>, expected: T, prepare: () => Promise<void>, remove: () => Promise<void>,
+) {
+  try {
+    await whileCurrent(current, expected, prepare)
+  } catch (error) {
+    if (error instanceof AccountClosed) return
+    throw error
+  }
+  if (current.get() === expected) await remove()
 }
 
 export function onOwnerRemoved(owners: ReadonlyStore<readonly AppOwnerEntry[]>, id: OwnerId, callback: () => void) {

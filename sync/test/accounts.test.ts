@@ -6,7 +6,7 @@ import {
   ok, ownerSecretToMnemonic, testAppOwner, testCreateLockManager, testName, testOwnerSecret, uint8ArrayToBase64Url,
   type OwnerId, type SyncState,
 } from '@evolu/common'
-import { confirmSync, onOwnerRemoved, whileCurrent } from '../logout.ts'
+import { confirmSync, logoutIfCurrent, onOwnerRemoved, whileCurrent } from '../logout.ts'
 import { parseRecoverySecret, recoverySecret } from '../recovery.ts'
 import { parseViewerKey, viewerKey } from '../viewerKey.ts'
 
@@ -101,6 +101,22 @@ test('removing an owner releases a pending lock and skips queued work on the dis
   current.set(null)
   await checked
   assert.equal(await next, 'available')
+})
+
+test('a concurrent logout succeeds if another tab already closed the account', { timeout: 1000 }, async () => {
+  const current = createStore<typeof master | null>(master)
+  const unexpected = () => assert.fail('Unexpected database access')
+  const syncing = logoutIfCurrent(current, master, () => new Promise(() => {}), unexpected)
+  current.set(null)
+  await syncing
+  await logoutIfCurrent(current, master, unexpected, unexpected)
+})
+
+test('logout still reports real sync and removal failures', async () => {
+  const current = createStore<typeof master | null>(master)
+  const fail = async () => { throw new Error('Account closed.') }
+  await assert.rejects(logoutIfCurrent(current, master, fail, () => assert.fail()), /Account closed/)
+  await assert.rejects(logoutIfCurrent(current, master, async () => {}, fail), /Account closed/)
 })
 
 test('empty owners can be removed offline', async () => {
