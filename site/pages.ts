@@ -23,7 +23,10 @@ export function page(title: string, content: string, current = '/') {
   <meta name="theme-color" content="#191b1c">
   <meta name="description" content="Nitka is an open format for taking your fitness record between apps, assistants and coaches. Read the spec or explore a record locally.">
   <title>${title} · Nitka</title>
-  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32">
+  <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
   <link rel="preload" href="/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/style.css">
   <script defer src="/offline.js"></script>

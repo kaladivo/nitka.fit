@@ -6,6 +6,7 @@ import { importFiles, asOf, inspect } from './local'
 import { getFitnessContext } from '../shared/format'
 
 const output = join(import.meta.dir, 'dist')
+const icons = ['favicon.svg', 'favicon.ico', 'favicon.png', 'apple-touch-icon.png']
 
 test('all generated pages link to the current source, worked examples and existing anchors', () => {
   const paths = readdirSync(output, {recursive: true, encoding: 'utf8'})
@@ -13,6 +14,7 @@ test('all generated pages link to the current source, worked examples and existi
   expect(pages).toContain('spec/index.html')
   for (const page of pages) {
     const html = readFileSync(join(output, page), 'utf8')
+    for (const icon of icons) expect(html).toContain(`href="/${icon}"`)
     for (const [, path, hash] of html.matchAll(/(?:href|src)="(\/[^"#]*)(#[^"]+)?"/g)) {
       const file = join(output, path, path.endsWith('/') ? 'index.html' : '')
       expect(existsSync(file), page + ' → ' + path).toBe(true)
@@ -25,6 +27,17 @@ test('all generated pages link to the current source, worked examples and existi
     expect(index).toContain('https://nitka.fit/protocol/' + file)
     expect(readFileSync(join(output, 'protocol', file), 'utf8')).toBe(readFileSync(join(import.meta.dir, '../protocol', file), 'utf8'))
   }
+})
+
+test('tab icons have a contrasting tile and both desktop sizes are available offline', () => {
+  const icon = readFileSync(join(output, 'favicon.svg'), 'utf8')
+  expect(icon).toContain('fill="#191b1c"')
+  expect(icon).toContain('stroke="#f5f5ee"')
+  const ico = readFileSync(join(output, 'favicon.ico'))
+  expect(ico.readUInt16LE(4)).toBe(2)
+  expect([ico[6], ico[22]]).toEqual([16, 32])
+  const worker = readFileSync(join(output, 'sw.js'), 'utf8')
+  for (const file of icons) expect(worker).toContain(`"/${file}"`)
 })
 
 test('the downloadable example opens in the viewer and generates the linked context', async () => {

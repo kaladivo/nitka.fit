@@ -37,8 +37,15 @@ await write('index.html', home)
 await write('explore/index.html', viewer)
 
 const mark = (await readFile('../assets/brand/split-protocol.svg', 'utf8')).replaceAll('#181a1b', '#f5f5ee')
+const silhouette = mark.match(/<path.*?\/>/)![0]
 await write('mark.svg', mark)
-await write('split.svg', (await readFile('split.svg', 'utf8')).replace('<!-- mark -->', mark.match(/<path.*?\/>/)![0]))
+await write('split.svg', (await readFile('split.svg', 'utf8')).replace('<!-- mark -->', silhouette))
+await write('favicon.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-13 -13 136 136">
+  <rect x="-13" y="-13" width="136" height="136" rx="29" fill="#191b1c"/>
+  ${silhouette}
+</svg>`)
+const icons = ['favicon.ico', 'favicon.png', 'apple-touch-icon.png']
+for (const icon of icons) await copyFile('icons/' + icon, out + '/' + icon)
 const fonts = {
   inter: '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2',
   barlow: '@fontsource/barlow-condensed/files/barlow-condensed-latin-700-normal.woff2',
@@ -62,6 +69,7 @@ if (!result.success) throw new AggregateError(result.logs, 'Viewer bundle failed
 
 await write('offline.js', `if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {})`)
 const assets = ['/','/explore/','/style.css','/viewer.js','/offline.js','/split.svg','/mark.svg','/example.zip',
+  '/favicon.svg', ...icons.map(icon => '/' + icon),
   ...Object.keys(fonts).map(font => '/' + font + '.woff2')]
 const hash = createHash('sha256')
 for (const url of assets) hash.update(await readFile(join(out, url, url.endsWith('/') ? 'index.html' : '')))
