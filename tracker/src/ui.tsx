@@ -1,0 +1,103 @@
+import Feather from '@expo/vector-icons/Feather'
+import { useState, type ComponentProps, type ReactNode } from 'react'
+import {
+  Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  type TextInputProps, type ViewStyle,
+} from 'react-native'
+
+export const colors = {
+  bg: '#F3F3EF',
+  ink: '#191B1B',
+  muted: '#62655F',
+  line: '#CBCEC8',
+  accent: '#FF4D23',
+  paper: '#FFFFFF',
+  warning: '#9E290A',
+}
+export const fonts = { display: 'Barlow Condensed', body: 'Inter', mono: 'DM Mono' }
+export const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  spread: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  grow: { flex: 1, minWidth: 0 },
+  rule: { borderBottomColor: colors.line, borderBottomWidth: 1 },
+  body: { fontFamily: fonts.body, color: colors.ink, fontSize: 16, lineHeight: 23 },
+  strong: { fontFamily: fonts.body, color: colors.ink, fontSize: 16, lineHeight: 22, fontWeight: '600', letterSpacing: -0.3 },
+  detail: { fontFamily: fonts.body, color: colors.muted, fontSize: 14, lineHeight: 21 },
+  label: { fontFamily: fonts.mono, color: colors.muted, fontSize: 12, lineHeight: 18, textTransform: 'uppercase', letterSpacing: 0.7 },
+  hint: { fontFamily: fonts.body, color: colors.warning, fontSize: 14, lineHeight: 21 },
+  title: { fontFamily: fonts.display, fontWeight: '700', fontSize: 46, lineHeight: 48, textTransform: 'uppercase', color: colors.ink, letterSpacing: -0.6 },
+  heading: { fontFamily: fonts.display, fontWeight: '600', fontSize: 30, lineHeight: 32, textTransform: 'uppercase', color: colors.ink },
+  page: { paddingHorizontal: 22, paddingTop: 20, paddingBottom: 28, gap: 20, flexGrow: 1 },
+  touch: { minHeight: 44, minWidth: 40, alignItems: 'center', justifyContent: 'center' },
+  field: { minHeight: 49, paddingHorizontal: 13, paddingVertical: 11, backgroundColor: colors.paper, borderColor: colors.line, borderRadius: 9, borderWidth: 1, fontFamily: fonts.body, fontSize: 16, color: colors.ink, lineHeight: 23 },
+})
+
+export type IconName = ComponentProps<typeof Feather>['name']
+export function Icon({ name, size = 21, color = colors.ink }: { name: IconName; size?: number; color?: string }) {
+  return <Feather name={name} size={size} color={color} />
+}
+export function Mark({ size = 56 }: { size?: number }) {
+  return <Image source={require('./mark.webp')} resizeMode="contain" style={{ width: size, height: size }} />
+}
+export function Tap({ children, label, onPress, style, disabled, selected }: {
+  children: ReactNode; label?: string; onPress: () => void; style?: ViewStyle
+  disabled?: boolean; selected?: boolean
+}) {
+  return <Pressable accessibilityRole="button" accessibilityLabel={label}
+    accessibilityState={{ disabled, selected }} disabled={disabled} onPress={onPress}
+    style={({ pressed }) => [style, { opacity: disabled ? 0.45 : pressed ? 0.6 : 1 }]}>
+    {children}
+  </Pressable>
+}
+export function Action({ title, icon, onPress, tone = 'accent', disabled }: {
+  title: string; icon?: IconName; onPress: () => void; tone?: 'accent' | 'dark' | 'outline'; disabled?: boolean
+}) {
+  const color = tone === 'dark' ? colors.bg : colors.ink
+  return <Tap label={title} onPress={onPress} disabled={disabled}
+    style={{ ...styles.row, minHeight: 57, paddingVertical: 13, paddingHorizontal: 16, borderRadius: 13, justifyContent: 'center',
+      backgroundColor: { dark: colors.ink, accent: colors.accent, outline: 'transparent' }[tone],
+      borderColor: colors.line, borderWidth: tone === 'outline' ? 1 : 0 }}>
+    {icon && <Icon name={icon} color={color} size={20} />}
+    <Text style={[styles.strong, { color, fontSize: 17 }]}>{title}</Text>
+  </Tap>
+}
+export function Row({ icon, title, detail, onPress, trailing }: {
+  icon?: IconName; title: string; detail?: string; onPress: () => void; trailing?: string
+}) {
+  return <Tap onPress={onPress} label={title} style={{ ...styles.row, ...styles.rule, minHeight: 60, paddingVertical: 14 }}>
+    {icon && <Icon name={icon} size={20} />}
+    <View style={styles.grow}>
+      <Text style={styles.strong}>{title}</Text>
+      {!!detail && <Text style={styles.detail}>{detail}</Text>}
+    </View>
+    {!!trailing && <Text style={styles.label}>{trailing}</Text>}
+    <Icon name="chevron-right" size={18} color={colors.muted} />
+  </Tap>
+}
+export function Field({ label, ...props }: TextInputProps & { label: string }) {
+  const [focus, setFocus] = useState(false)
+  return <View style={{ gap: 6 }}>
+    <Text style={[styles.detail, { color: colors.ink, fontWeight: '500' }]}>{label}</Text>
+    <TextInput accessibilityLabel={label} placeholderTextColor={colors.muted}
+      onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
+      {...props} style={[styles.field, props.multiline && { minHeight: 105, textAlignVertical: 'top' },
+        focus && { borderColor: colors.ink }, props.style]} />
+  </View>
+}
+export function Page({ onBack, title, label, children, footer }: {
+  onBack: () => void; title: string; label?: string; children: ReactNode; footer?: ReactNode
+}) {
+  return <View style={styles.grow}>
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page}>
+      <View style={{ gap: 12 }}>
+        <View style={styles.spread}>
+          <Tap label="Back" onPress={onBack} style={{...styles.touch, marginLeft: -9}}><Icon name="arrow-left" size={23} /></Tap>
+          <Text style={styles.label}>{label ?? 'Nitka'}</Text>
+        </View>
+        <Text accessibilityRole="header" style={styles.title}>{title}</Text>
+      </View>
+      {children}
+    </ScrollView>
+    {!!footer && <View style={{ paddingHorizontal: 22, paddingVertical: 15, borderTopColor: colors.line, borderTopWidth: 1, gap: 8 }}>{footer}</View>}
+  </View>
+}

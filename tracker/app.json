@@ -1,0 +1,11 @@
+{
+  "expo": {
+    "name": "Nitka",
+    "slug": "nitka",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "icon": "./public/icon-512.png",
+    "web": { "bundler": "metro", "favicon": "./public/icon-192.png" }
+  }
+}
