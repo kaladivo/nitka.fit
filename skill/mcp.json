@@ -10,8 +10,9 @@
             "type": "oauth",
             "authorizationUrl": "https://mcp.nitka.fit/authorize",
             "tokenUrl": "https://mcp.nitka.fit/token",
-            "registrationUrl": "https://mcp.nitka.fit/register",
-            "client": { "mode": "dcr" },
+            "authorizationServerBase": "https://mcp.nitka.fit",
+            "resource": "https://mcp.nitka.fit/mcp",
+            "client": { "mode": "cimd" },
             "baseScopes": ["fitness"]
           }
         }

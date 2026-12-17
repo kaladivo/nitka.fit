@@ -5,7 +5,7 @@ export const providers = {
   ChatGPT: {
     url: 'https://chatgpt.com/plugins',
     callback: 'https://chatgpt.com/connector_platform_oauth_redirect',
-    steps: 'In Plugins, tap + and choose Add custom MCP server. Name it Nitka, paste the URL and choose OAuth. Create the plugin and install it.',
+    steps: 'In Plugins, choose + → Add custom MCP server. Name it Nitka, paste the URL and choose OAuth. Use CIMD or Dynamic Client Registration (DCR). No client ID or secret is needed. Review the warning, confirm and choose Create as a plugin. Install it and ask @Nitka to show your week.',
   },
   Claude: {
     url: 'https://claude.ai/customize/connectors',

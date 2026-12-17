@@ -204,7 +204,7 @@ function Settings({ store, onClose }: Props) {
         {!!error && <Text accessibilityRole="alert" style={styles.hint}>{error}</Text>}
         <View style={{ gap: desktop ? 16 : 8 }}>
           <Action title="Download ChatGPT plugin" icon="download" onPress={download} />
-          <Text style={styles.detail}>In ChatGPT on the web, choose Plugins → Add ZIP file and select nitka-plugin.zip. Install and connect the plugin, then choose Allow ChatGPT in the browser you use for Nitka.</Text>
+          <Text style={styles.detail}>In ChatGPT on the web, upload nitka-plugin.zip in Plugins and install it. In a new chat, ask @Nitka to show your week. When asked to connect, choose Allow ChatGPT in the browser you use for Nitka.</Text>
           <Tap label="Open ChatGPT Plugins" onPress={() => launch('ChatGPT')} style={{ ...styles.row, minHeight: 44, gap: 8 }}>
             <Text style={styles.strong}>Open ChatGPT Plugins</Text>
             <Icon name="external-link" size={16} />
