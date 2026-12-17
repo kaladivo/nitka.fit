@@ -1,7 +1,7 @@
 import {
   AppName, MnemonicFromString, OwnerSecret, String as Text, createEvoluApp,
   createQueryBuilder, createSharedOwner, createSlip21, getOrThrow, id,
-  mnemonicToOwnerSecret, uint8ArrayToBase64Url, type Owner,
+  maxMutationSize, mnemonicToOwnerSecret, uint8ArrayToBase64Url, type Owner,
 } from '@evolu/common'
 import { createEvoluDeps, createRun } from '@evolu/web'
 import type { Connection, ProfileStore } from '../shared/types.ts'
@@ -48,10 +48,14 @@ export async function openProfile(phrase?: string): Promise<ProfileStore> {
     const connections = (): Connection[] => db.getQueryRows(privateData)
       .flatMap(row => row.payload ? [JSON.parse(row.payload)] : [])
 
-    const write = (target: keyof typeof schema, owner: Owner, rows: Row[]) =>
-      Promise.all(rows.map(row => new Promise<void>((onSuccess, onError) => {
+    const write = (target: keyof typeof schema, owner: Owner, rows: Row[]) => {
+      if (rows.some(row => db.getMutationSize(target, row) > maxMutationSize)) {
+        throw new Error('One of these documents is too large to sync.')
+      }
+      return Promise.all(rows.map(row => new Promise<void>((onSuccess, onError) => {
         db.upsert(target, row, { owner, onSuccess, onError })
       })))
+    }
 
     let pending = Promise.resolve()
     const enqueue = (save: () => Promise<void[]>) => {

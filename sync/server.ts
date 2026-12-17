@@ -1,12 +1,12 @@
 import {
-  Base64Url, Entropy32, Millis, OwnerSecret, base64UrlToUint8Array, createRandomBytes,
-  createRun, createSharedOwner, createXChaCha20Poly1305, getOrThrow, id,
+  Base64Url, Entropy32, Millis, OwnerSecret, base64UrlToUint8Array, createBuffer, createRandomBytes,
+  createRun, createSharedOwner, createXChaCha20Poly1305, getOrThrow, id, maxMutationSize,
   type SharedOwner,
 } from '@evolu/common'
 import {
   DbChange, MessageType, applyProtocolMessageAsClient, createInitialTimestamp,
   createProtocolMessageForSync, createProtocolUploadFromCrdtMessages, decryptAndDecodeDbChange,
-  defaultTimestampMaxDrift, orderTimestamp, parseProtocolHeader, receiveTimestamp, sendTimestamp,
+  defaultTimestampMaxDrift, encodeDbChange, orderTimestamp, parseProtocolHeader, receiveTimestamp, sendTimestamp,
   type CrdtMessage, type EncryptedCrdtMessage, type ProtocolMessage,
 } from '@evolu/common/local-first'
 import type { FitnessRecord } from '../shared/types.ts'
@@ -77,8 +77,7 @@ async function sync(owner: SharedOwner, writes?: CrdtMessage[]) {
   return [...history.values()].sort((a, b) => orderTimestamp(a.timestamp, b.timestamp))
 }
 
-const pending = new Map<string, Promise<void>>()
-
+/** The MCP request handler serializes this whole operation per fitness owner. */
 export async function withRecord<T>(
   secret: string,
   callback: (record: FitnessRecord) => Promise<T>,
@@ -86,19 +85,6 @@ export async function withRecord<T>(
   const encoded = Base64Url.fromUnknown(secret)
   if (!encoded.ok || secret.length !== 43) throw new Error('Invalid fitness credential')
   const owner = createSharedOwner(OwnerSecret.orThrow(Entropy32.orThrow(base64UrlToUint8Array(encoded.value))))
-  const prior = pending.get(owner.id)
-  const { promise, resolve } = Promise.withResolvers<void>()
-  pending.set(owner.id, promise)
-  try {
-    await prior
-    return await transact(owner, callback)
-  } finally {
-    resolve()
-    if (pending.get(owner.id) === promise) pending.delete(owner.id)
-  }
-}
-
-async function transact<T>(owner: SharedOwner, callback: (record: FitnessRecord) => Promise<T>) {
   const history = await sync(owner)
   let clock = createInitialTimestamp(deps)
   const rows = new Map<string, Row>()
@@ -113,12 +99,16 @@ async function transact<T>(owner: SharedOwner, callback: (record: FitnessRecord)
   const result = await callback(record)
   const writes = changes(previous, recordRows(record)).map(({ id, payload }) => {
     clock = getOrThrow(sendTimestamp(deps)(clock, Millis.orThrow(Date.now())))
-    return {
+    const message = {
       timestamp: clock,
       change: DbChange.orThrow({
         table: 'fitness', id, values: { payload }, isInsert: true, isDelete: false,
       }),
     }
+    const buffer = createBuffer()
+    encodeDbChange(buffer, message)
+    if (buffer.getLength() > maxMutationSize) throw new Error('Document too large to sync')
+    return message
   })
   if (writes.length) await sync(owner, writes)
   return result
