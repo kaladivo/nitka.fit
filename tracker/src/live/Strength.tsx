@@ -4,7 +4,7 @@ import type { LoggedSet } from '../../../shared/types'
 import { id, nameOf, setText } from '../record'
 import { Action, colors, Field, fonts, Icon, Mark, Page, Row, styles as s, Tap } from '../ui'
 import { Frame, Progress, Scale, type Controls } from './Frame'
-import { clock, logSet, nextStep, numeric, previousSets, selectStep, setsFor, steps, swap, update, type Step } from './model'
+import { clock, editSet, logSet, nextStep, numeric, previousSets, selectStep, setsFor, steps, swap, update, type Step } from './model'
 
 type Selection = { exercise: number; index: number; set: LoggedSet }
 
@@ -179,17 +179,7 @@ function EditSet({ controls, item, back }: { controls: Controls; item: Selection
     <Text style={s.body}>Open the updated log to edit this set.</Text>
   </Page>
   function submit(remove: boolean) {
-    const exercises = [...session.exercises ?? []]
-    const exercise = exercises[item.exercise]
-    const sets = [...exercise.sets]
-    if (remove) sets.splice(item.index, 1)
-    else {
-      const { kg, kgPerHand, reps, isWarmup, rir, ...other } = sets[item.index]
-      sets[item.index] = { ...other, ...form.values }
-    }
-    exercises[item.exercise] = { ...exercise, sets }
-    const removedLast = remove && item.exercise === exercises.length - 1 && item.index === sets.length
-    save(update(session, { exercises }, removedLast ? { restEnd: 0 } : {}))
+    save(editSet(controls.activity, session, item, remove ? undefined : form.values))
     back()
   }
   return <Page title={result.name} label="Edit set" onBack={back}

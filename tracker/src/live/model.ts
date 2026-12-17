@@ -10,7 +10,7 @@ type LiveState = TimerState & {
 }
 
 export type LiveSession = Omit<Session, 'exercises'> & { nitkaLive?: LiveState; exercises?: Result[] }
-export type Step = Exercise & { slot: string; planned: string; done: number }
+export type Step = Exercise & { slot: string; planned: string; done: number; lastWorkingIndex: number }
 
 export function running(session: LiveSession) {
   return session.nitkaLive?.since !== null
@@ -86,14 +86,17 @@ export function steps(activity: Activity, session: LiveSession): Step[] {
     const slot = JSON.stringify([name, index])
     let current = exercise.name
     let done = 0
-    for (const result of session.exercises ?? []) {
+    let lastWorkingIndex = -1
+    for (const [i, result] of (session.exercises ?? []).entries()) {
       const { nitkaSlot, replaces } = result
       const matches = [name, key(current)].includes(key(replaces || result.name))
       if (nitkaSlot ? nitkaSlot !== slot : index !== 0 || !matches) continue
-      done += result.sets.filter(working).length
+      const count = result.sets.filter(working).length
+      done += count
+      if (count) lastWorkingIndex = i
       if (replaces) current = result.name
     }
-    return { ...exercise, planned: exercise.name, name: current, slot, done }
+    return { ...exercise, planned: exercise.name, name: current, slot, done, lastWorkingIndex }
   })
 }
 
@@ -121,8 +124,13 @@ export function nextStep(list: Step[], session?: LiveSession) {
   const selected = session?.nitkaLive?.selected
   if (!selected) return firstPending(list)
   const chosen = list.find(item => item.slot === selected.slot)
-  if (chosen?.superset && selected.done !== undefined && chosen.done > selected.done) {
-    return rotate(list, chosen) ?? firstPending(list)
+  const baseline = selected.done ?? selected.extraAt
+  if (chosen?.superset && baseline !== undefined && chosen.done > baseline) {
+    let latest = chosen
+    for (const item of list) {
+      if (item.superset === chosen.superset && item.lastWorkingIndex > latest.lastWorkingIndex) latest = item
+    }
+    return rotate(list, latest) ?? firstPending(list)
   }
   if (chosen && (chosen.done < chosen.sets || selected.extraAt === chosen.done)) return chosen
   return firstPending(list)
@@ -158,6 +166,23 @@ export function logSet(session: LiveSession, list: Step[], step: Step, set: Logg
   const selected = set.isWarmup || (session.nitkaLive?.selected && nextStep(list, session)?.slot === step.slot)
     ? selectionAfterSet(list, step, set) : undefined
   return update(session, { exercises }, { restStart, restEnd: restStart + rest, selected }, now)
+}
+
+export function editSet(activity: Activity, session: LiveSession, item: { exercise: number; index: number }, values?: LoggedSet) {
+  const exercises = [...session.exercises ?? []]
+  const exercise = exercises[item.exercise]
+  const sets = [...exercise.sets]
+  if (values) {
+    const { kg, kgPerHand, reps, isWarmup, rir, ...other } = sets[item.index]
+    sets[item.index] = { ...other, ...values }
+  } else sets.splice(item.index, 1)
+  exercises[item.exercise] = { ...exercise, sets }
+  const removedLast = !values && item.exercise === exercises.length - 1 && item.index === sets.length
+  const next = update(session, { exercises }, removedLast ? { restEnd: 0 } : {})
+  const selected = next.nitkaLive?.selected
+  if (!selected) return next
+  const chosen = steps(activity, next).find(step => step.slot === selected.slot)
+  return chosen && chosen.done < (selected.done ?? selected.extraAt ?? 0) ? selectStep(next, chosen) : next
 }
 
 export function previousSets(sessions: Session[], name: string) {

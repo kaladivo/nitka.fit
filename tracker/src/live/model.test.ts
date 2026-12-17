@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import type { Activity, Session } from '../../../shared/types'
-import { clock, isStrength, logSet, nextStep, numeric, previousSets, seconds, selectStep, steps, swap, toggleTimer, update, type LiveSession } from './model'
+import { clock, editSet, isStrength, logSet, nextStep, numeric, previousSets, seconds, selectStep, steps, swap, toggleTimer, update, type LiveSession } from './model'
 
 const start = Date.parse('2026-01-01T10:00:00Z')
 const session: Session = {
@@ -9,6 +9,7 @@ const session: Session = {
 }
 const bench = { name: 'Bench press', sets: 2, reps: 10, restSec: 60 }
 const activity: Activity = { id: 'a1', date: '2026-01-01', activity: 'strength', exercises: [bench] }
+const circuit = { ...activity, exercises: [bench, ...['Row', 'Press', 'Curl'].map(name => ({ ...bench, name, superset: 'B' }))] }
 
 test('elapsed and rest time survive saves, pauses and reloads without rounding drift', () => {
   const list = steps(activity, session)
@@ -118,16 +119,15 @@ test('an out-of-order selection survives reloads, warm-ups and working sets unti
 })
 
 test('a later superset rotates from the chosen member before returning to earlier work', () => {
-  const plan = { ...activity, exercises: [bench, ...['Row', 'Press', 'Curl'].map(name => ({ ...bench, name, superset: 'B' }))] }
-  let current = selectStep(session, steps(plan, session)[2])
+  let current = selectStep(session, steps(circuit, session)[2])
   for (const name of ['Press', 'Curl', 'Row', 'Press', 'Curl', 'Row']) {
-    const list = steps(plan, current)
+    const list = steps(circuit, current)
     const step = nextStep(list, current)!
     expect(step.name).toBe(name)
     current = reopen(logSet(current, list, step, { reps: 10 }))
   }
   expect(current.nitkaLive?.selected).toBeUndefined()
-  expect(nextStep(steps(plan, current), current)?.name).toBe(bench.name)
+  expect(nextStep(steps(circuit, current), current)?.name).toBe(bench.name)
 })
 
 test('a newly added duplicate exercise and its swap resume in the right slot during a paused rest', () => {
@@ -190,17 +190,59 @@ test('unused swaps collapse to the original exercise and reverting cancels the s
 })
 
 test('supersets rotate after an assistant logs a set or a warm-up becomes a working set', () => {
-  const plan = { ...activity, exercises: [bench, ...['Row', 'Press', 'Curl'].map(name => ({ ...bench, name, superset: 'B' }))] }
-  const list = steps(plan, session)
+  const list = steps(circuit, session)
   const chosen = selectStep(session, list[2])
   const remote = reopen({ ...chosen, exercises: [{ name: 'Press', sets: [{ reps: 10 }] }] })
-  const after = steps(plan, remote)
+  const after = steps(circuit, remote)
   expect(nextStep(after, remote)?.name).toBe('Curl')
   const continued = reopen(logSet(remote, after, after[3], { reps: 10 }))
-  expect(nextStep(steps(plan, continued), continued)?.name).toBe('Row')
+  expect(nextStep(steps(circuit, continued), continued)?.name).toBe('Row')
 
   const edited = reopen(logSet(chosen, list, list[2], { reps: 8, isWarmup: true }))
-  expect(nextStep(steps(plan, edited), edited)?.name).toBe('Press')
-  edited.exercises![0].sets[0].isWarmup = false
-  expect(nextStep(steps(plan, edited), edited)?.name).toBe('Curl')
+  expect(nextStep(steps(circuit, edited), edited)?.name).toBe('Press')
+  const promoted = editSet(circuit, edited, { exercise: 0, index: 0 }, { reps: 8 })
+  expect(nextStep(steps(circuit, promoted), promoted)?.name).toBe('Curl')
+})
+
+test('synced rounds rotate from the last working set in the selected superset', () => {
+  const chosen = selectStep(session, steps(circuit, session)[2])
+  const exercises = ['Press', 'Curl', 'Row'].map(name => ({ name, sets: [{ reps: 10 }] }))
+  const remote = reopen({ ...chosen, exercises: [
+    ...exercises, { name: 'Press', sets: [{ reps: 5, isWarmup: true }] }, { name: bench.name, sets: [{ reps: 10 }] },
+  ] })
+  expect(nextStep(steps(circuit, remote), remote)?.name).toBe('Press')
+
+  const partial = reopen({ ...chosen, exercises: exercises.slice(0, 2) })
+  expect(nextStep(steps(circuit, partial), partial)?.name).toBe('Row')
+})
+
+test('a synced or promoted extra set continues the superset', () => {
+  const done = { ...session, exercises: [{ name: 'Press', sets: [{ reps: 10 }, { reps: 10 }] }] }
+  const extra = selectStep(done, steps(circuit, done)[2])
+  const remote = reopen({ ...extra, exercises: [...done.exercises, { name: 'Press', sets: [{ reps: 8 }] }] })
+  expect(nextStep(steps(circuit, remote), remote)?.name).toBe('Curl')
+
+  const list = steps(circuit, extra)
+  const warmup = logSet(extra, list, list[2], { reps: 8, isWarmup: true })
+  const promoted = editSet(circuit, warmup, { exercise: 0, index: 2 }, { reps: 8 })
+  expect(nextStep(steps(circuit, promoted), promoted)?.name).toBe('Curl')
+})
+
+test('removing a selected working set lets an assistant log it again and advance', () => {
+  const work = { ...session, exercises: [{ name: 'Press', sets: [{ reps: 10 }] }] }
+  const chosen = selectStep(work, steps(circuit, work)[2])
+  const removed = reopen(editSet(circuit, chosen, { exercise: 0, index: 0 }))
+  expect(nextStep(steps(circuit, removed), removed)?.name).toBe('Press')
+  const remote = { ...removed, exercises: work.exercises }
+  expect(nextStep(steps(circuit, remote), remote)?.name).toBe('Curl')
+})
+
+test('demoting and promoting a set refreshes an extra selection', () => {
+  const work = { ...session, exercises: [{ name: 'Press', sets: [{ reps: 10 }, { reps: 9 }] }] }
+  const extra = selectStep(work, steps(circuit, work)[2])
+  const item = { exercise: 0, index: 1 }
+  const demoted = reopen(editSet(circuit, extra, item, { reps: 9, isWarmup: true }))
+  expect(nextStep(steps(circuit, demoted), demoted)?.name).toBe('Press')
+  const promoted = editSet(circuit, demoted, item, { reps: 9 })
+  expect(nextStep(steps(circuit, promoted), promoted)?.name).toBe('Curl')
 })
