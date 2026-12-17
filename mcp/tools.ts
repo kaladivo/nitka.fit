@@ -1,0 +1,113 @@
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { z } from 'zod'
+import { getFitnessContext } from '../shared/format.ts'
+import type { FitnessRecord } from '../shared/types.ts'
+import { validateRecord } from '../shared/validate.ts'
+import { moveActivity, planPatch, updatePlan } from './tools/plan.ts'
+import { getMeasurements, getPlan, getSessions, listNotes, range, view } from './tools/reads.ts'
+import { createSession, finish, finishSession, logSet, set, skip, start, swap, swapExercise } from './tools/sessions.ts'
+
+const id = z.string().min(1)
+const date = z.iso.date()
+const content = z.string()
+const measurement = z.strictObject({
+  id,
+  measuredAt: z.iso.datetime({ offset: true }),
+  metric: z.string().min(1),
+  value: z.number(),
+  unit: z.string().min(1),
+  notes: z.string().optional(),
+})
+
+function text(value: string) {
+  return { content: [{ type: 'text' as const, text: value }] }
+}
+
+export function registerTools(server: McpServer, record: FitnessRecord): void {
+  function read<S extends z.ZodRawShape>(
+    name: string, description: string, inputSchema: z.ZodObject<S>,
+    run: (source: FitnessRecord, args: z.output<z.ZodObject<S>>) => string,
+  ) {
+    server.registerTool<z.ZodObject, z.ZodObject<S>>(name, {
+      description, inputSchema, annotations: { readOnlyHint: true, openWorldHint: false },
+    }, args => text(run(record, args)))
+  }
+
+  function write<S extends z.ZodRawShape>(
+    name: string, description: string, inputSchema: z.ZodObject<S>,
+    run: (draft: FitnessRecord, args: z.output<z.ZodObject<S>>) => string,
+  ) {
+    server.registerTool<z.ZodObject, z.ZodObject<S>>(name, {
+      description, inputSchema, annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
+    }, args => {
+      const draft = structuredClone(record)
+      const saved = run(draft, args)
+      const errors = validateRecord(draft)
+      if (errors.length) throw new Error(errors.join('\n'))
+      Object.assign(record, draft)
+      return text('Saved ' + saved)
+    })
+  }
+
+  read('getFitnessContext', 'Read the fitness overview. Supply the user’s local date. Defaults to UTC today.',
+    z.strictObject({ date: date.optional() }),
+    (source, args) => getFitnessContext(source, args.date ?? new Date().toISOString().slice(0, 10)))
+
+  for (const [field, label] of [['profile', 'Profile'], ['goals', 'Goals']] as const) {
+    read('get' + label, `Read the current ${field} Markdown.`, z.strictObject({}), source => source[field])
+    write('update' + label, `Replace the ${field} Markdown. Read first and preserve unrelated text.`,
+      z.strictObject({ content }), (draft, args) => {
+        draft[field] = args.content
+        return field
+      })
+  }
+
+  read('listNotes', 'Read dated Markdown notes, newest first. Supply id for the original source.',
+    range, listNotes)
+  write('addNote', 'Add a dated Markdown note. Choose a unique ID and reuse it for retries.',
+    z.strictObject({ id, date, content }), (draft, note) => {
+      const current = draft.notes.find(n => n.id === note.id)
+      if (!current) draft.notes.push(note)
+      else if (current.date !== note.date || current.content !== note.content) {
+        throw new Error('Note ID in use. Use updateNote to edit it.')
+      }
+      return note.id
+    })
+  write('updateNote', 'Replace the Markdown of one existing note, optionally correcting its date.',
+    z.strictObject({ id, date: date.optional(), content }), (draft, note) => {
+      const current = draft.notes.find(n => n.id === note.id)
+      if (!current) throw new Error('Unknown note ID.')
+      Object.assign(current, note)
+      return note.id
+    })
+
+  read('getPlan', 'Read plans by week ID or inclusive activity dates. JSON returns complete matching weeks.',
+    view, getPlan)
+  write('updatePlan', 'Patch a plan by ID. New plans need a Monday weekStart. Merge activities by stable ID. New activities need date and activity. Supply the complete exercise list when changing exercises. Only remove unlinked activities using removeActivityIds.',
+    planPatch, updatePlan)
+  write('moveActivity', 'Reschedule one activity by ID, including across weeks. Keeps session links.',
+    z.strictObject({ activityId: id, date }), (draft, args) => moveActivity(draft, args.activityId, args.date))
+
+  read('getSessions', 'Read sessions by ID or inclusive local dates. Skips use their planned dates.',
+    view, getSessions)
+  write('startSession', 'Start a session with a unique ID and an offset timestamp. Provide plannedActivityId or a spontaneous activity. Reuse the ID on retry.',
+    start, createSession)
+  write('logSet', 'Append one actual set to an ongoing session. Use a unique setId, reused on retry. Specify kg or kgPerHand, never both. Use the current exercise name after a swap.',
+    set, logSet)
+  write('swapExercise', 'Switch the remaining sets of an ongoing session from one exercise name to another. Keeps the plan and all logged results.',
+    swap, swapExercise)
+  write('finishSession', 'Complete a started session, or correct reported results by ID. Omit unknown metrics.',
+    finish, finishSession)
+  write('skipActivity', 'Skip an unstarted planned activity. Choose a unique session ID and reuse it on retry.',
+    skip, createSession)
+
+  read('getMeasurements', 'Read observations by ID, metric or inclusive local dates.',
+    view.safeExtend({ metric: z.string().optional() }), getMeasurements)
+  write('recordMeasurement', 'Record an observation with an offset timestamp. Use a new ID per reading. Reuse the ID to retry or correct a reading.',
+    measurement, (draft, reading) => {
+      const current = draft.measurements.find(m => m.id === reading.id)
+      if (current) Object.assign(current, reading)
+      else draft.measurements.push({ version: 1, ...reading })
+      return reading.id
+    })
+}

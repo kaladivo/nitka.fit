@@ -39,7 +39,7 @@ function plannedActivity(record: FitnessRecord, id?: string) {
 }
 
 type LiveSession = Session & {
-  nitkaLive?: { swaps?: { slot: string; name: string; from?: string }[]; added?: Exercise[] }
+  nitkaLive?: { added?: Exercise[] }
 }
 
 function getSession(record: FitnessRecord, id: string): LiveSession {
@@ -81,14 +81,16 @@ function exerciseSlot(record: FitnessRecord, session: LiveSession, name: string)
     const index = seen.get(key) ?? 0
     seen.set(key, index + 1)
     const slot = JSON.stringify([key, index])
-    const swap = session.nitkaLive?.swaps?.find(item => item.slot === slot)
-    if ((swap?.name ?? exercise.name) !== name) continue
-    const done = (session.exercises ?? []).reduce((count, result) => {
-      const match = 'nitkaSlot' in result ? result.nitkaSlot === slot
-        : index === 0 && result.name.trim().toLowerCase() === key
-      return match ? count + result.sets.filter(s => !s.isWarmup).length : count
-    }, 0)
-    if (done < exercise.sets) return slot
+    let current = exercise.name
+    let done = 0
+    for (const result of session.exercises ?? []) {
+      const replaces = 'replaces' in result && typeof result.replaces === 'string' && result.replaces
+      const matches = [key, current.trim().toLowerCase()].includes((replaces || result.name).trim().toLowerCase())
+      if ('nitkaSlot' in result ? result.nitkaSlot !== slot : index !== 0 || !matches) continue
+      done += result.sets.filter(s => !s.isWarmup).length
+      if (replaces) current = result.name
+    }
+    if (current === name && done < exercise.sets) return slot
   }
 }
 
@@ -108,7 +110,7 @@ export function logSet(record: FitnessRecord, input: z.infer<typeof set>) {
   const slot = exerciseSlot(record, session, exercise)
   const last = exercises.at(-1)
   const logged = { id: setId, ...result }
-  if (last?.name === exercise && ('nitkaSlot' in last ? last.nitkaSlot : undefined) === slot) {
+  if (last?.name === exercise && (!('nitkaSlot' in last) || last.nitkaSlot === slot)) {
     last.sets.push(logged)
   } else {
     exercises.push({ name: exercise, sets: [logged], ...(slot && { nitkaSlot: slot }) })
@@ -120,14 +122,15 @@ export function swapExercise(record: FitnessRecord, { sessionId, from, to }: z.i
   const session = getSession(record, sessionId)
   if (session.status !== 'in_progress') throw new Error('Only ongoing sessions can swap exercises.')
   if (from === to) throw new Error('Provide a different replacement exercise.')
-  const live = session.nitkaLive ??= {}
-  const swaps = live.swaps ??= []
-  if (swaps.some(item => item.from === from && item.name === to)) return sessionId
+  const exercises = session.exercises ??= []
+  const lastSwap = exercises.findLast(item => 'replaces' in item)
+  if (lastSwap?.name === to && 'replaces' in lastSwap && lastSwap.replaces === from) return sessionId
   const slot = exerciseSlot(record, session, from)
-  if (!slot) throw new Error('No remaining sets for this exercise. Use its current name.')
-  const current = swaps.find(item => item.slot === slot)
-  if (current) Object.assign(current, { from, name: to })
-  else swaps.push({ slot, from, name: to })
+  if (!slot && (session.plannedActivityId || !exercises.some(item => item.name === from))) {
+    throw new Error('No remaining sets for this exercise. Use its current name.')
+  }
+  const replacement = { name: to, replaces: from, sets: [], ...(slot && { nitkaSlot: slot }) }
+  exercises.push(replacement)
   return sessionId
 }
 

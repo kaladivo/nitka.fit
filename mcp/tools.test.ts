@@ -1,0 +1,204 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js'
+import { emptyRecord, type FitnessRecord } from '../shared/types.ts'
+import { registerTools } from './tools.ts'
+
+async function request<T>(record: FitnessRecord, run: (client: Client) => Promise<T>) {
+  const server = new McpServer({ name: 'nitka', version: '1' })
+  const client = new Client({ name: 'test', version: '1' })
+  registerTools(server, record)
+  const [a, b] = InMemoryTransport.createLinkedPair()
+  await server.connect(a)
+  try {
+    await client.connect(b)
+    return await run(client)
+  } finally {
+    await client.close()
+    await server.close()
+  }
+}
+
+function setup() {
+  const record = emptyRecord()
+  const call = (name: string, args: Record<string, unknown> = {}) => request(record, async client => {
+    const result = CallToolResultSchema.parse(await client.callTool({ name, arguments: args }))
+    const item = result.content[0]
+    assert.equal(item.type, 'text')
+    if (result.isError) throw new Error(item.text)
+    return item.text
+  })
+  async function reject(name: string, args: Record<string, unknown>) {
+    const before = structuredClone(record)
+    await assert.rejects(call(name, args))
+    assert.deepEqual(record, before)
+  }
+  async function retry(name: string, args: Record<string, unknown>) {
+    const response = await call(name, args)
+    const saved = structuredClone(record)
+    assert.equal(await call(name, args), response)
+    assert.deepEqual(record, saved)
+  }
+  return { record, call, reject, retry }
+}
+
+const date = '2026-12-17'
+const startedAt = date + 'T00:15:00+05:00'
+const exercise = { name: 'Bench press', sets: 3, reps: [8, 12], restSec: 120 }
+const week = {
+  id: 'w1', weekStart: '2026-12-14', activities: [
+    { id: 'a1', date, activity: 'strength', exercises: [exercise] },
+    { id: 'a2', date, activity: 'meditation', targetMinutes: 20 },
+    { id: 'a3', date: '2026-12-18', activity: 'run', targetKm: 5 },
+  ],
+}
+const start = { id: 's1', startedAt, plannedActivityId: 'a1' }
+const first = { sessionId: 's1', exercise: 'Bench press', setId: 'set1', reps: 10, kg: 60 }
+
+test('advertises the complete tool set and marks reads', async () => {
+  const { tools } = await request(emptyRecord(), client => client.listTools())
+  const reads = ['getFitnessContext', 'getProfile', 'getGoals', 'listNotes', 'getPlan', 'getSessions', 'getMeasurements']
+  const writes = ['updateProfile', 'updateGoals', 'addNote', 'updateNote', 'updatePlan', 'moveActivity',
+    'startSession', 'logSet', 'swapExercise', 'finishSession', 'skipActivity', 'recordMeasurement']
+  assert.deepEqual(tools.map(t => t.name).sort(), [...reads, ...writes].sort())
+  for (const t of tools) {
+    assert.equal(t.annotations?.readOnlyHint, reads.includes(t.name))
+    assert.equal(t.inputSchema.type, 'object')
+  }
+})
+
+test('Markdown documents, note revisions and local context', async () => {
+  const { call, retry, reject } = setup()
+  const note = { id: 'n1', date, content: 'Keep **Friday** free.' }
+  await call('updateGoals', { content: '# Goals\n\nRun 5 km' })
+  await call('updateProfile', { content: 'Weekdays only' })
+  assert.equal(await call('getGoals'), '# Goals\n\nRun 5 km')
+  assert.equal(await call('getProfile'), 'Weekdays only')
+  await retry('addNote', note)
+  await reject('addNote', { ...note, content: 'duplicate ID' })
+  await reject('updateNote', { ...note, content: '---\nid: n2\n---\nBad ID' })
+  await call('updateNote', { id: 'n1', content: 'Move Friday' })
+  assert.equal(await call('listNotes', { id: 'n1' }), 'Move Friday')
+  assert.match(await call('listNotes', { from: date, to: date }), /2026-12-17 \(n1\)/)
+  assert.match(await call('getFitnessContext', { date }), /2026-12-17[\s\S]*Weekdays only[\s\S]*Move Friday/)
+})
+
+test('swaps preserve the plan and all actual sets, including phone extensions', async () => {
+  const { record, call, retry, reject } = setup()
+  await retry('updatePlan', week)
+  const before = structuredClone(record.plans)
+  await retry('startSession', start)
+  await reject('skipActivity', { id: 'another', plannedActivityId: 'a1' })
+  await reject('logSet', { ...first, kgPerHand: 25 })
+  await retry('logSet', first)
+  await reject('logSet', { ...first, reps: 8 })
+  await call('logSet', { ...first, setId: 'set2', reps: 9 })
+  Object.assign(record.sessions[0].exercises![0].sets[0], { tempo: 'slow' })
+  await retry('swapExercise', { sessionId: 's1', from: 'Bench press', to: 'Dumbbell press' })
+  await retry('logSet', { sessionId: 's1', exercise: 'Dumbbell press', setId: 'set3', reps: 8, kgPerHand: 20 })
+  await retry('finishSession', { sessionId: 's1', durationSeconds: 845, rpe: 7 })
+  await call('startSession', start)
+  await call('logSet', first)
+  assert.deepEqual(record.plans, before)
+  const session = record.sessions[0]
+  assert.equal(session.status, 'completed')
+  assert.equal(session.exercises?.length, 2)
+  assert.deepEqual(session.exercises?.[0].sets, [
+    { id: 'set1', reps: 10, kg: 60, tempo: 'slow' }, { id: 'set2', reps: 9, kg: 60 },
+  ])
+  assert.equal(Reflect.get(session.exercises![1], 'replaces'), 'Bench press')
+  assert.equal(Reflect.get(session.exercises![1], 'nitkaSlot'), '["bench press",0]')
+  assert.deepEqual(session.exercises?.[1].sets, [{ id: 'set3', reps: 8, kgPerHand: 20 }])
+  await reject('logSet', { ...first, setId: 'set4' })
+  const detailed = await call('getSessions', { id: 's1' })
+  assert.match(detailed, /60 kg × 10\/9/)
+  assert.match(detailed, /20 kg per hand/)
+  assert.match(detailed, /3 × 8–12 reps/)
+  assert.doesNotMatch(detailed, /unavailable/)
+  assert.match(await call('getSessions', { detail: 'full' }), /"tempo": "slow"/)
+  assert.match(await call('getSessions', { detail: 'summary' }), /3 working sets · 14 min 5 s/)
+})
+
+test('plan edits and cross-week moves preserve extensions, siblings and actuals', async () => {
+  const { record, call, reject, retry } = setup()
+  await call('updatePlan', week)
+  await call('startSession', start)
+  await call('logSet', first)
+  const actuals = structuredClone(record.sessions)
+  const plan = record.plans[0]
+  Object.assign(plan, { source: 'coach' })
+  Object.assign(plan.activities[0], { venue: 'gym' })
+  Object.assign(plan.activities[0].exercises![0], { tempo: 'slow' })
+  await call('updatePlan', { id: 'w1', activities: [{ id: 'a1', exercises: [{ ...exercise, sets: 4 }] }] })
+  assert.match(await call('getPlan', { detail: 'full' }), /"source": "coach"/)
+  await reject('updatePlan', { id: 'w1', removeActivityIds: ['a1'] })
+  await retry('moveActivity', { activityId: 'a1', date: '2026-12-22' })
+  assert.equal(record.plans.length, 2)
+  assert.deepEqual(record.plans[0].activities, week.activities.slice(1))
+  assert.equal(record.plans[1].weekStart, '2026-12-21')
+  assert.deepEqual(record.plans[1].activities, [{
+    ...week.activities[0], date: '2026-12-22', venue: 'gym', exercises: [{ ...exercise, sets: 4, tempo: 'slow' }],
+  }])
+  assert.deepEqual(record.sessions, actuals)
+  assert.deepEqual(JSON.parse(await call('getSessions', { from: date, to: date, format: 'json' })), actuals)
+  assert.match(await call('getPlan', { from: '2026-12-22' }), /in progress \(s1\)/)
+  assert.doesNotMatch(await call('getPlan', { from: date, to: date }), /run/i)
+  assert.deepEqual(JSON.parse(await call('getPlan', { from: date, to: date, format: 'json' })), [record.plans[0]])
+})
+
+test('skips use the planned date and never invent results', async () => {
+  const { record, call, retry, reject } = setup()
+  await call('updatePlan', week)
+  await retry('skipActivity', { id: 'skip', plannedActivityId: 'a2' })
+  await reject('finishSession', { sessionId: 'skip', durationSeconds: 1200 })
+  await reject('startSession', { ...start, plannedActivityId: 'a2' })
+  await call('startSession', { ...start, plannedActivityId: 'a3' })
+  await call('finishSession', { sessionId: 's1' })
+  assert.equal(record.sessions[1].distanceKm, undefined)
+  assert.match(await call('getSessions', { from: date, to: date }), /skipped/)
+  assert.equal(await call('getSessions', { to: '2026-12-16', format: 'json' }), '[]')
+  assert.match(await call('getPlan', { detail: 'summary' }), /1 completed · 0 in progress · 1 skipped · 1 remaining/)
+})
+
+test('spontaneous history excludes warm-ups and marks missing duration as partial', async () => {
+  const { call } = setup()
+  for (const id of ['s1', 's2']) await call('startSession', { id, startedAt, activity: 'strength' })
+  await call('logSet', { ...first, isWarmup: true })
+  await call('logSet', { ...first, setId: 'regular' })
+  await call('finishSession', { sessionId: 's1', durationSeconds: 180 })
+  await call('finishSession', { sessionId: 's2' })
+  assert.match(await call('getSessions', { detail: 'summary' }), /2 completed · 1 working set \(partial\) · 3 min \(partial\)/)
+})
+
+test('measurements preserve repeated readings, units and extension data on correction', async () => {
+  const { record, call, retry } = setup()
+  const reading = { id: 'm1', measuredAt: startedAt, metric: 'weight', value: 75.4, unit: 'kg' }
+  await retry('recordMeasurement', reading)
+  Object.assign(record.measurements[0], { device: 'scale' })
+  await call('recordMeasurement', { ...reading, id: 'm2', value: 75.2 })
+  await call('recordMeasurement', { ...reading, id: 'm3', value: 166, unit: 'lb' })
+  await call('recordMeasurement', { ...reading, value: 75.35 })
+  assert.equal(record.measurements.length, 3)
+  assert.match(await call('getMeasurements', { id: 'm1', detail: 'full' }), /"device": "scale"/)
+  const summary = await call('getMeasurements', { detail: 'summary', from: date, to: date })
+  assert.match(summary, /75.35 → 75.2 kg · 2 readings/)
+  assert.match(summary, /166 lb · 1 reading/)
+})
+
+test('invalid inputs and cross-record conflicts leave the record untouched', async () => {
+  const { call, reject } = setup()
+  await reject('startSession', start)
+  await reject('startSession', { ...start, startedAt: date + 'T12:00:00' })
+  await reject('updatePlan', { ...week, weekStart: date })
+  await call('updatePlan', week)
+  await reject('updatePlan', { ...week, id: 'another' })
+  await reject('updatePlan', { id: 'w1', title: 'Bad', activities: [{ id: 'a2', date: '2027-01-01' }] })
+  await reject('updatePlan', { id: 'w1', activities: [{ id: 'a1', exercises: [{ ...exercise, reps: [12, 8] }] }] })
+  await reject('updatePlan', { id: 'w1', activities: [{ id: 'a2' }, { id: 'a2' }] })
+  await reject('getSessions', { from: date, to: '2026-12-16' })
+  await reject('moveActivity', { activityId: 'a1', date: '2026-02-29' })
+  await reject('updateProfile', { content: 'Oops', extra: 'unexpected' })
+})
