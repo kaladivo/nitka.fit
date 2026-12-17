@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Text, View } from 'react-native'
-import type { Activity, FitnessRecord, ProfileRequest, ProfileStore, Session } from '../../shared/types'
+import type { FitnessRecord, ProfileRequest, ProfileStore, Session } from '../../shared/types'
 import { Action, colors, fonts, Icon, Mark, styles, Tap, useDesktop } from './ui'
 import { type Entry, entries, id, ongoingSessions, schedule, timestamp, upsert, ymd } from './record'
 import { closeConsent, isConsent, open, startOffline } from './platform'
@@ -8,7 +8,8 @@ import { updateAction, type Update } from './updates'
 import Connections from './Connections'
 import Week from './Week'
 import SessionBanner from './SessionBanner'
-import Live from './Live'
+import Live, { type LivePage } from './Live'
+import { useNavigation } from './navigation'
 import Planner from './Planner'
 import Preview from './Preview'
 import RecordBook, { type RecordPage } from './RecordBook'
@@ -18,12 +19,14 @@ import { offerPasswordSave } from './password'
 
 const tabs = [['Plan', 'calendar'], ['Record', 'book-open'], ['Settings', 'settings']] as const
 type Tab = typeof tabs[number][0]
-type Screen = { kind: 'connections' | 'logout' } | { kind: 'backup'; fromLogout?: boolean } | { kind: 'plan'; initial?: Activity }
+type Screen = { kind: 'logout' | 'backup' } | { kind: 'connections'; explorer?: boolean }
+  | { kind: 'plan'; activityId?: string; date: string; type?: string }
   | { kind: 'record'; page: RecordPage } | { kind: 'settings'; page: SettingsPage }
-  | { kind: 'preview' | 'live'; activityId: string; sessionId?: string; fromHistory?: boolean }
+  | { kind: 'preview' | 'live'; activityId: string; sessionId?: string; page?: LivePage; cancel?: boolean }
+type Route = { tab: Tab; screen?: Screen }
 
 type AccountState =
-  | { page: 'loading' | 'login' }
+  | { page: 'loading' }
   | { page: 'unavailable'; error: string }
   | { page: 'welcome'; error?: string }
   | { page: 'tracker'; store: ProfileStore }
@@ -51,7 +54,7 @@ export default function App() {
       }
       if (!current) {
         if (request) throw new Error('Couldn’t open this account. Please try again.')
-        setAccount({ page: isConsent() ? 'login' : 'welcome' })
+        setAccount({ page: 'welcome' })
         return
       }
       setAccount({ page: 'tracker', store: current })
@@ -94,20 +97,10 @@ export default function App() {
     }
   }, [store])
 
-  useEffect(() => {
-    if (account.page === 'welcome' && !account.error && !isConsent() && !busy && update) applyUpdate(update)
-  }, [account, busy, update])
-
   function content() {
     switch (account.page) {
       case 'welcome':
-        return <Welcome busy={busy} error={account.error} create={() => load({ type: 'create' })}
-          login={() => setAccount({ page: 'login' })} />
-      case 'login':
-        return <Login submit={secret => load({ type: 'login', secret })} back={() => {
-          if (isConsent()) closeConsent()
-          setAccount({ page: 'welcome' })
-        }} />
+        return <SignedOut busy={busy} error={account.error} load={load} update={update} />
       case 'tracker':
         return <Tracker key={account.store.accountId} store={account.store} update={savingPassword ? undefined : update} />
       default:
@@ -125,6 +118,23 @@ export default function App() {
     {offlineError && <Text accessibilityRole="alert" style={[styles.hint, {padding: 10}]}>Couldn’t install offline support. Reopen Nitka while online to try again.</Text>}
     {content()}
   </View>
+}
+
+function SignedOut({ busy, error, load, update }: {
+  busy: boolean; error?: string; load: (request: ProfileRequest) => Promise<void>; update?: Update
+}) {
+  const [login, nav] = useNavigation(isConsent())
+  useEffect(() => {
+    if (!login && !isConsent() && !busy && !error && update) applyUpdate(update)
+  }, [login, busy, error, update])
+  useEffect(() => nav.lock(busy), [nav, busy])
+  if (login) return <Login submit={secret => load({ type: 'login', secret })} back={() => {
+    if (isConsent()) {
+      closeConsent()
+      nav.replace(false)
+    } else nav.back()
+  }} />
+  return <Welcome busy={busy} error={error} create={() => load({ type: 'create' })} login={() => nav.push(true)} />
 }
 
 function applyUpdate(update: Update) {
@@ -152,12 +162,14 @@ function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
   const pending = useRef(0)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const [tab, setTab] = useState<Tab>('Plan')
+  const [{ tab, screen }, nav] = useNavigation<Route>({ tab: 'Plan' })
+  const setTab = (next: Tab) => { if (next !== tab) nav.push({ tab: next }) }
+  const setScreen = (screen: Screen) => nav.push({ tab, screen })
   const [date, select] = useState(() => ymd())
-  const [screen, setScreen] = useState<Screen | undefined>(() => isConsent() ? { kind: 'connections' } : undefined)
   const all = entries(record)
-  const ongoing = screen ? [] : ongoingSessions(all)
-  const onPlan = !screen && tab === 'Plan'
+  const root = !screen && !isConsent()
+  const ongoing = root ? ongoingSessions(all) : []
+  const onPlan = root && tab === 'Plan'
   const action = updateAction(update, record.sessions, onPlan && !saving && !error)
   useEffect(() => {
     if (!action || action === 'defer' || pending.current) return
@@ -188,50 +200,62 @@ function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
     }
   }
 
-  const close = () => setScreen(undefined)
-  const recordPage = (page?: RecordPage) => setScreen(page ? { kind: 'record', page } : undefined)
+  const close = nav.back
+  function recordPage(page?: RecordPage, mode?: 'replace' | 'finish') {
+    if (mode === 'finish') return nav.finish(r => !r.screen)
+    if (!page) return close()
+    const route = { tab, screen: { kind: 'record' as const, page } }
+    if (mode === 'replace') nav.replace(route)
+    else nav.push(route)
+  }
   const connect = () => setScreen({ kind: 'connections' })
   async function logout() {
     if (pending.current || error) throw new Error('Check your latest changes are saved before logging out.')
-    await store.logout()
+    nav.lock(true)
+    try { await store.logout() } finally { nav.lock(false) }
   }
   function show(entry: Entry, kind: 'live' | 'preview' = 'preview') {
-    const fromHistory = screen?.kind === 'record' || (screen?.kind === 'preview' && screen.fromHistory)
-    setScreen({ kind, activityId: entry.activity.id, sessionId: entry.session?.id, fromHistory })
+    const next = { kind, activityId: entry.activity.id, sessionId: entry.session?.id }
+    if (screen?.kind === 'preview' && kind === 'live') nav.replace({ tab, screen: next })
+    else setScreen(next)
   }
   function saveSession(session: Session) {
     save({ ...record, sessions: upsert(record.sessions, session) })
   }
   function content() {
-    if (screen?.kind === 'logout') return <Logout back={close} logout={logout}
-      backup={() => setScreen({ kind: 'backup', fromLogout: true })} />
-    if (screen?.kind === 'backup') return <Backup store={store}
-      done={() => setScreen(screen.fromLogout ? { kind: 'logout' } : undefined)} />
-    if (screen?.kind === 'connections') return <Connections store={store} onClose={() => {
-      if (isConsent()) closeConsent()
-      close()
+    if (isConsent()) return <Connections store={store} onClose={() => {
+      closeConsent()
+      nav.replace({ tab: 'Plan' })
     }} />
-    if (screen?.kind === 'plan') return <Planner date={screen.initial?.date ?? date} initial={screen.initial}
-      onBack={close} onSave={(item, count, interval) => {
-        save({ ...record, plans: schedule(record.plans, item, count, interval) })
-        select(item.date)
-        close()
-      }} />
+    if (screen?.kind === 'logout') return <Logout back={close} logout={logout}
+      backup={() => setScreen({ kind: 'backup' })} />
+    if (screen?.kind === 'backup') return <Backup store={store} done={close} />
+    if (screen?.kind === 'connections') return <Connections store={store} onClose={close}
+      exploring={screen.explorer} explore={() => setScreen({ kind: 'connections', explorer: true })} />
+    if (screen?.kind === 'plan') {
+      const initial = screen.activityId ? all.find(e => e.activity.id === screen.activityId && !e.session)?.activity : undefined
+      if (screen.activityId && !initial) return <Unavailable back={close} />
+      return <Planner date={screen.date} initial={initial} type={screen.type}
+        choose={type => setScreen({ ...screen, type })} onBack={close} onSave={(item, count, interval) => {
+          save({ ...record, plans: schedule(record.plans, item, count, interval) })
+          select(item.date)
+          nav.finish(r => !r.screen)
+        }} />
+    }
     if (screen?.kind === 'live' || screen?.kind === 'preview') {
-      const back = screen.fromHistory ? () => recordPage({ kind: 'sessions' }) : close
+      const finish = () => nav.finish(r => r.screen?.kind !== 'live')
       const current = all.find(entry => screen.sessionId ? entry.session?.id === screen.sessionId : entry.activity.id === screen.activityId)
-      if (!current) return <View style={[styles.page, desktop && styles.desktopPage, desktop && { maxWidth: 580 }]}>
-        <Text style={styles.body}>This session is no longer available.</Text>
-        <Action title="Go back" onPress={back} />
-      </View>
+      if (!current) return <Unavailable back={finish} />
       const { activity, session } = current
       function removeSession() {
         save({ ...record, sessions: record.sessions.filter(s => s.id !== session?.id) })
-        back()
+        finish()
       }
       if (screen.kind === 'live' && session) return <Live activity={activity} session={session} record={record}
-        save={saveSession} discard={removeSession} onClose={back} />
-      return <Preview entry={current} onBack={back} edit={() => setScreen({ kind: 'plan', initial: activity })}
+        save={saveSession} discard={removeSession} onClose={screen.page || screen.cancel ? finish : close} page={screen.page} cancel={screen.cancel}
+        open={page => setScreen({ ...screen, page })} confirm={() => setScreen({ ...screen, cancel: true })}
+        back={close} log={() => nav.finish(r => !r.screen || r.screen.kind === 'live' && !r.screen.page)} />
+      return <Preview entry={current} onBack={close} edit={() => setScreen({ kind: 'plan', activityId: activity.id, date: activity.date })}
         start={() => {
           const active: Session = session ?? {
             version: 1, id: id(), activity: activity.activity, plannedActivityId: activity.id,
@@ -251,17 +275,17 @@ function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
       page={screen?.kind === 'record' ? screen.page : undefined} navigate={recordPage} />
     if (tab === 'Settings') return <Settings record={record} connect={connect}
       page={screen?.kind === 'settings' ? screen.page : undefined}
-      setPage={page => setScreen(page ? { kind: 'settings', page } : undefined)}
+      setPage={page => page ? setScreen({ kind: 'settings', page }) : close()}
       backup={() => setScreen({ kind: 'backup' })} logout={() => setScreen({ kind: 'logout' })} />
     return <Week record={record} entries={all} date={date} select={select} add={value => {
       select(value)
-      setScreen({kind: 'plan'})
+      setScreen({ kind: 'plan', date: value })
     }}
       open={item => show(item, item.session?.status === 'in_progress' ? 'live' : 'preview')} connect={connect} />
   }
 
   return <View style={[styles.grow, desktop && { flexDirection: 'row' }]}>
-    {desktop && !screen && <View accessibilityRole="navigation" style={{
+    {desktop && root && <View accessibilityRole="navigation" style={{
       width: 204, paddingTop: 40, borderRightWidth: 1, borderColor: colors.line, gap: 48,
     }}>
       <View style={[styles.row, { paddingHorizontal: 26, gap: 10 }]}>
@@ -290,7 +314,7 @@ function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
       {content()}
       {ongoing.length > 0 && <SessionBanner sessions={ongoing} open={item => show(item, 'live')} />}
     </View>
-    {!desktop && !screen && <View accessibilityRole="navigation" style={{ ...styles.row, gap: 0, borderTopColor: colors.line, borderTopWidth: 1 }}>
+    {!desktop && root && <View accessibilityRole="navigation" style={{ ...styles.row, gap: 0, borderTopColor: colors.line, borderTopWidth: 1 }}>
       {tabs.map(([name, icon]) => {
         const color = tab === name ? colors.ink : colors.muted
         return <Tap key={name} onPress={() => setTab(name)} label={name} current={tab === name}
@@ -301,5 +325,13 @@ function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
         </Tap>
       })}
     </View>}
+  </View>
+}
+
+function Unavailable({ back }: { back: () => void }) {
+  const desktop = useDesktop()
+  return <View style={[styles.page, desktop && styles.desktopPage, desktop && { maxWidth: 580 }]}>
+    <Text style={styles.body}>This session is no longer available.</Text>
+    <Action title="Go back" onPress={back} />
   </View>
 }

@@ -7,9 +7,11 @@ import { documentView, notePreview, noteText } from './markdown'
 import { actual, dateText, type Entry, id, nameOf, statuses, timestamp, upsert, ymd } from './record'
 import { Action, colors, Field, Icon, Page, Row, styles, Tap, useDesktop } from './ui'
 
-type DocumentPage = { kind: 'profile' | 'goals' } | { kind: 'notes'; id?: string }
+type DocumentPage = ({ kind: 'profile' | 'goals' } | { kind: 'notes'; id?: string }) & { editing?: boolean }
 export type RecordPage = DocumentPage | { kind: 'sessions' } | { kind: 'history' }
-  | { kind: 'measurement'; item?: Measurement; fromHistory?: boolean }
+  | { kind: 'measurement'; id?: string }
+
+type Navigate = (page?: RecordPage, mode?: 'replace' | 'finish') => void
 
 const labels = { profile: 'Profile', goals: 'Goals', notes: 'Note' }
 const prompts = { profile: 'Preferences, equipment and schedule', goals: 'Priorities and milestones', notes: 'What did you notice?' }
@@ -17,12 +19,12 @@ const fullDate = (date: string) => dateText(date, { day: 'numeric', month: 'shor
 const readingTime = (at: string) => fullDate(at.slice(0, 10)) + ' · ' + at.slice(11, 16)
 
 function Document({ page, record, save, navigate }: {
-  page: DocumentPage; record: FitnessRecord; save: (record: FitnessRecord) => void; navigate: (page?: RecordPage) => void
+  page: DocumentPage; record: FitnessRecord; save: (record: FitnessRecord) => void; navigate: Navigate
 }) {
   const note = page.kind === 'notes' ? record.notes.find(n => n.id === page.id) : undefined
   const source = note && noteText(note)
   const body = page.kind === 'notes' ? source?.body ?? '' : record[page.kind]
-  const [draft, setDraft] = useState<string | undefined>(() => !note && !body.trim() ? body : undefined)
+  const [draft, setDraft] = useState<string | undefined>(() => page.editing || (!note && !body.trim()) ? body : undefined)
   const [error, setError] = useState('')
   const label = labels[page.kind]
   const close = () => navigate()
@@ -33,7 +35,7 @@ function Document({ page, record, save, navigate }: {
   if (draft === undefined) {
     const { title, content } = documentView(body, label)
     return <Page key="read" title={title} onBack={close} action={
-      <Tap label="Edit" onPress={() => setDraft(body)} style={{ ...styles.row, minHeight: 44, gap: 7 }}>
+      <Tap label="Edit" onPress={() => navigate({ ...page, editing: true })} style={{ ...styles.row, minHeight: 44, gap: 7 }}>
         <Icon name="edit-2" size={16} /><Text style={styles.strong}>Edit</Text>
       </Tap>
     }>
@@ -48,18 +50,16 @@ function Document({ page, record, save, navigate }: {
       try { readNote(item) }
       catch { return setError('Check the note header. Keep the original ID and date.') }
       save({ ...record, notes: upsert(record.notes, item) })
-      navigate({ kind: 'notes', id: item.id })
+      if (page.editing) close()
+      else navigate({ kind: 'notes', id: item.id }, 'replace')
     } else {
       save({ ...record, [page.kind]: text })
-      if (!text.trim()) close()
+      if (!text.trim()) navigate(undefined, 'finish')
+      else if (page.editing) close()
+      else setDraft(undefined)
     }
-    setDraft(undefined)
   }
-  return <Page key="edit" title={label} label="Your record" onBack={() => {
-    setError('')
-    if (note || body.trim()) setDraft(undefined)
-    else close()
-  }} footer={<>{!!error && <Text accessibilityRole="alert" style={styles.hint}>{error}</Text>}
+  return <Page key="edit" title={label} label="Your record" onBack={close} footer={<>{!!error && <Text accessibilityRole="alert" style={styles.hint}>{error}</Text>}
     <Action title="Save" icon="check" onPress={() => submit(draft)} disabled={page.kind === 'notes' && !draft.trim()} /></>}>
     <Field label={prompts[page.kind]} value={draft} onChangeText={setDraft} multiline style={{ minHeight: 300 }} />
     <Text style={styles.detail}>You can write in Markdown. Connected assistants can read and update this text.</Text>
@@ -116,7 +116,7 @@ function Reading({ item, onPress, history }: { item: Measurement; onPress: () =>
 }
 
 export default function RecordBook({ record, entries, save, open, page, navigate }: {
-  page?: RecordPage; navigate: (page?: RecordPage) => void
+  page?: RecordPage; navigate: Navigate
   record: FitnessRecord; entries: Entry[]; save: (record: FitnessRecord) => void; open: (item: Entry) => void
 }) {
   const desktop = useDesktop()
@@ -133,16 +133,19 @@ export default function RecordBook({ record, entries, save, open, page, navigate
   }
   if (page?.kind === 'history') return <Page title="Measurement history" label="Record" onBack={close}>
     <View>{[...record.measurements].sort(measurementOrder).reverse().map(item =>
-      <Reading key={item.id} item={item} history onPress={() => navigate({ kind: 'measurement', item, fromHistory: true })} />)}</View>
+      <Reading key={item.id} item={item} history onPress={() => navigate({ kind: 'measurement', id: item.id })} />)}</View>
   </Page>
   if (page?.kind === 'measurement') {
-    const back = () => navigate(page.fromHistory ? { kind: 'history' } : undefined)
-    return <ReadingEditor item={page.item} close={back} submit={item => {
+    const reading = record.measurements.find(item => item.id === page.id)
+    if (page.id && !reading) return <Page title="Measurement" onBack={close}>
+      <Text style={styles.detail}>This measurement is no longer available.</Text>
+    </Page>
+    return <ReadingEditor key={page.id} item={reading} close={close} submit={item => {
       save({ ...record, measurements: upsert(record.measurements, item) })
-      back()
+      close()
     }} />
   }
-  if (page) return <Document page={page} navigate={navigate} record={record} save={save} />
+  if (page) return <Document key={JSON.stringify(page)} page={page} navigate={navigate} record={record} save={save} />
 
   const links = <View>
     <View style={!desktop && { ...styles.row, gap: 20 }}>
@@ -154,7 +157,7 @@ export default function RecordBook({ record, entries, save, open, page, navigate
   const latest = latestMeasurements(record.measurements).reverse()
   const measurements = <View>
     <Section title="Measurements" add="Add measurement" onPress={() => navigate({ kind: 'measurement' })} />
-    {latest.map(item => <Reading key={item.id} item={item} onPress={() => navigate({ kind: 'measurement', item })} />)}
+    {latest.map(item => <Reading key={item.id} item={item} onPress={() => navigate({ kind: 'measurement', id: item.id })} />)}
     {!latest.length && <Text style={[styles.detail, { paddingTop: 12 }]}>Add a measurement to track your progress.</Text>}
     {latest.length < record.measurements.length &&
       <Row title="Measurement history" icon="clock" onPress={() => navigate({ kind: 'history' })} />}

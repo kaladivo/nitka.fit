@@ -5,19 +5,21 @@ import { nameOf, setText, target } from './record'
 import { Action, Field, Page, styles as s, useDesktop } from './ui'
 import { CancelSession, type Controls } from './live/Frame'
 import { clock, isStrength, numeric, running, seconds, steps, toggleTimer, update } from './live/model'
-import Strength from './live/Strength'
+import Strength, { type StrengthPage } from './live/Strength'
 import Timer from './live/Timer'
 
-type Props = Omit<Controls, 'elapsed' | 'finish'>
+export type LivePage = 'edit' | 'finish' | StrengthPage
+type Props = Omit<Controls, 'elapsed' | 'finish'> & {
+  page?: LivePage; open: (page: LivePage) => void; log: () => void
+}
 
 export default function Live(props: Props) {
   return <SessionScreen key={props.session.id} {...props} />
 }
 
 function SessionScreen(props: Props) {
-  const { activity, session, save, onClose } = props
+  const { activity, session, save, onClose, page, open } = props
   const [now, setNow] = useState(Date.now)
-  const [page, setPage] = useState<'timer' | 'edit' | 'finish'>('timer')
   const gps = useState(false)
   const active = running(session)
   useEffect(() => {
@@ -30,15 +32,15 @@ function SessionScreen(props: Props) {
   const quiet = /^meditat(ion|e)$/i.test(activity.activity)
   const controls = { ...props, elapsed: seconds(session, now), finish() {
     if (active) save(toggleTimer(session))
-    setPage('finish')
+    open('finish')
   } }
   if (session.status !== 'in_progress') return <Page title="Session closed" onBack={onClose}>
     <Text style={s.body}>This session has been {session.status}.</Text>
   </Page>
-  if (page !== 'timer') return <Review controls={controls} finishing={page === 'finish'}
-    distance={distance} quiet={quiet} back={() => setPage('timer')} />
-  if (isStrength(activity, session)) return <Strength {...controls} />
-  return <Timer controls={controls} distance={distance} quiet={quiet} gps={gps} edit={() => setPage('edit')} />
+  if (page === 'edit' || page === 'finish') return <Review controls={controls} finishing={page === 'finish'}
+    distance={distance} quiet={quiet} back={props.back} />
+  if (isStrength(activity, session)) return <Strength {...controls} page={page} />
+  return <Timer controls={controls} distance={distance} quiet={quiet} gps={gps} edit={() => open('edit')} />
 }
 
 function Review({ controls, finishing, distance, quiet, back }: {

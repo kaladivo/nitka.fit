@@ -87,17 +87,17 @@ function ExerciseForm({ item, index, change, remove }: {
   </View>
 }
 
-export default function Planner({ date, initial, onBack, onSave }: {
-  date: string; initial?: Activity; onBack: () => void
+export default function Planner({ date, initial, type, choose, onBack, onSave }: {
+  date: string; initial?: Activity; type?: string; choose: (type: string) => void; onBack: () => void
   onSave: (item: Activity, count: number, interval: number) => void
 }) {
   const desktop = useDesktop()
-  const [kind, setKind] = useState(initial?.activity ?? '')
+  const kind = initial?.activity ?? type
   const [custom, setCustom] = useState('')
   const [title, setTitle] = useState(initial?.title ?? '')
   const [when, setWhen] = useState(date)
-  const [minutes, setMinutes] = useState(String(initial?.targetMinutes ?? ''))
-  const [km, setKm] = useState(String(initial?.targetKm ?? ''))
+  const [minutes, setMinutes] = useState(String(initial?.targetMinutes ?? (type === 'meditation' ? '20' : '')))
+  const [km, setKm] = useState(String(initial?.targetKm ?? (type === 'running' ? '5' : '')))
   const [notes, setNotes] = useState(initial?.notes ?? '')
   const [exercises, setExercises] = useState(() => initial?.exercises?.map(draft) ?? (initial ? [] : [draft()]))
   const [repeat, setRepeat] = useState(0)
@@ -126,11 +126,13 @@ export default function Planner({ date, initial, onBack, onSave }: {
     }
   }
 
-  if (!kind) return <Page title="Add activity" label={desktop ? dateText(when) : 'Plan'} onBack={onBack} desktopWidth={1060}>
+  if (!kind) return <Page title="Add activity" label={desktop ? dateText(validDate ? when : date) : 'Plan'} onBack={onBack} desktopWidth={1060}>
     <View style={desktop && styles.columns}>
       <View style={desktop && styles.grow}>{kinds.map(([key, title, icon]) =>
         <Tap key={key} label={title} onPress={() => {
-          setKind(key)
+          if (!validDate) setWhen(date)
+          setError('')
+          choose(key)
           setMinutes(key === 'meditation' ? '20' : '')
           setKm(key === 'running' ? '5' : '')
         }} style={{ ...styles.row, ...styles.rule, minHeight: 82, gap: 17 }}>
@@ -138,7 +140,7 @@ export default function Planner({ date, initial, onBack, onSave }: {
           <Text style={[styles.heading, styles.grow]}>{title}</Text>
           <Icon name="chevron-right" size={18} color={colors.muted} />
         </Tap>)}</View>
-      {desktop && <View style={styles.aside}><Calendar date={when} select={setWhen} entries={[]} /></View>}
+      {desktop && <View style={styles.aside}><Calendar date={validDate ? when : date} select={setWhen} entries={[]} /></View>}
     </View>
   </Page>
   const basics = <>
@@ -174,7 +176,7 @@ export default function Planner({ date, initial, onBack, onSave }: {
   </View>
   const memo = <Field label="Notes" value={notes} onChangeText={setNotes} placeholder="Anything to remember?" multiline />
   return <Page title={initial ? 'Edit activity' : kind} label={initial ? nameOf(initial) : 'New activity'}
-    desktopWidth={1160} onBack={initial ? onBack : () => { if (!validDate) setWhen(date); setKind(''); setError('') }}
+    desktopWidth={1160} onBack={onBack}
     footer={<>{!!error && <Text accessibilityRole="alert" style={styles.hint}>{error}</Text>}
       <Action title={initial ? 'Save changes' : 'Add to plan'} onPress={save} icon="check" /></>}>
     {desktop ? <View style={styles.columns}>

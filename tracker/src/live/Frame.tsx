@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Modal, ScrollView, Text, useWindowDimensions, View } from 'react-native'
 import type { Activity, FitnessRecord, Session } from '../../../shared/types'
 import { Action, colors, Icon, styles as s, Tap, useDesktop } from '../ui'
@@ -13,22 +13,24 @@ export interface Controls {
   elapsed: number
   finish: () => void
   discard: () => void
+  cancel?: boolean
+  confirm: () => void
+  back: () => void
 }
 
 export function CancelSession({ controls, compact }: { controls: Controls; compact?: boolean }) {
-  const [confirm, setConfirm] = useState(false)
-  const keep = () => setConfirm(false)
+  const { cancel, confirm, back } = controls
   return <>
-    <Tap label="Cancel session" onPress={() => setConfirm(true)} style={{ ...s.row, ...s.touch, gap: 7 }}>
+    <Tap label="Cancel session" onPress={confirm} style={{ ...s.row, ...s.touch, gap: 7 }}>
       <Icon name="trash-2" size={18} color={colors.warning} />
       {!compact && <Text style={[s.strong, { color: colors.warning }]}>Cancel session</Text>}
     </Tap>
-    {confirm && <Modal transparent accessibilityLabel="Discard session?" onRequestClose={keep}>
+    {cancel && <Modal transparent accessibilityLabel="Discard session?" onRequestClose={back}>
       <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.4)', justifyContent: 'center', padding: 18 }}>
         <View style={{ width: '100%', maxWidth: 420, alignSelf: 'center', backgroundColor: colors.bg, borderRadius: 16, padding: 22, gap: 16 }}>
           <Text accessibilityRole="header" style={s.heading}>Discard session?</Text>
           <Text style={s.body}>This removes the session and its progress from all synced devices. Your plan stays the same.</Text>
-          <Action title="Keep session" onPress={keep} />
+          <Action title="Keep session" onPress={back} />
           <Action title="Discard session" tone="outline" icon="trash-2" onPress={controls.discard} />
         </View>
       </View>

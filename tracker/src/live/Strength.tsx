@@ -8,18 +8,21 @@ import { clock, editSet, logSet, nextStep, numeric, previousSets, selectStep, se
 
 type Selection = { exercise: number; index: number; set: LoggedSet }
 
-export default function Strength(controls: Controls) {
+export type StrengthPage = 'list' | 'swap' | 'add' | { exercise: number; index: number; id?: string }
+
+export default function Strength(controls: Controls & {
+  page?: StrengthPage; open: (page: StrengthPage) => void; log: () => void
+}) {
   const { activity, record, session, save, finish } = controls
-  const [page, setPage] = useState<'log' | 'list' | 'swap' | 'add' | Selection>('log')
+  const { page, open: setPage, back, log } = controls
   const desktop = useDesktop()
   useEffect(() => {
-    if (desktop && page === 'list') setPage('log')
-  }, [desktop, page])
+    if (desktop && page === 'list') back()
+  }, [desktop, page, back])
   const list = steps(activity, session)
   const step = nextStep(list, session)
   const name = step?.name
   const previous = useMemo(() => name ? previousSets(record.sessions, name) : [], [record.sessions, name])
-  const back = () => setPage('log')
   const openList = () => setPage('list')
   const logged = (session.exercises ?? []).flatMap((ex, exercise) => ex.sets.map((set, index) => ({ exercise, index, set })))
   const total = list.reduce((sum, ex) => sum + ex.sets, 0)
@@ -27,18 +30,24 @@ export default function Strength(controls: Controls) {
 
   function history(items: Selection[]) {
     return items.map(item => <Row key={item.set.id ?? item.exercise + '-' + item.index}
-      title={session.exercises![item.exercise].name} detail={setText(item.set)} onPress={() => setPage(item)} />)
+      title={session.exercises![item.exercise].name} detail={setText(item.set)} onPress={() => setPage({ exercise: item.exercise, index: item.index, id: item.set.id })} />)
   }
 
-  if (typeof page === 'object') return <EditSet controls={controls} item={page} back={back} />
-  if (page === 'swap' || page === 'add') return <ChangeExercise controls={controls} step={page === 'swap' ? step : undefined} back={back} />
+  if (typeof page === 'object') {
+    const set = session.exercises?.[page.exercise]?.sets[page.index]
+    if (!set || set.id !== page.id) return <Page title="Set changed" onBack={back}>
+      <Text style={s.body}>Open the updated log to edit this set.</Text>
+    </Page>
+    return <EditSet controls={controls} item={{ ...page, set }} back={back} done={log} />
+  }
+  if (page === 'swap' || page === 'add') return <ChangeExercise controls={controls} step={page === 'swap' ? step : undefined} back={back} done={log} />
   const add = () => setPage('add')
   const exercises = (desktop || page === 'list') && <>
     {!!list.length && <View>{list.map(item => {
       const current = desktop && item.slot === step?.slot
       return <View key={item.slot} style={current && { borderLeftWidth: 3, borderLeftColor: colors.accent, paddingLeft: 12 }}>
         <Row selected={current} title={item.name} trailing={item.done + '/' + item.sets}
-          detail={prescription(item)} onPress={() => { save(selectStep(session, item)); back() }} />
+          detail={prescription(item)} onPress={() => { save(selectStep(session, item)); if (page === 'list') back() }} />
       </View>
     })}</View>}
     {(!!list.length || !desktop) && <Action title="Add exercise" tone="outline" icon="plus" onPress={add} />}
@@ -194,20 +203,15 @@ function useSetForm(initial: LoggedSet) {
   return { fields, values, valid }
 }
 
-function EditSet({ controls, item, back }: { controls: Controls; item: Selection; back: () => void }) {
+function EditSet({ controls, item, back, done }: { controls: Controls; item: Selection; back: () => void; done: () => void }) {
   const { session, save } = controls
   const form = useSetForm(item.set)
   const [confirm, setConfirm] = useState(false)
-  const result = session.exercises?.[item.exercise]
-  const current = result?.sets[item.index]
-  if (!result || !current || current.id !== item.set.id) return <Page title="Set changed" onBack={back}>
-    <Text style={s.body}>Open the updated log to edit this set.</Text>
-  </Page>
   function submit(remove: boolean) {
     save(editSet(controls.activity, session, item, remove ? undefined : form.values))
-    back()
+    done()
   }
-  return <Page title={result.name} label="Edit set" onBack={back}
+  return <Page title={session.exercises![item.exercise].name} label="Edit set" onBack={back}
     footer={<Action title="Save set" icon="check" onPress={() => submit(false)} disabled={!form.valid} />}>
     {form.fields}
     <Action title={confirm ? 'Confirm removal' : 'Remove set'} icon="trash-2" tone="outline"
@@ -215,8 +219,8 @@ function EditSet({ controls, item, back }: { controls: Controls; item: Selection
   </Page>
 }
 
-function ChangeExercise({ controls, step, back }: {
-  controls: Controls; step?: Step; back: () => void
+function ChangeExercise({ controls, step, back, done }: {
+  controls: Controls; step?: Step; back: () => void; done: () => void
 }) {
   const { session, save, activity } = controls
   const [name, setName] = useState('')
@@ -231,7 +235,7 @@ function ChangeExercise({ controls, step, back }: {
       const next = update(session, {}, { added: [...session.nitkaLive?.added ?? [], exercise] })
       save(selectStep(next, steps(activity, next).at(-1)!))
     }
-    back()
+    done()
   }
   return <Page title={title} onBack={back} label={nameOf(activity)}
     footer={<Action title={title} icon={step ? 'repeat' : 'plus'} disabled={!valid} onPress={submit} />}>

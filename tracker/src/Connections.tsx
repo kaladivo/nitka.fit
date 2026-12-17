@@ -12,11 +12,11 @@ import {
   type Assistant, type Consent, type Status,
 } from './connections/api'
 
-type Props = { store: ProfileStore; onClose: () => void }
+type Props = { store: ProfileStore; onClose: () => void; exploring?: boolean; explore?: () => void }
 
-export default function Connections({ store, onClose }: Props) {
-  if (isConsent()) return <Sheet onClose={onClose}><Approval store={store} /></Sheet>
-  return <Settings store={store} onClose={onClose} />
+export default function Connections(props: Props) {
+  if (isConsent()) return <Sheet onClose={props.onClose}><Approval store={props.store} /></Sheet>
+  return <Settings {...props} />
 }
 
 function Sheet({ onClose, title, children }: { onClose: () => void; title?: string; children: React.ReactNode }) {
@@ -162,9 +162,8 @@ function Permission({ icon, title, children }: { icon: 'edit-3' | 'lock' | 'link
   </View>
 }
 
-function Settings({ store, onClose }: Props) {
+function Settings({ store, onClose, exploring, explore }: Props) {
   const desktop = useDesktop()
-  const [exploring, setExploring] = useState(false)
   const [links, setLinks] = useState(() => store.connections)
   const [manualOpen, setManualOpen] = useState(false)
   const [provider, setProvider] = useState<Assistant>()
@@ -196,7 +195,7 @@ function Settings({ store, onClose }: Props) {
     }
   }
 
-  if (exploring) return <Explorer viewerKey={store.viewerKey} back={() => setExploring(false)} />
+  if (exploring) return <Explorer viewerKey={store.viewerKey} back={onClose} />
   return <Sheet title="Connections" onClose={onClose}>
     <View style={[{ gap: 20 }, desktop && { ...styles.columns, alignItems: 'stretch', gap: 52 }]}>
       <View style={[{ gap: 20 }, desktop && styles.grow]}>
@@ -216,7 +215,7 @@ function Settings({ store, onClose }: Props) {
           </Tap>
         </View>
         <View>
-          <Row title="Protocol explorer" icon="book-open" detail="View your Evolu record with a read-only key" onPress={() => setExploring(true)} />
+          <Row title="Protocol explorer" icon="book-open" detail="View your Evolu record with a read-only key" onPress={() => explore?.()} />
           <Row title="Manual setup" expanded={manualOpen} onPress={() => setManualOpen(!manualOpen)} />
           {manualOpen && (['ChatGPT', 'Claude'] as const).map(name => <View key={name}>
             <Row title={'Connect ' + name} icon="plus" expanded={provider === name}
