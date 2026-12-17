@@ -19,7 +19,7 @@ Today that routine depends on a Git repository, Markdown notes, weekly JSON file
 **A new user with a working ChatGPT or Claude setup can open their first usable workout in under five minutes.** Measure from first launch until the workout is ready to start on the phone.
 
 1. Open the app. A new encrypted Evolu profile is created locally without registration, email, social login or a questionnaire. Returning users can restore an existing profile with their recovery phrase.
-2. Choose **Connect ChatGPT** or **Connect Claude**. Link directly to the plugin or connector where supported. Offer a short, editable prompt to get started.
+2. Choose **Connect ChatGPT** or **Connect Claude**. Open the plugin or connector directly where supported. Explain what it can read and change, ask for approval in the tracker, then offer a short, editable prompt.
 3. Paste a trainer's plan, share a photo of a workout diary or ask the assistant to help plan the week. The assistant asks only for missing information and writes the result to the profile.
 4. Return to the app. The week is populated and today's workout is ready. No retyping exercises.
 
@@ -66,9 +66,9 @@ A change to one session should not require replacing a week. Use stable identiti
 
 ## First version and tradeoffs
 
-Start with a free, phone-first, offline-capable PWA. Focus on the tracker, the portable record and connections to ChatGPT and Claude. Explore a shared MCP interface for both assistants. Verify the actual installation and write flows on a phone before promising one-tap setup.
+After the protocol website, build a free, phone-first, offline-capable PWA. Connect ChatGPT and Claude through [our hosted MCP server](VISION.md#assistant-connections). The tracker works independently when no assistant is connected.
 
-**For the first prototype, pair by sharing the Evolu recovery phrase with the connector.** This deliberately defers a separate permission system. Anyone with the phrase can read and change the entire profile. There is no independent revocation for that copy. Encryption protects stored and synced data, and the connector and assistant can see the data they process. Explain this before pairing. Keep real phrases out of source, examples, URLs and logs.
+Keep the master recovery phrase on the user's devices. The app and authorized assistants work on one shared fitness record. Each connection has its own token and can be disconnected in **Settings → Connections**. Test pairing, reads, writes and disconnection on a phone before promising one-tap setup.
 
 Later, explore limited access for trainers, physiotherapists and doctors. A trainer might edit the plan while a physiotherapist reviews selected activities. An assistant can prepare a report from an export. A professional portal, granular sharing, notifications, native apps, Apple Health and Watch integration are outside the first version.
 

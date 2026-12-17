@@ -30,3 +30,31 @@ A visitor can open the example week, follow the planned bench press to the logge
 ## What follows
 
 The [fitness tracker](README.md#the-first-five-minutes) will use the same record for day-to-day planning and logging. The website gives people a way to inspect their data independently of the tracker.
+
+## Assistant connections
+
+**Planned for the tracker.** We will host one MCP server for ChatGPT and Claude. Users can connect either assistant without running a server, creating another login or pasting credentials into chat. The [local viewer](#explore-a-record) stays independent and never sends imported files to this service.
+
+### One record, two Evolu owners
+
+- **Master owner (`AppOwner`)** — The user's devices keep the master secret and recovery phrase. This owner holds private settings, the information needed to recover the fitness owner and a list of connections. The server never receives the master secret. Keeping this boundary lets us migrate the fitness record later.
+- **Fitness owner (`SharedOwner`)** — All six [record types](protocol/README.md#what-travels-with-the-user) live here. The tracker and server read and write the same records. When Claude adds a note or ChatGPT moves a run, the phone sees the change on its next sync, even if it was offline during the request.
+
+[Evolu owners](https://www.evolu.dev/docs/api-reference/common/local-first/Owner) define the sharing boundary. The server can read and change the entire fitness record while processing an authorized request. Explain this before approval.
+
+### Connect once
+
+1. The user taps **Connect ChatGPT** or **Connect Claude**. Open the provider's connection flow and ask the user to approve that named assistant in the tracker. Use OAuth to pair it with the right fitness owner.
+2. Issue a separate high-entropy, opaque bearer token per connection. The assistant's MCP client holds it in its credential store. Keep tokens out of chat, URLs, tool arguments and logs.
+3. Derive a key from the token and use authenticated encryption to protect the fitness owner's credentials for this connection. Persist only the encrypted credentials, a separate token lookup hash and necessary connection metadata. The lookup hash alone must never unlock the credentials.
+4. On each request, validate the token and active connection, derive the key, decrypt the credentials in memory and execute the requested operation. Discard decrypted state after use. Never persist raw tokens, decryption keys or plaintext fitness data on the server.
+
+**Prototype decision** · Try a token that lasts until revoked, with no scheduled expiry, refresh flow or additional key wrapping. Verify both clients can retain and reuse it across restarts. [ChatGPT documents bearer authentication](https://developers.openai.com/plugins/build/auth), but indefinite token support remains unverified. [OAuth guidance](https://www.rfc-editor.org/rfc/rfc6750#section-5.3) recommends short-lived tokens. A stolen persistent token remains usable until revoked. Revisit token lifetime before public release.
+
+### Disconnect in Settings
+
+Keep **Settings → Connections** out of the daily plan and workout screens. Show each connected assistant with a **Disconnect** action. The tracker must be able to revoke a connection independently of the assistant, even if the user no longer has access to that assistant.
+
+When the user disconnects ChatGPT, invalidate that connection, stop its active sessions and delete its encrypted credentials. Confirm disconnection only after the server acknowledges it. Future calls with the old token must fail. Claude, the user's fitness history and normal phone sync must continue to work.
+
+This design protects against theft of the server database alone. A compromised running server could capture credentials during a request. Disconnecting cannot invalidate a copied Evolu key or erase data already received. A leaked shared owner secret would require moving future writes to a new owner.
