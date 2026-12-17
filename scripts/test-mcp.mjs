@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
 import { once } from 'node:events'
+import { readFile } from 'node:fs/promises'
 import { mkdtempDisposableSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -44,7 +45,7 @@ async function localServer(cleanup) {
   assert.fail('Local MCP server failed to start. Check mcp, sync and shared dependencies.')
 }
 
-test('Two OAuth grants share a fitness record and disconnect independently', {
+test('CIMD and DCR grants share a fitness record and disconnect independently', {
   skip: !target && 'Pass --local or ' + issuer + ' to test with live relays',
 }, async () => {
   assert(target === '--local' || target === issuer, 'Expected --local or ' + issuer)
@@ -75,8 +76,21 @@ test('Two OAuth grants share a fitness record and disconnect independently', {
   const oauth = await json('/.well-known/oauth-authorization-server')
   assert(oauth.issuer === issuer && oauth.code_challenge_methods_supported.includes('S256'))
 
-  async function connect(name, redirect_uri) {
-    const client = await json('/register', {
+  const manifest = JSON.parse(await readFile(new URL('../skill/mcp.json', import.meta.url), 'utf8'))
+  const plugin = manifest.mcpServers.nitka
+  const auth = plugin.extensions['com.openai'].auth
+  assert.equal(plugin.url, resource)
+  assert.equal(auth.resource, metadata.resource)
+  assert.equal(auth.authorizationServerBase, oauth.issuer)
+  assert.equal(auth.authorizationUrl, oauth.authorization_endpoint)
+  assert.equal(auth.tokenUrl, oauth.token_endpoint)
+  assert.deepEqual(auth.baseScopes, oauth.scopes_supported)
+  assert.equal(auth.client.mode, 'cimd')
+  assert.equal(oauth.client_id_metadata_document_supported, true)
+  assert.equal(oauth.registration_endpoint, issuer + '/register')
+
+  async function connect(name, redirect_uri, clientId) {
+    const client = clientId ? { client_id: clientId } : await json('/register', {
       redirect_uris: [redirect_uri], token_endpoint_auth_method: 'none',
     }, {}, 201)
     const state = randomKey()
@@ -130,6 +144,7 @@ test('Two OAuth grants share a fitness record and disconnect independently', {
     await rpc('notifications/initialized', {}, 202)
     const { tools } = await rpc('tools/list')
     for (const name of ['getGoals', 'updateGoals']) assert(tools.some(tool => tool.name === name))
+    for (const tool of tools) assert.deepEqual(tool._meta?.securitySchemes, [{ type: 'oauth2', scopes: auth.baseScopes }])
 
     return {
       disconnect,
@@ -139,10 +154,15 @@ test('Two OAuth grants share a fitness record and disconnect independently', {
     }
   }
 
-  const chatgpt = await connect('ChatGPT', 'https://chatgpt.com/connector_platform_oauth_redirect')
+  const callback = 'https://chatgpt.com/connector_platform_oauth_redirect'
+  const chatgpt = await connect('ChatGPT', callback, 'https://chatgpt.com/oauth/client.json')
+  const legacy = await connect('ChatGPT', callback)
   const claude = await connect('Claude', 'https://claude.ai/api/mcp/auth_callback')
   cleanup.defer(() => claude.write(''))
   await chatgpt.write('Synthetic goal A')
+  assert(await legacy.read() === 'Synthetic goal A')
+  await legacy.disconnect()
+  await legacy.checkRevoked()
   assert(await claude.read() === 'Synthetic goal A')
   await claude.write('Synthetic goal B')
   assert(await chatgpt.read() === 'Synthetic goal B')
