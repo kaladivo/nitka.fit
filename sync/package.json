@@ -1,0 +1,19 @@
+{
+  "name": "@nitka/sync",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4"
+  },
+  "dependencies": {
+    "@evolu/common": "^8.30.0",
+    "@evolu/web": "^3.9.1"
+  },
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.ts"
+  }
+}
