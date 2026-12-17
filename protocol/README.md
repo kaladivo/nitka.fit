@@ -2,7 +2,9 @@
 
 A fitness record travels with its owner across trackers, assistants and coaches. It captures the person's goals, what they planned, what they actually did and what they learned. A run, a strength session and an evening meditation can all belong to the same day.
 
-**Status** · v1 defines the record format and how to read it as Markdown. This repository contains the specification, JSON Schemas and fictional examples. The storage adapter, formatters and ChatGPT and Claude connectors are future implementations.
+**Version 1** defines the record format and how to read it as Markdown. [Explore a fictional week](https://nitka.fit/explore/) or [open your own export](https://nitka.fit/explore/#import) in the local viewer. The viewer reads the files on your device.
+
+To create a record, open the [tracker](https://app.nitka.fit/), choose a day and add an activity. Start the session, log what happened and finish it. You can export the record from Settings as a ZIP and inspect it in the viewer. Keep the ZIP private. Its contents are readable without a recovery phrase.
 
 Start with the [example fitness context](v1/formats/context.md#example-contextmd), then compare the [weekly plan](v1/examples/plans/2026-12-14.json) with the [strength session](v1/examples/sessions/2026-12-17-s1.json). The plan still says bench press. The session records a switch to dumbbells, and a [note](v1/examples/notes/2026-12-17-n1.md) explains why.
 

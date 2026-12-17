@@ -10,11 +10,35 @@ The whole project will be open source, including the app, the fitness data forma
 
 ## Domains
 
-| Domain | Planned use |
+| Domain | Service |
 | --- | --- |
 | `nitka.fit` | Nitka Protocol website, specification, documentation and local record viewer |
 | `app.nitka.fit` | Nitka fitness tracker for planning and logging activities |
 | `mcp.nitka.fit` | Hosted MCP server for ChatGPT and Claude |
+
+## Run Nitka
+
+Use Bun and Node 24. From a fresh checkout, install each package with its own lockfile.
+
+```sh
+for package in shared sync tracker site mcp; do
+  (cd "$package" && bun install --frozen-lockfile) || exit 1
+done
+(cd shared && bun run generate)
+(cd sync && bun run build)
+(cd site && bun run build)
+(cd tracker && bun run build)
+```
+
+Serve `site/dist` and `tracker/dist` on separate localhost ports. For Expo development run `cd tracker && bun start`. The current release targets the web. See [the skill](skill/README.md) for ChatGPT packaging.
+
+[Publish the static sites](scripts/publish-web.sh) with `scripts/publish-web.sh site` and `scripts/publish-web.sh tracker` from a Vercel CLI session with access to the projects. The builds use the local checkout. Rebuild the website when [the protocol](protocol/) changes.
+
+### Connect an assistant
+
+Add `https://mcp.nitka.fit/mcp` as a remote MCP connector with OAuth in a supported client. Approve access in the browser profile that holds your Nitka record. An installed PWA may use different storage from the browser that opens an approval link. Check the profile before approving. You can also use Nitka without connecting an assistant.
+
+Each approved client can read **and edit the entire fitness record**. Its token remains usable until revoked. Disconnect it from Settings → Connections. Revoking a token cannot retrieve information already shared. See [the trust model](VISION.md#assistant-connections).
 
 ## Why build it?
 
@@ -49,9 +73,9 @@ Keep the feature set focused. A capability in the protocol earns a place in the 
 
 ## The portable fitness record
 
-The [Portable Fitness Record v1](protocol/README.md) defines the data shared by the tracker and assistants. Evolu will store and sync it. The specification includes JSON Schemas, [a fictional fitness record](protocol/v1/examples/) and [Markdown formats for agents](protocol/v1/formats/README.md).
+The [Portable Fitness Record v1](protocol/README.md) defines the data shared by the tracker and assistants. Evolu stores and syncs it. The specification includes JSON Schemas, [a fictional fitness record](protocol/v1/examples/) and [Markdown formats for agents](protocol/v1/formats/README.md).
 
-Start with the [example context document](protocol/v1/formats/context.md#example-contextmd). It shows what a new assistant can learn in one read. Follow the IDs back to individual records to inspect a session or change a plan. The formatter and connectors are still to be built.
+Start with the [example context document](protocol/v1/formats/context.md#example-contextmd). It shows what a new assistant can learn in one read. Follow the IDs back to individual records to inspect a session or change a plan. The [viewer](site/), [tracker](tracker/) and [MCP tools](mcp/) use the same [record types](shared/types.ts).
 
 | Record | What travels with the user |
 | --- | --- |
