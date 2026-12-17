@@ -11,12 +11,12 @@ import Live from './Live'
 import Planner from './Planner'
 import Preview from './Preview'
 import RecordBook from './RecordBook'
-import Settings from './Settings'
+import Settings, { Logout } from './Settings'
 import { Backup, Login, Welcome, offerPasswordSave } from './Account'
 
 const tabs = [['Plan', 'calendar'], ['Record', 'book-open'], ['Settings', 'settings']] as const
 type Tab = typeof tabs[number][0]
-type Screen = { kind: 'backup' | 'connections' } | { kind: 'plan'; initial?: Activity }
+type Screen = { kind: 'connections' | 'logout' } | { kind: 'backup'; fromLogout?: boolean } | { kind: 'plan'; initial?: Activity }
   | { kind: 'preview' | 'live'; activityId: string; sessionId?: string }
 
 type AccountState =
@@ -117,7 +117,6 @@ function UpdateBanner() {
 }
 
 function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
-  const [loggingOut, setLoggingOut] = useState(false)
   const [record, setRecord] = useState(() => store.snapshot())
   const pending = useRef(0)
   const [saving, setSaving] = useState(false)
@@ -161,9 +160,7 @@ function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
   const connect = () => setScreen({ kind: 'connections' })
   async function logout() {
     if (pending.current || error) throw new Error('Check your latest changes are saved before logging out.')
-    setLoggingOut(true)
-    try { await store.logout() }
-    finally { setLoggingOut(false) }
+    await store.logout()
   }
   function show(entry: Entry, kind: 'live' | 'preview' = 'preview') {
     setScreen({kind, activityId: entry.activity.id, sessionId: entry.session?.id})
@@ -172,7 +169,10 @@ function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
     save({ ...record, sessions: upsert(record.sessions, session) })
   }
   function content() {
-    if (screen?.kind === 'backup') return <Backup store={store} done={close} />
+    if (screen?.kind === 'logout') return <Logout back={close} logout={logout}
+      backup={() => setScreen({ kind: 'backup', fromLogout: true })} />
+    if (screen?.kind === 'backup') return <Backup store={store}
+      done={() => setScreen(screen.fromLogout ? { kind: 'logout' } : undefined)} />
     if (screen?.kind === 'connections') return <Connections store={store} onClose={() => {
       if (isConsent()) closeConsent()
       close()
@@ -212,7 +212,8 @@ function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
         }} />
     }
     if (tab === 'Record') return <RecordBook record={record} entries={all} save={save} open={show} />
-    if (tab === 'Settings') return <Settings store={store} record={record} connect={connect} backup={() => setScreen({ kind: 'backup' })} logout={logout} />
+    if (tab === 'Settings') return <Settings record={record} connect={connect}
+      backup={() => setScreen({ kind: 'backup' })} logout={() => setScreen({ kind: 'logout' })} />
     return <Week record={record} entries={all} date={date} select={select} add={value => {
       select(value)
       setScreen({kind: 'plan'})

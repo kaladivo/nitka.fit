@@ -1,12 +1,13 @@
 import { useState } from 'react'
-import { Linking, Pressable, ScrollView, Text, View } from 'react-native'
-import type { FitnessRecord, ProfileStore } from '../../shared/types'
-import { Action, Icon, Page, Row, styles } from './ui'
+import { Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native'
+import type { FitnessRecord } from '../../shared/types'
+import { Action, colors, Icon, Page, Row, styles } from './ui'
 import { download } from './export'
 
-type AccountActions = { backup: () => void; logout: () => Promise<void> }
-
-function Logout({ back, backup, logout }: AccountActions & { back: () => void }) {
+export function Logout({ back, backup, logout }: {
+  back: () => void; backup: () => void; logout: () => Promise<void>
+}) {
+  const confirmation = 'I’ve saved my recovery secret'
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -17,31 +18,37 @@ function Logout({ back, backup, logout }: AccountActions & { back: () => void })
     try {
       await logout()
     } catch (cause) {
+      setError(cause instanceof Error && cause.message.trim() ? cause.message : 'Couldn’t log out. Please try again.')
+    } finally {
       setBusy(false)
-      setError(cause instanceof Error ? cause.message : 'Couldn’t log out. Please try again.')
     }
   }
   return <Page title="Log out?" label="Settings" onBack={busy ? undefined : back}>
     <Text style={styles.body}>Logging out removes your account and data from this device only. Your encrypted record stays on the relays. Connected assistants keep their access.</Text>
     <Text style={styles.body}>You’ll need your recovery secret to log in again. Never share it with an assistant.</Text>
     <Action title="View recovery secret" icon="key" tone="outline" onPress={backup} disabled={busy} />
-    <Pressable accessibilityRole="checkbox" aria-checked={saved} accessibilityState={{ disabled: busy }}
-      disabled={busy} onPress={() => setSaved(!saved)} style={[styles.row, { minHeight: 44 }]}>
+    {Platform.OS === 'web' ? <label style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 44,
+      cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.45 : 1 }}>
+      <input type="checkbox" checked={saved} disabled={busy} onChange={event => setSaved(event.target.checked)}
+        style={{ width: 21, height: 21, margin: 0, accentColor: colors.ink }} />
+      <Text style={styles.strong}>{confirmation}</Text>
+    </label> : <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: saved, disabled: busy }}
+      disabled={busy} onPress={() => setSaved(!saved)}
+      style={({ pressed }) => [styles.row, { minHeight: 44, opacity: pressed || busy ? 0.45 : 1 }]}>
       <Icon name={saved ? 'check-square' : 'square'} />
-      <Text style={[styles.strong, styles.grow]}>I’ve saved my recovery secret</Text>
-    </Pressable>
+      <Text style={[styles.strong, styles.grow]}>{confirmation}</Text>
+    </Pressable>}
     {!!error && <Text style={styles.hint} accessibilityRole="alert">{error}</Text>}
     <Action title={busy ? 'Logging out…' : 'Log out'} onPress={submit} disabled={!saved || busy} />
   </Page>
 }
 
-export default function Settings({ record, connect, backup, logout }: AccountActions & {
-  store: ProfileStore; record: FitnessRecord; connect: () => void
+export default function Settings({ record, connect, backup, logout }: {
+  record: FitnessRecord; connect: () => void; backup: () => void; logout: () => void
 }) {
-  const [page, setPage] = useState<'logout' | 'install' | 'export'>()
+  const [page, setPage] = useState<'install' | 'export'>()
   const [error, setError] = useState('')
   function close() { setPage(undefined); setError('') }
-  if (page === 'logout') return <Logout back={close} backup={backup} logout={logout} />
   if (page === 'install') return <Page title="Install Nitka" onBack={close}>
     <Text style={styles.strong}>iPhone or iPad</Text>
     <Text style={styles.body}>In Safari, open Share, choose Add to Home Screen and tap Add.</Text>
@@ -61,11 +68,11 @@ export default function Settings({ record, connect, backup, logout }: AccountAct
   return <ScrollView contentContainerStyle={styles.page}>
     <Text style={styles.title} accessibilityRole="header">Settings</Text>
     <View>
-      <Text style={styles.label}>Profile and access</Text>
+      <Text style={styles.label}>Account and access</Text>
       <Row title="Connections" icon="link" detail="ChatGPT, Claude and Protocol explorer" onPress={connect} />
       <Row title="Recovery secret" icon="key" onPress={backup} />
       <Row title="Export record" icon="download" onPress={() => setPage('export')} />
-      <Row title="Log out" icon="log-out" onPress={() => setPage('logout')} />
+      <Row title="Log out" icon="log-out" onPress={logout} />
     </View>
     <View>
       <Text style={styles.label}>App</Text>
