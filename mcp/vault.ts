@@ -48,6 +48,10 @@ export class Vault {
     return { client_id: id, client_secret: secret, client_secret_expires_at: secret ? 0 : undefined }
   }
 
+  rememberPublicClient(id: string, redirect: string) {
+    this.db.prepare("INSERT INTO clients VALUES (?, ?, 'none', NULL) ON CONFLICT(id) DO NOTHING").run(id, redirect)
+  }
+
   client(id: string) {
     return this.db.prepare('SELECT * FROM clients WHERE id = ?').get(id)
   }

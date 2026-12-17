@@ -1,10 +1,10 @@
 # Nitka MCP
 
-Register `https://mcp.nitka.fit/mcp` as a remote MCP server with OAuth and **dynamic client registration** (DCR). The single `fitness` scope allows reading and changing the entire fitness record. Access to custom connectors depends on the assistant account and workspace.
+Add `https://mcp.nitka.fit/mcp` as a remote MCP server with OAuth. ChatGPT can use its Client ID Metadata Document (CIMD). Dynamic client registration (DCR) remains available for both assistants. The single `fitness` scope allows reading and changing the entire fitness record. Access to custom connectors depends on the assistant account and workspace.
 
 | Assistant | Setup | Exact registered callback |
 | --- | --- | --- |
-| ChatGPT | [Add a custom MCP server](https://developers.openai.com/plugins/deploy/connect-chatgpt) in Plugins | `https://chatgpt.com/connector_platform_oauth_redirect` |
+| ChatGPT | [Add a custom MCP server](https://developers.openai.com/plugins/deploy/connect-chatgpt) in Plugins and choose CIMD or DCR | `https://chatgpt.com/connector_platform_oauth_redirect` |
 | Claude | [Add a custom connector](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp), then select automatic registration | `https://claude.ai/api/mcp/auth_callback` |
 
 Start from **Settings → Connections** in the tracker to copy the public URL and find an editable opening prompt. Use the same browser profile that holds your record. A standalone PWA or in-app browser may have separate storage. If the record is empty, wait for sync. To switch accounts, close the request, log out in Settings and log in with the right recovery secret before pairing.
@@ -38,7 +38,9 @@ Follow the [host and release instructions](../ops/README.md). Run **one process*
 
 ## Authorization and storage
 
-1. The resource and issuer publish [protected resource metadata](https://mcp.nitka.fit/.well-known/oauth-protected-resource/mcp) and [authorization server metadata](https://mcp.nitka.fit/.well-known/oauth-authorization-server). The issuer is `https://mcp.nitka.fit`. The only audience is the full MCP URL. Client registration supports `none`, `client_secret_basic` and `client_secret_post`.
+For each new CIMD authorization, Nitka fetches only [ChatGPT's stable client document](https://chatgpt.com/oauth/client.json) over HTTPS. The request has a five-second timeout, a 16 KiB response limit and no redirects. Nitka checks the client ID, callback, authorization code flow and support for `none` in [ChatGPT's list of authentication methods](https://developers.openai.com/plugins/build/auth). If validation fails, new CIMD authorizations fail closed. Existing grants and revocation work without fetching the document.
+
+1. The resource and issuer publish [protected resource metadata](https://mcp.nitka.fit/.well-known/oauth-protected-resource/mcp) and [authorization server metadata](https://mcp.nitka.fit/.well-known/oauth-authorization-server). The issuer is `https://mcp.nitka.fit`. The only audience is the full MCP URL. CIMD uses `none`. DCR supports `none`, `client_secret_basic` and `client_secret_post`.
 2. The registered callback determines the consent name. The server requires PKCE S256 and echoes state and the exact issuer on both approval and denial for [ChatGPT's stable callback](https://developers.openai.com/plugins/build/auth). A Secure, HttpOnly, host-only cookie binds consent to one browser for ten minutes. The tracker checks the request ID again when submitting a decision.
 3. On approval the tracker sends only the shared fitness owner secret. It stores a separate revocation key under the private app owner before navigating to the assistant. The callback carries a single-use two-minute authorization code. A restart discards pending requests and codes. Start the pairing again if interrupted.
 4. After the verifier succeeds, the server issues a random 256-bit bearer token. SQLite contains client metadata, lookup hashes and an AES-256-GCM sealed fitness credential. HKDF derives the encryption key from the token with the connection ID as salt. The lookup hash cannot decrypt it. Each tool request opens the shared record in memory, serializes edits per owner and waits for sync before replying.

@@ -3,13 +3,14 @@ import { type Context, Hono } from 'hono'
 import { getCookie, setCookie } from 'hono/cookie'
 import { cors } from 'hono/cors'
 import { z } from 'zod'
+import { chatGPTCallback, chatGPTClient, verifyChatGPTClient } from './cimd.ts'
 import { hash, issuer, randomKey, resource, scope, seal, type Vault } from './vault.ts'
 
 const tracker = 'https://app.nitka.fit'
 const cookie = '__Host-nitka-approval'
 const cookieOptions = { secure: true, httpOnly: true, sameSite: 'Lax', path: '/' } as const
 const callbacks = new Map([
-  ['https://chatgpt.com/connector_platform_oauth_redirect', 'ChatGPT'],
+  [chatGPTCallback, 'ChatGPT'],
   ['https://claude.ai/api/mcp/auth_callback', 'Claude'],
 ])
 const methods = ['none', 'client_secret_post', 'client_secret_basic'] as const
@@ -56,6 +57,7 @@ function matches(value: string, expected: unknown) {
 }
 
 function authenticate(vault: Vault, params: URLSearchParams, header?: string) {
+  if (params.has('client_assertion') || params.has('client_assertion_type')) return
   let id = params.get('client_id')
   let secret = params.get('client_secret')
   let method = secret === null ? 'none' : 'client_secret_post'
@@ -115,6 +117,7 @@ export function oauth(vault: Vault, drain: (id: string) => Promise<void>) {
     issuer,
     authorization_endpoint: issuer + '/authorize',
     registration_endpoint: issuer + '/register',
+    client_id_metadata_document_supported: true,
     token_endpoint: issuer + '/token',
     revocation_endpoint: issuer + '/revoke',
     authorization_response_iss_parameter_supported: true,
@@ -147,12 +150,18 @@ export function oauth(vault: Vault, drain: (id: string) => Promise<void>) {
     }, 201)
   })
 
-  app.get('/authorize', c => {
+  app.get('/authorize', async c => {
     const params = new URL(c.req.url).searchParams
     const client = params.get('client_id') ?? ''
     const redirect = params.get('redirect_uri') ?? ''
     const name = callbacks.get(redirect)
-    if (!unique(params) || !name || vault.client(client)?.redirect !== redirect) {
+    if (!unique(params) || !name) return c.json({ error: 'invalid_request' }, 400)
+    if (client === chatGPTClient) {
+      if (redirect !== chatGPTCallback || !await verifyChatGPTClient()) {
+        return c.json({ error: 'invalid_client_metadata' }, 400)
+      }
+      vault.rememberPublicClient(chatGPTClient, chatGPTCallback)
+    } else if (vault.client(client)?.redirect !== redirect) {
       return c.json({ error: 'invalid_request' }, 400)
     }
     const state = params.get('state')

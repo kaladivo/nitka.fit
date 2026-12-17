@@ -17,6 +17,12 @@ import { createApp } from './app.ts'
 import { hash, issuer, randomKey, resource, Vault } from './vault.ts'
 
 const tracker = 'https://app.nitka.fit'
+const chatGPT = {
+  client_id: 'https://chatgpt.com/oauth/client.json', client_name: 'ChatGPT',
+  redirect_uris: [providers.ChatGPT.callback], grant_types: ['authorization_code', 'refresh_token'],
+  response_types: ['code'], token_endpoint_auth_method: 'private_key_jwt',
+  token_endpoint_auth_methods_supported: ['none', 'private_key_jwt'],
+}
 const client = () => new Client({ name: 'nitka-integration-test', version: '1' })
 
 async function fixture(t: TestContext, run?: typeof withRecord) {
@@ -56,14 +62,21 @@ async function fixture(t: TestContext, run?: typeof withRecord) {
     return send(local + url.pathname + url.search, { ...init, redirect: 'manual' })
   }
   let cookie = ''
+  const metadata = t.mock.fn((input: string, init: RequestInit) => {
+    assert.equal(input, chatGPT.client_id)
+    assert.equal(init.redirect, 'error')
+    assert.ok(init.signal)
+    return Response.json(chatGPT)
+  })
   t.mock.method(globalThis, 'fetch', (input: string, init: RequestInit) => {
+    if (!input.startsWith(issuer)) return Promise.resolve(metadata(input, init))
     assert.equal(init.credentials, 'include')
     assert.equal(init.redirect, 'error')
     assert.ok(!String(init.body).includes(store.recoverySecret))
     return request(input, { ...init, headers: { ...init.headers, cookie, origin: tracker } })
   })
 
-  async function begin(name: Assistant, method = 'none') {
+  async function begin(name: Assistant, method = 'none', clientMetadataUrl?: string) {
     const redirectUrl = providers[name].callback
     let info: OAuthClientInformationMixed | undefined
     let tokens: OAuthTokens | undefined
@@ -71,7 +84,7 @@ async function fixture(t: TestContext, run?: typeof withRecord) {
     let authorization = new URL(issuer)
     const state = randomKey()
     const authProvider: OAuthClientProvider = {
-      redirectUrl,
+      redirectUrl, clientMetadataUrl,
       clientMetadata: {
         client_name: 'Untrusted display name', redirect_uris: [redirectUrl], token_endpoint_auth_method: method,
         grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'],
@@ -121,7 +134,7 @@ async function fixture(t: TestContext, run?: typeof withRecord) {
   }
 
   return {
-    store, record, request, begin, path,
+    store, record, request, begin, path, metadata,
     get vault() { return vault },
     restart() {
       vault.db.close()
@@ -130,6 +143,74 @@ async function fixture(t: TestContext, run?: typeof withRecord) {
     },
   }
 }
+
+test('ChatGPT uses CIMD without registration, enforces PKCE and can revoke after restart', async t => {
+  const f = await fixture(t)
+  const { client_id } = chatGPT
+  const a = await f.begin('ChatGPT', 'none', client_id)
+  assert.equal((await a.info())?.client_id, client_id)
+  assert.equal(f.metadata.mock.callCount(), 1)
+  const code = (await a.approve()).searchParams.get('code')!
+  const fields = {
+    client_id, code, grant_type: 'authorization_code', code_verifier: a.verifier,
+    redirect_uri: providers.ChatGPT.callback, resource,
+  }
+  const redeem = (extra: Record<string, string>) => f.request('/token', {
+    method: 'POST', body: new URLSearchParams({ ...fields, ...extra }),
+  })
+  assert.equal((await redeem({ client_secret: 'invalid' })).status, 401)
+  assert.equal((await redeem({ client_assertion: 'invalid' })).status, 401)
+  assert.equal((await redeem({ code_verifier: randomKey() })).status, 400)
+  assert.equal((await redeem({ redirect_uri: providers.Claude.callback })).status, 400)
+  assert.equal((await redeem({ resource: 'https://evil.invalid' })).status, 400)
+  await a.finish(code)
+  assert.equal((await redeem({})).status, 400)
+  const token = (await a.tokens())!.access_token
+  f.restart()
+  await (await a.connect()).listTools()
+  const revoke = await f.request('/revoke', { method: 'POST', body: new URLSearchParams({ client_id, token }) })
+  assert.equal(revoke.status, 200)
+  assert.ok(!f.vault.lookup(token))
+  assert.equal(f.metadata.mock.callCount(), 1)
+})
+
+test('only the stable ChatGPT identity and callback trigger a metadata fetch', async t => {
+  const f = await fixture(t)
+  const { client_id } = chatGPT
+  const params = {
+    client_id, redirect_uri: providers.ChatGPT.callback, response_type: 'code',
+    resource, code_challenge: randomKey(), code_challenge_method: 'S256',
+  }
+  const authorize = (extra: Partial<typeof params> = {}) => f.request('/authorize?' + new URLSearchParams({ ...params, ...extra }))
+  for (const extra of [{ client_id: client_id + '?other' }, { client_id: 'https://evil.invalid/client.json' },
+    { redirect_uri: providers.Claude.callback }, { redirect_uri: params.redirect_uri + '/other' }]) {
+    assert.equal((await authorize(extra)).status, 400)
+  }
+  assert.equal(f.metadata.mock.callCount(), 0)
+  assert.equal((await authorize()).status, 302)
+  assert.equal((await authorize()).status, 302)
+  for (const extra of [
+    { client_id: client_id + '/other' }, { redirect_uris: [providers.Claude.callback] },
+    { grant_types: ['refresh_token'] }, { response_types: [] }, { token_endpoint_auth_methods_supported: ['private_key_jwt'] },
+    { token_endpoint_auth_methods_supported: undefined, token_endpoint_auth_method: 'none' },
+  ]) {
+    f.metadata.mock.mockImplementationOnce(() => Response.json({ ...chatGPT, ...extra }))
+    const response = await authorize()
+    assert.equal(response.status, 400)
+    assert.equal(response.headers.get('location'), null)
+    assert.equal(response.headers.get('set-cookie'), null)
+  }
+  for (const fetch of [
+    () => Response.redirect('https://evil.invalid'),
+    () => Response.json(chatGPT, { status: 503 }),
+    () => Response.json({ ...chatGPT, padding: 'x'.repeat(16_384) }),
+    () => new Response('{', { headers: { 'Content-Type': 'application/json' } }),
+    () => { throw new Error('timeout') },
+  ]) {
+    f.metadata.mock.mockImplementationOnce(fetch)
+    assert.equal((await authorize()).status, 400)
+  }
+})
 
 test('two SDK clients pair, write, survive restart and disconnect independently', async t => {
   const f = await fixture(t)
