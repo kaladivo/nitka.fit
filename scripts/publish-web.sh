@@ -1,10 +1,11 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
-case "${1:-}" in
+[ "$#" -eq 1 ] || { echo "Usage: $0 site|tracker" >&2; exit 1; }
+case "$1" in
   site) project=nitka-protocol ;;
   tracker) project=nitka-tracker ;;
-  *) echo "Usage: $0 site|tracker" >&2; exit 1 ;;
+  *) echo "Unknown web target: $1" >&2; exit 1 ;;
 esac
 (cd shared && bun install --frozen-lockfile && bun run generate)
 if [ "$1" = tracker ]; then
