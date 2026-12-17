@@ -124,13 +124,15 @@ function Approval({ store }: Pick<Props, 'store'>) {
   return <>
     <View style={{ gap: 8 }}>
       <Text style={styles.label}>Access request</Text>
-      <Text accessibilityRole="header" style={styles.title}>Connect {name}?</Text>
-      <Text style={styles.body}>Approve only if you started this request in your own {name} account.</Text>
+      <Text accessibilityRole="header" style={styles.title}>Connect {name === 'Desktop app' ? 'desktop app' : name}?</Text>
+      <Text style={styles.body}>{name === 'Desktop app'
+        ? 'Only approve if you just started sign-in on this computer. Nitka can’t verify which local app will receive access.'
+        : `Approve only if you started this request in your own ${name} account.`}</Text>
     </View>
     {empty && <Text style={styles.hint}>This record is empty. If you expected workouts, wait for sync. To switch accounts, close this request, log out in Settings and log in with the right recovery secret before reconnecting.</Text>}
     <View style={{ gap: 16 }}>
       <Permission icon="edit-3" title="Read and change your entire record">
-        {name} and Nitka’s connector server can read and edit your profile, goals, coaching notes, plans, sessions and measurements.
+        {name === 'Desktop app' ? 'The local app' : name} and Nitka’s connector server can read and edit your profile, goals, coaching notes, plans, sessions and measurements.
       </Permission>
       <Permission icon="lock" title="Your recovery secret stays private">
         Nitka shares the fitness record key with its server. Your private settings stay on your devices. Never share your recovery secret with an assistant.
@@ -141,7 +143,7 @@ function Approval({ store }: Pick<Props, 'store'>) {
     </View>
     <View style={desktop ? styles.row : { flexGrow: 1, justifyContent: 'flex-end', gap: 8 }}>
       <View style={desktop && styles.grow}>
-        <Action title={busy ? 'Finishing…' : 'Allow ' + name} disabled={busy} onPress={() => finish(true)} />
+        <Action title={busy ? 'Finishing…' : name === 'Desktop app' ? 'Allow desktop app' : 'Allow ' + name} disabled={busy} onPress={() => finish(true)} />
       </View>
       <View style={desktop && styles.grow}>
         <Action title="Deny access" tone="outline" disabled={busy} onPress={() => finish(false)} />
@@ -206,7 +208,7 @@ function Settings({ store, onClose }: Props) {
         {!!error && <Text accessibilityRole="alert" style={styles.hint}>{error}</Text>}
         <View style={{ gap: desktop ? 16 : 8 }}>
           <Action title="Download ChatGPT plugin" icon="download" onPress={download} />
-          <Text style={styles.detail}>In ChatGPT on the web, choose Plugins → Add ZIP file and install nitka-plugin.zip. In a new chat, ask @Nitka to show your week. When asked to connect, choose Allow ChatGPT in the browser you use for Nitka.</Text>
+          <Text style={styles.detail}>In ChatGPT on the web, choose Plugins → Add ZIP file and install the ZIP you just downloaded. In a new chat, ask @Nitka to show your week. Approve the connection in the browser you use for Nitka.</Text>
           <Text style={styles.detail}>Skill installed but no MCP server? Open Manual setup → Connect ChatGPT below.</Text>
           <Tap label="Open ChatGPT Plugins" onPress={() => launch('ChatGPT')} style={{ ...styles.row, minHeight: 44, gap: 8 }}>
             <Text style={styles.strong}>Open ChatGPT Plugins</Text>

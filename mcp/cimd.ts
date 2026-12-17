@@ -1,9 +1,14 @@
 import { z } from 'zod'
 import { chatGPTCallback } from '../shared/chatgpt.ts'
 
+export const desktopClient = {
+  name: 'Desktop app', id: 'https://chatgpt.com/oauth/codex/client.json', callback: 'http://127.0.0.1/callback',
+} as const
+
 export const assistants = [
   { name: 'ChatGPT', id: 'https://chatgpt.com/oauth/client.json', callback: chatGPTCallback },
   { name: 'Claude', id: 'https://claude.ai/oauth/mcp-oauth-client-metadata', callback: 'https://claude.ai/api/mcp/auth_callback' },
+  desktopClient,
 ] as const
 
 const includes = (value: string) => z.array(z.string()).refine(values => values.includes(value))

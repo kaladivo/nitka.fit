@@ -5,11 +5,14 @@ Add `https://mcp.nitka.fit/mcp` as a remote MCP server with OAuth. ChatGPT and C
 | Assistant | Setup | Exact registered callback |
 | --- | --- | --- |
 | ChatGPT | [Add a custom MCP server](https://developers.openai.com/plugins/deploy/connect-chatgpt) in Plugins and choose CIMD or DCR | `https://chatgpt.com/connector_platform_oauth_redirect` |
+| Desktop app | [ChatGPT desktop or Codex](https://learn.chatgpt.com/docs/extend/mcp) with Streamable HTTP | `http://127.0.0.1:<port>/callback` |
 | Claude | [Add a custom connector](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp), then select automatic registration | `https://claude.ai/api/mcp/auth_callback` |
 
 Start from **Settings → Connections** in the tracker to copy the public URL and find an editable opening prompt. Use the same browser profile that holds your record. A standalone PWA or in-app browser may have separate storage. If the record is empty, wait for sync. To switch accounts, close the request, log out in Settings and log in with the right recovery secret before pairing.
 
 If automatic registration is unavailable in ChatGPT, select **User-Defined OAuth Client**. In Nitka, open **Settings → Connections → Manual setup → Connect ChatGPT → Can’t create the plugin?** and copy the [public client ID](../shared/chatgpt.ts). Leave the client secret blank. If prompted, choose token authentication `none` and scope `fitness`. This client is registered on startup and still requires the exact ChatGPT callback, S256 PKCE and your approval. Never enter your Nitka recovery secret in ChatGPT.
+
+On ChatGPT desktop, open **Settings → MCP servers**. If Nitka is missing, choose **Add server → Streamable HTTP**, enter `https://mcp.nitka.fit/mcp`, save and restart. Choose **Authenticate** and approve on the same computer. Nitka labels loopback connections **Desktop app** because any local process can claim a public client ID. Only approve a sign-in you initiated. The desktop CIMD allows a temporary port on the fixed loopback callback. DCR binds the exact port at registration. Both flows require the same redirect at token exchange and S256 PKCE.
 
 ## Run locally
 
@@ -40,7 +43,7 @@ Follow the [host and release instructions](../ops/README.md). Run **one process*
 
 ## Authorization and storage
 
-For each new CIMD authorization, Nitka fetches only the corresponding allowlisted document for [ChatGPT](https://chatgpt.com/oauth/client.json) or [Claude](https://claude.ai/oauth/mcp-oauth-client-metadata) over HTTPS. The request has a five-second timeout, a 16 KiB response limit and no redirects. Nitka checks the client ID, callback, authorization code flow and support for `none` in the [supported methods](https://developers.openai.com/plugins/build/auth) or the single method if the list is absent. If validation fails, new CIMD authorizations fail closed. Existing grants and revocation work without fetching the document.
+For each new CIMD authorization, Nitka fetches only the corresponding allowlisted document for [ChatGPT](https://chatgpt.com/oauth/client.json), [Codex](https://chatgpt.com/oauth/codex/client.json) or [Claude](https://claude.ai/oauth/mcp-oauth-client-metadata) over HTTPS. The request has a five-second timeout, a 16 KiB response limit and no redirects. Nitka checks the client ID, callback, authorization code flow and support for `none` in the [supported methods](https://developers.openai.com/plugins/build/auth) or the single method if the list is absent. If validation fails, new CIMD authorizations fail closed. Existing grants and revocation work without fetching the document.
 
 1. The resource and issuer publish [protected resource metadata](https://mcp.nitka.fit/.well-known/oauth-protected-resource/mcp) and [authorization server metadata](https://mcp.nitka.fit/.well-known/oauth-authorization-server). The issuer is `https://mcp.nitka.fit`. The only audience is the full MCP URL. CIMD uses `none`. DCR supports `none`, `client_secret_basic` and `client_secret_post`.
 2. The registered callback determines the consent name. The server requires PKCE S256 and echoes state and the exact issuer on both approval and denial for [ChatGPT's stable callback](https://developers.openai.com/plugins/build/auth). A Secure, HttpOnly, host-only cookie binds consent to one browser for ten minutes. The tracker checks the request ID again when submitting a decision.

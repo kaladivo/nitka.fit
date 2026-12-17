@@ -1,5 +1,6 @@
 import { strToU8, zipSync } from 'fflate'
 import type { FitnessRecord } from '../../shared/types'
+import { version } from '../../skill/plugin.json'
 import { linkedPlugin } from './connections/plugin'
 import { ymd } from './record'
 
@@ -40,10 +41,9 @@ export function download(record: FitnessRecord) {
 }
 
 export async function downloadPlugin(id?: string) {
-  const name = 'nitka-plugin.zip'
-  const response = await fetch('/' + name)
+  const response = await fetch('/nitka-plugin.zip')
   if (!response.ok || response.headers.get('content-type')?.includes('text/html')) throw new Error('Plugin unavailable')
-  if (id === undefined) return saveZip(name, await response.blob())
+  if (id === undefined) return saveZip(`nitka-plugin-${version}.zip`, await response.blob())
   const zip = linkedPlugin(new Uint8Array(await response.arrayBuffer()), id)
   saveZip('nitka-linked-plugin.zip', new Blob([new Uint8Array(zip)], { type: 'application/zip' }))
 }

@@ -3,14 +3,18 @@ import { type Context, Hono } from 'hono'
 import { getCookie, setCookie } from 'hono/cookie'
 import { cors } from 'hono/cors'
 import { z } from 'zod'
-import { chatGPTCallback, chatGPTPublicClientId } from '../shared/chatgpt.ts'
-import { assistants, verifyClient } from './cimd.ts'
+import { chatGPTCallback, chatGPTPublicClientId, isDesktopCallback } from '../shared/chatgpt.ts'
+import { assistants, desktopClient, verifyClient } from './cimd.ts'
 import { hash, issuer, randomKey, resource, scope, seal, type Vault } from './vault.ts'
 
 const tracker = 'https://app.nitka.fit'
 const cookie = '__Host-nitka-approval'
 const cookieOptions = { secure: true, httpOnly: true, sameSite: 'Lax', path: '/' } as const
-const callbacks = new Map<string, string>(assistants.map(assistant => [assistant.callback, assistant.name]))
+function callbackOwner(redirect: string) {
+  return assistants.find(assistant => assistant === desktopClient
+    ? isDesktopCallback(redirect)
+    : assistant.callback === redirect)
+}
 const methods = ['none', 'client_secret_post', 'client_secret_basic'] as const
 const key = z.string().regex(/^[A-Za-z0-9_-]{43}$/)
 const ownerSecret = key.refine(value => Buffer.from(value, 'base64url').toString('base64url') === value)
@@ -139,12 +143,13 @@ export function oauth(vault: Vault, drain: (id: string) => Promise<void>) {
     const parsed = registration.safeParse(await c.req.json<unknown>())
     if (!parsed.success) return c.json({ error: 'invalid_client_metadata' }, 400)
     const { redirect_uris, token_endpoint_auth_method } = parsed.data
-    const client_name = callbacks.get(redirect_uris[0])
-    if (!client_name) return c.json({ error: 'invalid_redirect_uri' }, 400)
+    const owner = callbackOwner(redirect_uris[0])
+    if (!owner) return c.json({ error: 'invalid_redirect_uri' }, 400)
+    if (owner === desktopClient && token_endpoint_auth_method !== 'none') return c.json({ error: 'invalid_client_metadata' }, 400)
     return c.json({
       ...vault.register(redirect_uris[0], token_endpoint_auth_method),
       client_id_issued_at: Math.floor(Date.now() / 1000),
-      redirect_uris, client_name, token_endpoint_auth_method, scope,
+      redirect_uris, client_name: owner.name, token_endpoint_auth_method, scope,
       grant_types: ['authorization_code'], response_types: ['code'],
     }, 201)
   })
@@ -153,11 +158,12 @@ export function oauth(vault: Vault, drain: (id: string) => Promise<void>) {
     const params = new URL(c.req.url).searchParams
     const client = params.get('client_id') ?? ''
     const redirect = params.get('redirect_uri') ?? ''
-    const name = callbacks.get(redirect)
-    if (!unique(params) || !name) return c.json({ error: 'invalid_request' }, 400)
+    const owner = callbackOwner(redirect)
+    if (!unique(params) || !owner) return c.json({ error: 'invalid_request' }, 400)
+    const { name } = owner
     const assistant = assistants.find(entry => entry.id === client)
     if (assistant) {
-      if (redirect !== assistant.callback || !await verifyClient(assistant)) {
+      if (owner !== assistant || !await verifyClient(assistant)) {
         return c.json({ error: 'invalid_client_metadata' }, 400)
       }
       vault.rememberPublicClient(assistant.id, assistant.callback)

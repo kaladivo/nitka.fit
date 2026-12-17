@@ -156,11 +156,15 @@ test('CIMD and DCR grants share a fitness record and disconnect independently', 
   }
 
   const chatgpt = await connect('ChatGPT', chatGPTCallback, 'https://chatgpt.com/oauth/client.json')
+  const desktop = await connect('Desktop app', 'http://127.0.0.1:53494/callback', 'https://chatgpt.com/oauth/codex/client.json')
   const legacy = await connect('ChatGPT', chatGPTCallback)
   const manual = await connect('ChatGPT', chatGPTCallback, chatGPTPublicClientId)
   const claude = await connect('Claude', 'https://claude.ai/api/mcp/auth_callback')
   cleanup.defer(() => claude.write(''))
   await chatgpt.write('Synthetic goal A')
+  assert(await desktop.read() === 'Synthetic goal A')
+  await desktop.disconnect()
+  await desktop.checkRevoked()
   assert(await manual.read() === 'Synthetic goal A')
   await manual.disconnect()
   await manual.checkRevoked()

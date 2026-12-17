@@ -13,7 +13,7 @@ import type { OAuthClientInformationMixed, OAuthTokens } from '@modelcontextprot
 import { chatGPTPublicClientId } from '../shared/chatgpt.ts'
 import { emptyRecord, type Connection, type ProfileStore } from '../shared/types.ts'
 import type { withRecord } from '../sync/server.ts'
-import { checkStatus, decide, disconnect, getConsent, providers, type Assistant } from '../tracker/src/connections/api.ts'
+import { checkStatus, decide, disconnect, getConsent, providers, type Consent } from '../tracker/src/connections/api.ts'
 import { createApp } from './app.ts'
 import { hash, issuer, randomKey, resource, Vault } from './vault.ts'
 
@@ -21,6 +21,11 @@ const tracker = 'https://app.nitka.fit'
 const claudeClient = {
   client_id: 'https://claude.ai/oauth/mcp-oauth-client-metadata', client_name: 'Claude',
   redirect_uris: [providers.Claude.callback], grant_types: ['authorization_code', 'refresh_token'],
+  response_types: ['code'], token_endpoint_auth_method: 'none',
+}
+const desktop = {
+  client_id: 'https://chatgpt.com/oauth/codex/client.json', client_name: 'Codex',
+  redirect_uris: ['http://127.0.0.1/callback'], grant_types: ['authorization_code'],
   response_types: ['code'], token_endpoint_auth_method: 'none',
 }
 const chatGPT = {
@@ -69,10 +74,11 @@ async function fixture(t: TestContext, run?: typeof withRecord) {
   }
   let cookie = ''
   const metadata = t.mock.fn((input: string, init: RequestInit) => {
-    assert.ok(input === chatGPT.client_id || input === claudeClient.client_id)
+    const document = [chatGPT, claudeClient, desktop].find(item => item.client_id === input)
+    assert.ok(document)
     assert.equal(init.redirect, 'error')
     assert.ok(init.signal)
-    return Response.json(input === claudeClient.client_id ? claudeClient : chatGPT)
+    return Response.json(document)
   })
   t.mock.method(globalThis, 'fetch', (input: string, init: RequestInit) => {
     if (!input.startsWith(issuer)) return Promise.resolve(metadata(input, init))
@@ -82,8 +88,8 @@ async function fixture(t: TestContext, run?: typeof withRecord) {
     return request(input, { ...init, headers: { ...init.headers, cookie, origin: tracker } })
   })
 
-  async function begin(name: Assistant, method = 'none', clientMetadataUrl?: string, registeredId?: string) {
-    const redirectUrl = providers[name].callback
+  async function begin(name: Consent['name'], method = 'none', clientMetadataUrl?: string, registeredId?: string) {
+    const redirectUrl = name === 'Desktop app' ? 'http://127.0.0.1:53494/callback' : providers[name].callback
     let info: OAuthClientInformationMixed | undefined = registeredId ? { client_id: registeredId } : undefined
     let tokens: OAuthTokens | undefined
     let verifier = ''
@@ -149,6 +155,54 @@ async function fixture(t: TestContext, run?: typeof withRecord) {
     },
   }
 }
+
+test('desktop CIMD and public DCR bind the exact temporary port to consent and PKCE', async t => {
+  const f = await fixture(t)
+  for (const id of [desktop.client_id, undefined]) {
+    const a = await f.begin('Desktop app', 'none', id)
+    const wrong = new URL(a.authorization)
+    wrong.searchParams.set('redirect_uri', providers.ChatGPT.callback)
+    assert.equal((await f.request(wrong)).status, 400)
+    if (!id) {
+      wrong.searchParams.set('redirect_uri', 'http://127.0.0.1:53495/callback')
+      assert.equal((await f.request(wrong)).status, 400)
+    }
+    const callback = await a.approve()
+    const code = callback.searchParams.get('code')!
+    const body = new URLSearchParams({
+      client_id: a.authorization.searchParams.get('client_id')!, grant_type: 'authorization_code',
+      code, code_verifier: a.verifier, redirect_uri: 'http://127.0.0.1:53495/callback',
+    })
+    assert.equal((await f.request('/token', { method: 'POST', body })).status, 400)
+    const sdk = await a.finish(code)
+    assert.ok((await sdk.listTools()).tools.some(tool => tool.name === 'getGoals'))
+    const link = f.store.connections.at(-1)!
+    assert.equal(link.name, 'Desktop app')
+    await disconnect(f.store, link)
+    assert.equal(await checkStatus(link), 'disconnected')
+  }
+})
+
+test('desktop redirects require a literal loopback address, valid port and exact path', async t => {
+  const f = await fixture(t)
+  for (const redirect_uri of [
+    'http://127.0.0.1:0/callback', 'http://127.0.0.1:65536/callback', 'http://127.0.0.1/callback',
+    'http://127.0.0.1:1234/callback?x', 'http://127.0.0.1:1234/callback#x', 'http://127.0.0.1:1234/other',
+    'http://127.0.0.1:1234@evil.invalid/callback', 'http://127.0.0.1.evil.invalid:1234/callback',
+    'http://127.0.0.2:1234/callback', 'http://0.0.0.0:1234/callback', 'http://localhost:1234/callback',
+  ]) {
+    const params = new URLSearchParams({
+      client_id: desktop.client_id, redirect_uri, response_type: 'code', code_challenge_method: 'S256', code_challenge: randomKey(),
+    })
+    assert.equal((await f.request('/authorize?' + params)).status, 400)
+    const registration = await f.request('/register', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ redirect_uris: [redirect_uri], token_endpoint_auth_method: 'none' }),
+    })
+    assert.equal(registration.status, 400)
+  }
+  assert.equal(f.metadata.mock.callCount(), 0)
+})
 
 test('ChatGPT manual client accepts a blank or omitted secret and still requires consent and PKCE', async t => {
   const f = await fixture(t)
