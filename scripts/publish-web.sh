@@ -2,15 +2,13 @@
 set -eu
 cd "$(dirname "$0")/.."
 case "${1:-}" in
-  site) project=nitka-protocol; dependencies=shared ;;
-  tracker) project=nitka-tracker; dependencies=sync ;;
+  site) project=nitka-protocol ;;
+  tracker) project=nitka-tracker ;;
   *) echo "Usage: $0 site|tracker" >&2; exit 1 ;;
 esac
-(cd "$dependencies" && bun install --frozen-lockfile)
+(cd shared && bun install --frozen-lockfile && bun run generate)
 if [ "$1" = tracker ]; then
-  (cd sync && bun run build)
-else
-  (cd shared && bun run generate)
+  (cd sync && bun install --frozen-lockfile && bun run build)
 fi
 (cd "$1" && bun install --frozen-lockfile && bun run build)
 output=$(mktemp -d)
