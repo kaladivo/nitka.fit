@@ -6,7 +6,12 @@ Run `bun install --frozen-lockfile`, `bun run typecheck`, `bun run test` and
 
 ## Device
 
-Evolu keeps the AppOwner on the device with InstantStart. Back up the 24 words.
+Evolu keeps the AppOwner on the device with InstantStart. Opening the tracker
+resumes an existing account. Only an explicit create or login adds an owner.
+The recovery secret encodes the master owner secret as Base64URL with a
+version prefix and a four-byte checksum. Older 24-word backups still work.
+Logging out waits for a fresh relay acknowledgment for each owner with data
+before removing the active account locally.
 The master owner syncs the private connection list. A separate writable
 SharedOwner holds the fitness record. Its secret is derived with SLIP-21 from
 the AppOwner encryption key and the path `["Nitka", "fitness", 1]`. Changing that
@@ -30,7 +35,7 @@ before switching editors.
 
 The private viewer key encodes the shared fitness owner ID and encryption key
 using `nitka-view-v1.<ownerId>.<base64url encryptionKey>`. It excludes the
-fitness write key, shared owner secret, private connections and recovery phrase.
+fitness write key, shared owner secret, private connections and recovery secret.
 Anyone who copies it can read past and future fitness changes, including older
 versions of deleted entries. Clearing a view or disconnecting an assistant
 does not revoke the key. Use a file export to share a single snapshot.

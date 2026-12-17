@@ -40,9 +40,17 @@ In the tracker, choose **Settings → Connections → Protocol explorer → Copy
 
 Keep the key private. Anyone who copies it can read past and future synced fitness data, including earlier revisions. They cannot use it to edit the record or restore your account. There is no revocation switch. To share a single snapshot, use **Settings → Export record** instead. The exported ZIP is unencrypted.
 
+### Sign in on another device
+
+Choose **Create account** to open your first week. Your browser may offer to save your recovery secret as a password. You can also copy it from **Settings → Recovery secret**. Keep it private. Nitka can’t reset it.
+
+Choose **Log in** on another device and autofill or paste your recovery secret. If you saved a 24-word phrase in an earlier version, it still works. Wait for your record to sync before making changes.
+
+**Settings → Log out** removes this account from the current browser after checking that saved changes have synced. Save your secret first. Other devices and assistant connections stay signed in.
+
 ### Continue a workout
 
-On another device, restore your profile with your 24 words. Allow both devices to sync, then tap the in-progress activity in Plan. Logged sets, pauses, elapsed time and rests are saved with the session. A running timer counts time while the app is closed. GPS needs the app in the foreground and permission on that device. Unsaved fields stay on the current screen.
+Allow both devices to sync, then tap the in-progress activity in Plan. Logged sets, pauses, elapsed time and rests are saved with the session. A running timer counts time while the app is closed. GPS needs the app in the foreground and permission on that device. Unsaved fields stay on the current screen.
 
 Nitka checks for updates at launch, when the app returns to the foreground or reconnects, and every 30 minutes while visible. A pending update waits for the last session and local write to finish, then applies on Plan.
 
@@ -66,7 +74,7 @@ Today that routine depends on a Git repository, Markdown notes, weekly JSON file
 
 **A new user with a working ChatGPT or Claude setup can open their first usable workout in under five minutes.** Measure from first launch until the workout is ready to start on the phone.
 
-1. Open the app. A new encrypted Evolu profile is created locally without registration, email, social login or a questionnaire. Returning users can restore an existing profile with their recovery phrase.
+1. Open the app and choose **Create account** or **Log in**. New users land directly on their weekly plan.
 2. Choose **Connect ChatGPT** or **Connect Claude**. Open the plugin or connector directly where supported. Explain what it can read and change, ask for approval in the tracker, then offer a short, editable prompt.
 3. Paste a trainer's plan, share a photo of a workout diary or ask the assistant to help plan the week. The assistant asks only for missing information and writes the result to the profile.
 4. Return to the app. The week is populated and today's workout is ready. No retyping exercises.
@@ -116,7 +124,7 @@ A change to one session should not require replacing a week. Use stable identiti
 
 After the protocol website, build a free, phone-first, offline-capable PWA. Connect ChatGPT and Claude through [our hosted MCP server](VISION.md#assistant-connections). The tracker works independently when no assistant is connected.
 
-Keep the master recovery phrase on the user's devices. The app and authorized assistants work on one shared fitness record. Each connection has its own token and can be disconnected in **Settings → Connections**. Test pairing, reads, writes and disconnection on a phone before promising one-tap setup.
+Keep the recovery secret private. The app and authorized assistants work on one shared fitness record. Each connection has its own token and can be disconnected in **Settings → Connections**. Test pairing, reads, writes and disconnection on a phone before promising one-tap setup.
 
 Later, explore limited access for trainers, physiotherapists and doctors. A trainer might edit the plan while a physiotherapist reviews selected activities. An assistant can prepare a report from an export. A professional portal, granular sharing, notifications, native apps, Apple Health and Watch integration are outside the first version.
 

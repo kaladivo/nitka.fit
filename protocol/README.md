@@ -4,7 +4,7 @@ A fitness record travels with its owner across trackers, assistants and coaches.
 
 **Version 1** defines the record format and how to read it as Markdown. [Explore a fictional week](https://nitka.fit/explore/) or [open your own export](https://nitka.fit/explore/#import) in the local viewer. The viewer reads the files on your device.
 
-To create a record, open the [tracker](https://app.nitka.fit/), choose a day and add an activity. Start the session, log what happened and finish it. You can export the record from Settings as a ZIP and inspect it in the viewer. Keep the ZIP private. Its contents are readable without a recovery phrase.
+To create a record, open the [tracker](https://app.nitka.fit/), choose **Create account** or **Log in**, then add an activity to your week. Start the session, log what happened and finish it. You can export the record from Settings as a ZIP and inspect it in the viewer. Keep the ZIP private. Its contents are readable without a recovery secret.
 
 Start with the [example fitness context](v1/formats/context.md#example-contextmd), then compare the [weekly plan](v1/examples/plans/2026-12-14.json) with the [strength session](v1/examples/sessions/2026-12-17-s1.json). The plan still says bench press. The session records a switch to dumbbells, and a [note](v1/examples/notes/2026-12-17-n1.md) explains why.
 
@@ -33,7 +33,7 @@ Plans, sessions and measurements use JSON as their source of truth. Generate [re
 4. **Finish or skip.** Set `status` to `completed` and record known results. A skip uses `skipped`, requires a planned activity link and can omit the start time. An activity with no session remains planned, even after its date passes.
 5. **Observe.** Give each measurement a distinct ID, timestamp, metric, numeric value and unit. Repeated readings belong in separate records, including readings on the same day. Correcting a reading updates its existing ID.
 
-Identify records by ID across retries, renames and edits. Dates aid browsing. A retry of the same write must not duplicate a session, set or reading. Keep links to completed work intact when changing the plan. Timestamps include a UTC offset or `Z`. The user chooses which tools may access the data. Recovery phrases and other credentials never belong in the export or generated context.
+Identify records by ID across retries, renames and edits. Dates aid browsing. A retry of the same write must not duplicate a session, set or reading. Keep links to completed work intact when changing the plan. Timestamps include a UTC offset or `Z`. The user chooses which tools may access the data. Recovery secrets and other credentials never belong in the export or generated context.
 
 ## Versioning and validation
 

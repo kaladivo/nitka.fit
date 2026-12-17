@@ -39,7 +39,7 @@ The [fitness tracker](README.md#the-first-five-minutes) will use the same record
 
 ### One record, two Evolu owners
 
-- **Master owner (`AppOwner`)** — The user's devices keep the master secret and recovery phrase. This owner holds private settings, the information needed to recover the fitness owner and a list of connections. The server never receives the master secret. Keeping this boundary lets us migrate the fitness record later.
+- **Master owner (`AppOwner`)** — The tracker presents the master secret as a single recovery secret that the user can save in a password manager. This owner holds private settings, the information needed to recover the fitness owner and a list of connections. The server never receives the master secret. Keeping this boundary lets us migrate the fitness record later.
 - **Fitness owner (`SharedOwner`)** — All six [record types](protocol/README.md#what-travels-with-the-user) live here. The tracker and server read and write the same records. When Claude adds a note or ChatGPT moves a run, the phone sees the change on its next sync, even if it was offline during the request.
 
 [Evolu owners](https://www.evolu.dev/docs/api-reference/common/local-first/Owner) define the sharing boundary. The server can read and change the entire fitness record while processing an authorized request. Explain this before approval.

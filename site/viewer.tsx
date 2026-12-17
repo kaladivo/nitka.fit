@@ -201,7 +201,7 @@ function ImportPanel({ mode, done, close }: { mode: Mode; done: Opened; close: (
     const value = key.current.value.trim()
     key.current.value = ''
     if (!isViewerKey(value)) {
-      setProblem('Use the viewer key from Protocol explorer. Never enter your recovery phrase.')
+      setProblem('Use the viewer key from Protocol explorer. Never enter your recovery secret or phrase.')
       key.current.focus()
       return
     }
