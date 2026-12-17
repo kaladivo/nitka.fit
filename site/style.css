@@ -9,7 +9,7 @@
   --muted: #c4c6c5;
   --rule: #3e4142;
   --quiet: #a4a8a6;
-  --signal: #ff6742;
+  --signal: #ff5b34;
   --surface: #222526;
   font: 16px/1.57 Inter, system-ui, sans-serif;
   color: var(--ink);
@@ -19,10 +19,12 @@
 }
 * {box-sizing: border-box}
 body, h1, h2, h3, p, pre {margin: 0}
+h1, h2, h3, .pitch p {text-wrap: balance}
+p, li {text-wrap: pretty}
 a, button {color: inherit; text-decoration: none; transition: background .16s, color .16s, border-color .16s}
 button, input {font: inherit}
 button {border: none; background: none; padding: 0; cursor: pointer}
-a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visible {outline: 2px solid var(--signal); outline-offset: 3px}
+:focus-visible {outline: 2px solid var(--signal); outline-offset: 3px}
 svg {width: 18px; height: 18px; flex: none}
 .external {transform: rotate(-45deg)}
 .skip {position: absolute; top: -100px; background: var(--paper)}
@@ -31,29 +33,29 @@ svg {width: 18px; height: 18px; flex: none}
 .mono, pre, code {font: 400 .89rem/1.6 "DM Mono", monospace}
 .mono {font-size: .75rem; text-transform: uppercase; letter-spacing: .07em; color: var(--muted)}
 .signal {color: var(--signal)}
-.divider {margin: 0 .58em; color: #777a7b}
 header nav, .links, .brand, .open, .button, .inline, footer, .actions, .source {
   display: flex; align-items: center;
 }
 header nav, footer {font-size: .91rem; font-weight: 500}
 header nav {height: 84px; border-bottom: 1px solid var(--rule); gap: min(5vw, 72px)}
-.brand {font-size: 1.48rem; font-weight: 650; letter-spacing: -.05em; gap: .52em; margin-right: auto}
+.brand {font-size: 1.48rem; font-weight: 650; letter-spacing: -.04em; gap: .45em; margin-right: auto}
 .links {gap: clamp(24px, 3.6vw, 60px); color: var(--muted)}
 .open, .inline, .source a {gap: .4em}
 .open svg, .source svg {width: 16px; height: 16px}
 .links a:hover, [aria-current=page], footer a:hover {color: var(--ink)}
+.links [aria-current=page] {text-decoration: underline; text-underline-offset: .45em}
 .open:hover, .inline:hover, .source a:hover {color: var(--signal)}
 footer {border-top: 1px solid var(--rule); padding: 34px 0; color: var(--muted); flex-wrap: wrap; gap: 16px 36px}
 footer > span {color: var(--ink); margin-right: auto}
 footer .signal {margin-left: .4em}
 
-.hero {display: grid; grid-template-columns: 1fr 1fr; align-items: center; padding: clamp(56px, 5.6vw, 90px) 0}
+.hero {display: grid; grid-template-columns: 1fr 1fr; align-items: center; padding: clamp(44px, 4vw, 72px) 0}
 .pitch h1, .feature h2, .viewer h1 {
   font: 700 clamp(80px, 11vw, 152px)/.86 Barlow, Impact, sans-serif;
   text-transform: uppercase;
   letter-spacing: -.018em;
 }
-.pitch h1 {margin: .14em 0 .2em -.024em}
+.pitch h1 {margin: 0 0 .2em -.024em}
 .pitch p {max-width: 24em; font-size: clamp(17px, 1.45vw, 21px); color: var(--muted); line-height: 1.5; letter-spacing: -.017em}
 .actions {gap: 12px; margin-top: 32px; flex-wrap: wrap}
 .button {justify-content: center; gap: 22px; background: none; border: 1px solid #676a69; border-radius: 4px; padding: 0 22px; min-height: 49px; font-size: .95rem; font-weight: 550; letter-spacing: -.01em}
@@ -62,12 +64,12 @@ footer .signal {margin-left: .4em}
 .primary:hover {background: var(--muted); border-color: var(--muted)}
 .drawing {width: 100%; height: auto}
 .kinds {display: grid; grid-template-columns: repeat(6,1fr); border-block: 1px solid var(--rule); padding-block: 28px}
-.kinds a {display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; padding-inline: clamp(12px,1.8vw,28px); font-weight: 550; letter-spacing: -.02em; font-size: clamp(16px,1.34vw,20px)}
+.kinds a {display: grid; align-items: center; row-gap: 12px; padding-inline: clamp(12px,1.8vw,28px); font-weight: 550; letter-spacing: -.02em; font-size: clamp(16px,1.34vw,20px)}
 .kinds a:first-child {padding-left: 0}
 .kinds a:last-child {padding-right: 0}
 .kinds a + a {border-left: 1px solid var(--rule)}
-.kinds .mono {grid-column: 1 / -1; color: var(--quiet)}
-.kinds svg {color: var(--quiet); width: 15px; transition: transform .16s}
+.kinds .mono, .kinds svg {grid-area: 1 / 1; color: var(--quiet)}
+.kinds svg {justify-self: end; width: 15px; transition: transform .16s}
 .kinds a:hover svg {transform: translateX(3px); color: var(--signal)}
 .kinds a:hover .mono {color: var(--signal)}
 .feature {display: grid; grid-template-columns: 1fr 1fr; padding: clamp(56px, 7vw, 100px) 0; gap: 40px}
@@ -95,7 +97,7 @@ article h1, article h2, article h3 {line-height: 1.18; letter-spacing: -.035em; 
 article h1 {font-size: clamp(32px, 4vw, 50px); margin-bottom: .65em}
 article h2 {font-size: clamp(24px, 2.45vw, 32px); margin: 1.6em 0 .7em; border-top: 1px solid var(--rule); padding-top: 1.3em}
 article h3 {font-size: 1.3rem; margin-top: 1.5em}
-article p, article li {color: var(--muted); line-height: 1.75; margin-block: .85em}
+article p, article li {max-width: 60ch; color: var(--muted); line-height: 1.75; margin-block: .85em}
 article strong {color: var(--ink); font-weight: 600}
 article code {color: var(--ink); font-size: .88em}
 article pre, .raw {padding: 20px; background: var(--surface); overflow: auto; margin: 22px 0; tab-size: 2; border-left: 2px solid #535859}
@@ -120,12 +122,13 @@ td {color: var(--muted)}
   .reference aside {border-right: none; padding-right: 0}
 }
 @media(max-width: 760px) {
-  header nav {flex-wrap: wrap; gap: 14px; padding-block: 14px; height: auto}
+  header nav {flex-wrap: wrap; gap: 6px; padding-top: 12px; height: auto}
+  .links a, .open {display: flex; align-items: center; min-height: 44px}
   .links {order: 3; width: 100%; justify-content: space-between; font-size: .86rem; gap: 6px}
   .brand {font-size: 1.31rem}
   .brand img {width: 28px; height: 28px}
   .hero {grid-template-columns: 1fr; gap: 28px; padding: 44px 0 24px}
-  .pitch h1 {font-size: clamp(66px, 20.5vw, 115px); margin: .2em 0 .24em -.022em}
+  .pitch h1 {font-size: clamp(66px, 23vw, 115px)}
   .pitch p {max-width: 27em}
   .drawing {width: min(100%, 410px); margin-inline: auto}
   .feature {grid-template-columns: 1fr; gap: 24px; padding-block: 48px}
@@ -141,8 +144,6 @@ td {color: var(--muted)}
   .kinds a {gap: 6px; padding-inline: 12px}
   .kinds a:nth-child(odd) {border: 0; padding: 0 12px 0 0}
   .kinds a:nth-child(even) {border-left: 1px solid var(--rule); padding: 0 0 0 12px}
-  .kinds a:last-child svg {display: none}
-  .mono {font-size: .69rem}
   article pre, .raw {font-size: .81rem; padding: 14px}
 }
 @media(prefers-reduced-motion: reduce) {
@@ -150,7 +151,7 @@ td {color: var(--muted)}
 }
 
 .viewer {padding: 54px 0 90px}
-.viewer h1 {font-size: clamp(52px, 7.4vw, 104px); margin: 14px 0; line-height: .96}
+.viewer h1 {font-size: clamp(48px, 6vw, 84px); margin-bottom: 14px; line-height: .96}
 .toolbar, .dataset, .file-title {display: flex; align-items: center; gap: 20px; flex-wrap: wrap}
 .toolbar {margin-bottom: 36px}
 .toolbar p {color: var(--muted); margin-right: auto}

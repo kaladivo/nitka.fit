@@ -31,7 +31,7 @@ export function page(title: string, content: string, current = '/') {
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header class="frame"><nav aria-label="Main">
-    <a class="brand" href="/"><img src="/mark.svg" width="32" height="32" alt="">Nitka</a>
+    <a class="brand" href="/"><img src="/mark.svg" width="32" height="32" alt="">Nitka <span class="mono signal">${version}</span></a>
     <div class="links">${links.map(([href, label]) => `<a href="${href}" ${current === href ? 'aria-current="page"' : ''}>${label}</a>`).join('')}</div>
     <a class="open" href="${app}">Open tracker ${external}</a>
   </nav></header>
@@ -48,7 +48,6 @@ export function page(title: string, content: string, current = '/') {
 export const home = page('Portable fitness record', `
   <section class="hero">
     <div class="pitch">
-      <div class="mono"><span class="signal">Version ${version.slice(1)}</span> <span class="divider">/</span> Open specification</div>
       <h1>Nitka<br>Protocol</h1>
       <p>An open format for taking your fitness record with you across apps, assistants and coaches.</p>
       <div class="actions">
@@ -82,7 +81,6 @@ export const home = page('Portable fitness record', `
 
 export const viewer = page('Record viewer', `
   <section class="viewer">
-    <div class="label mono">Portable fitness record <span class="signal">${version}</span></div>
     <h1>Record viewer</h1>
     <div id="viewer"></div><noscript>Enable JavaScript to inspect files on this device.</noscript>
     <script type="module" src="/viewer.js"></script>
