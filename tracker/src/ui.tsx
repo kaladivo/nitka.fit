@@ -46,7 +46,7 @@ export function Tap({ children, label, onPress, style, disabled, selected, expan
   disabled?: boolean; selected?: boolean; expanded?: boolean
 }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={label}
-    accessibilityState={{ disabled, selected, expanded }} disabled={disabled} onPress={onPress}
+    accessibilityState={{ disabled, selected }} aria-expanded={expanded} disabled={disabled} onPress={onPress}
     style={({ pressed }) => [style, { opacity: disabled ? 0.45 : pressed ? 0.6 : 1 }]}>
     {children}
   </Pressable>
