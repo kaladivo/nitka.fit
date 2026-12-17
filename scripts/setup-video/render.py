@@ -189,6 +189,7 @@ if __name__ == '__main__':
     frame(.87).save(public / 'setup-poster.webp', quality=94)
     command = ['ffmpeg', '-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24',
                '-s', '960x720', '-r', str(fps), '-i', '-', '-vcodec', 'libx264', '-crf', '16',
+               '-vf', 'scale=out_color_matrix=bt709,setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709',
                '-pix_fmt', 'yuv420p', '-movflags', '+faststart', public / 'setup.mp4']
     with subprocess.Popen(command, stdin=subprocess.PIPE) as encoder:
         for index in range(seconds * fps):
