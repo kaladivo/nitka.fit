@@ -1,10 +1,12 @@
 import {
-  AppName, MnemonicFromString, OwnerSecret, String as Text, createEvoluApp,
+  AppName, OwnerId, OwnerSecret, String as Text, createEvoluApp, createOwnerSecret,
   createQueryBuilder, createSharedOwner, createSlip21, getOrThrow, id,
   maxMutationSize, mnemonicToOwnerSecret, uint8ArrayToBase64Url, type Owner,
 } from '@evolu/common'
 import { createEvoluDeps, createRun } from '@evolu/web'
-import type { Connection, ProfileStore } from '../shared/types.ts'
+import type { Connection, ProfileRequest, ProfileStore } from '../shared/types.ts'
+import { confirmSync, onOwnerRemoved } from './logout.ts'
+import { parseRecoverySecret, recoverySecret } from './recovery.ts'
 import { viewerKey } from './viewerKey.ts'
 import { changes, connectionRows, readRecord, recordRows, relays, type Row } from './rows.ts'
 
@@ -13,25 +15,48 @@ const schema = { fitness: table, connection: table }
 const query = createQueryBuilder(schema)
 const run = createRun(createEvoluDeps())
 
-export async function openProfile(phrase?: string): Promise<ProfileStore> {
-  const restoring = phrase === undefined ? undefined : MnemonicFromString.fromUnknown(phrase)
-  if (restoring && (!restoring.ok || restoring.value.split(' ').length !== 24)) {
-    throw new Error('Check the 24 words of your recovery phrase.')
+const accountKey = 'nitka.accountId'
+class ProfileError extends Error {}
+
+// Keep other tabs from writing between sync confirmation and local removal.
+function exclusive<T>(task: () => Promise<T>) {
+  return navigator.locks.request('nitka.profile', task)
+}
+
+export async function openProfile(request?: ProfileRequest): Promise<ProfileStore | null> {
+  const login = request?.type === 'login' ? parseRecoverySecret(request.secret) : undefined
+  if (request?.type === 'login' && !login) throw new Error('Check your recovery secret and try again.')
+  try {
+    return await exclusive(() => open(request?.type === 'create' ? createOwnerSecret(run.deps) : login))
+  } catch (error) {
+    if (error instanceof ProfileError) throw error
+    throw new Error('Couldn’t open Nitka. Check that this browser allows storage and try again.')
   }
+}
+
+async function open(secretToAdd?: OwnerSecret): Promise<ProfileStore | null> {
   if (await run.deps.getDevicePersistence() === 'NotPersisted') {
-    throw new Error('Storage unavailable. Open Nitka outside private browsing to keep your workouts.')
+    throw new ProfileError('Storage unavailable. Open Nitka outside private browsing to keep your workouts.')
   }
+  const selected = localStorage.getItem(accountKey)
   const app = await run.orThrow(createEvoluApp(schema, {
     appName: AppName.orThrow('Nitka'),
-    createFirstAppOwner: !restoring,
-    startAppOwnerId: restoring ? null : undefined,
+    createFirstAppOwner: false,
+    startAppOwnerId: selected === null ? undefined : OwnerId.orThrow(selected),
     auth: { type: 'InstantStart' },
     transports: relays,
   }))
   try {
-    if (restoring) getOrThrow(await app.add(mnemonicToOwnerSecret(restoring.value)))
+    if (secretToAdd) {
+      if (app.current.get()) throw new ProfileError('Already logged in on this device. Reload Nitka to continue.')
+      getOrThrow(await app.add(secretToAdd))
+      localStorage.removeItem(accountKey)
+    }
     const current = app.current.get()
-    if (!current) throw new Error('No profile available. Restore your recovery phrase.')
+    if (!current) {
+      await app[Symbol.asyncDispose]()
+      return null
+    }
     const db = await current.evolu
     const master = db.appOwner
     const secret = OwnerSecret.orThrow(createSlip21(master.encryptionKey, ['Nitka', 'fitness', 1]))
@@ -50,23 +75,26 @@ export async function openProfile(phrase?: string): Promise<ProfileStore> {
     const connections = (): Connection[] => db.getQueryRows(privateData)
       .flatMap(row => row.payload ? [JSON.parse(row.payload)] : [])
 
-    const write = (target: keyof typeof schema, owner: Owner, rows: Row[]) => {
+    const write = async (target: keyof typeof schema, owner: Owner, rows: Row[]) => {
       if (rows.some(row => db.getMutationSize(target, row) > maxMutationSize)) {
         throw new Error('One of these documents is too large to sync.')
       }
-      return Promise.all(rows.map(row => new Promise<void>((onSuccess, onError) => {
+      await Promise.all(rows.map(row => new Promise<void>((onSuccess, onError) => {
         db.upsert(target, row, { owner, onSuccess, onError })
       })))
     }
 
     let pending = Promise.resolve()
-    const enqueue = (save: () => Promise<void[]>) => {
-      const done = pending.then(save).then(() => {})
+    let closing: Promise<void> | undefined
+    const enqueue = (task: () => Promise<void>) => {
+      if (closing) return Promise.reject(new Error('Account closed.'))
+      const done = exclusive(task)
       pending = done.catch(() => {})
       return done
     }
     return {
-      phrase: master.mnemonic,
+      accountId: master.id,
+      recoverySecret: recoverySecret(mnemonicToOwnerSecret(master.mnemonic)),
       secret: uint8ArrayToBase64Url(secret),
       viewerKey: viewerKey(fitness),
       snapshot,
@@ -83,12 +111,31 @@ export async function openProfile(phrase?: string): Promise<ProfileStore> {
         const rows = changes(connectionRows(previous), connectionRows(list))
         return enqueue(() => write('connection', master, rows))
       },
-      async close() {
-        await pending
-        listeners.clear()
-        unsubscribe.forEach(stop => stop())
-        release()
-        await app[Symbol.asyncDispose]()
+      onLogout(callback) {
+        return onOwnerRemoved(app.appOwners, master.id, callback)
+      },
+      logout() {
+        return enqueue(async () => {
+          try {
+            if (!await confirmSync(db, run.deps.syncState, [master, fitness])) {
+              throw new ProfileError('Some changes may still be syncing. Check your connection and try logging out again.')
+            }
+            // Older versions left prior owners on the device. Never reopen one implicitly.
+            if (app.appOwners.get().length > 1) localStorage.setItem(accountKey, master.id)
+            getOrThrow(await app.remove(master.id))
+          } catch (error) {
+            if (error instanceof ProfileError) throw error
+            throw new Error('Couldn’t log out. Reload Nitka and try again.')
+          }
+        })
+      },
+      close() {
+        return closing ??= pending.then(async () => {
+          listeners.clear()
+          unsubscribe.forEach(stop => stop())
+          release()
+          await app[Symbol.asyncDispose]()
+        })
       },
     }
   } catch (error) {

@@ -76,15 +76,19 @@ export interface Connection {
   createdAt: string
   revokeKey: string
 }
+export type ProfileRequest = { type: 'create' } | { type: 'login'; secret: string }
 export interface ProfileStore {
   snapshot(): FitnessRecord
   subscribe(callback: () => void): () => void
   save(record: FitnessRecord, previous?: FitnessRecord): Promise<void>
-  readonly phrase: string
+  readonly accountId: string
+  readonly recoverySecret: string
   readonly secret: string
   readonly viewerKey: string
   readonly connections: Connection[]
   setConnections(list: Connection[], previous?: Connection[]): Promise<void>
+  logout(): Promise<void>
+  onLogout(callback: () => void): () => void
   close(): Promise<void>
 }
 export function emptyRecord(): FitnessRecord {
