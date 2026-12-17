@@ -39,7 +39,7 @@ const mark = (await readFile('../assets/brand/split-protocol.svg', 'utf8')).repl
 const silhouette = mark.match(/<path.*?\/>/)![0]
 await write('mark.svg', mark)
 await write('split.svg', (await readFile('split.svg', 'utf8')).replace('<!-- mark -->', silhouette))
-await write('favicon.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-13 -13 136 136">
+await write('favicon.svg', `<svg xmlns="http://www.w3.org/2000/svg" width="136" height="136" viewBox="-13 -13 136 136">
   <rect x="-13" y="-13" width="136" height="136" rx="29" fill="#191b1c"/>
   ${silhouette}
 </svg>`)

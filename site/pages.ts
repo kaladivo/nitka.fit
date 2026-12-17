@@ -6,6 +6,7 @@ const spec = '/spec/'
 const agent = '/protocol/' + version + '/README.md'
 const app = 'https://app.nitka.fit'
 const origin = 'https://nitka.fit'
+const iconVersion = 2
 const imageAlt = 'Nitka Protocol logo with three chalk strokes and vermilion dimensions on a graphite grid.'
 const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
 const arrow = '<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 10h15m-6-6 6 6-6 6"/></svg>'
@@ -45,10 +46,10 @@ export function page(title: string, content: string, path: string, description =
   <meta name="twitter:description" content="${escape(description)}">
   <meta name="twitter:image" content="${origin}/share.png">
   <meta name="twitter:image:alt" content="${imageAlt}">
-  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32">
-  <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
+  <link rel="icon" href="/favicon.ico?v=${iconVersion}" sizes="16x16 32x32">
+  <link rel="icon" href="/favicon.png?v=${iconVersion}" type="image/png" sizes="32x32">
+  <link rel="icon" href="/favicon.svg?v=${iconVersion}" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=${iconVersion}" sizes="180x180">
   <link rel="preload" href="/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/style.css">
   <script defer src="/offline.js"></script>

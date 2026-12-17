@@ -17,8 +17,10 @@ test('all generated pages link to the current source, worked examples and existi
     const html = readFileSync(join(output, page), 'utf8')
     const policy = page === 'explore/index.html' ? 'wss://evolu.linky.fit wss://evolu.eu.freedomrelay.dev' : "'none'"
     expect(html).toContain(`content="connect-src ${policy}"`)
-    for (const icon of icons) expect(html).toContain(`href="/${icon}"`)
-    for (const [, path, hash] of html.matchAll(/(?:href|src)="(\/[^"#]*)(#[^"]+)?"/g)) {
+    const iconLinks = html.matchAll(/<link rel="(?:icon|apple-touch-icon)" href="\/([^?"]+)\?v=\d+"/g)
+    expect(Array.from(iconLinks, match => match[1]).sort()).toEqual([...icons].sort())
+    for (const [, href] of html.matchAll(/(?:href|src)="(\/[^"]*)"/g)) {
+      const { pathname: path, hash } = new URL(href, 'https://nitka.fit')
       const file = join(output, path, path.endsWith('/') ? 'index.html' : '')
       expect(existsSync(file), page + ' → ' + path).toBe(true)
       if (hash && path !== '/explore/') expect(readFileSync(file, 'utf8')).toContain('id="' + hash.slice(1) + '"')
