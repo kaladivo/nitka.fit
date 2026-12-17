@@ -34,6 +34,18 @@ Serve `site/dist` and `tracker/dist` on separate localhost ports. For Expo devel
 
 [Publish the static sites](scripts/publish-web.sh) with `scripts/publish-web.sh site` and `scripts/publish-web.sh tracker` from a Vercel CLI session with access to the projects. The builds use the local checkout. Rebuild the website when [the protocol](protocol/) changes.
 
+### Open your synced record in the explorer
+
+In the tracker, choose **Settings → Connections → Protocol explorer → Copy viewer key**. Open the [explorer](https://nitka.fit/explore/#evolu), paste the key and choose **Open record**. The browser fetches an encrypted snapshot from the two Evolu relays and decrypts it locally. Paste the key again to refresh the snapshot.
+
+Keep the key private. Anyone who copies it can read past and future synced fitness data, including earlier revisions. They cannot use it to edit the record or restore your account. There is no revocation switch. To share a single snapshot, use **Settings → Export record** instead. The exported ZIP is unencrypted.
+
+### Continue a workout
+
+On another device, restore your profile with your 24 words. Allow both devices to sync, then tap the in-progress activity in Plan. Logged sets, pauses, elapsed time and rests are saved with the session. A running timer counts time while the app is closed. GPS needs the app in the foreground and permission on that device. Unsaved fields stay on the current screen.
+
+Nitka checks for updates at launch, when the app returns to the foreground or reconnects, and every 30 minutes while visible. A pending update waits for the last session and local write to finish, then applies on Plan.
+
 ### Connect an assistant
 
 For ChatGPT, [download the Nitka plugin](https://app.nitka.fit/nitka-plugin.zip) and select **Plugins → Add ZIP file** on the web when available. For manual setup or Claude, add `https://mcp.nitka.fit/mcp` as a remote MCP connector with OAuth.

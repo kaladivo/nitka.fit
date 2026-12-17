@@ -8,9 +8,8 @@ case "$1" in
   *) echo "Unknown web target: $1" >&2; exit 1 ;;
 esac
 (cd shared && bun install --frozen-lockfile && bun run generate)
-if [ "$1" = tracker ]; then
-  (cd sync && bun install --frozen-lockfile && bun run build)
-fi
+(cd sync && bun install --frozen-lockfile)
+if [ "$1" = tracker ]; then (cd sync && bun run build); fi
 (cd "$1" && bun install --frozen-lockfile && bun run build)
 output=$(mktemp -d)
 trap 'rm -rf "$output"' EXIT
