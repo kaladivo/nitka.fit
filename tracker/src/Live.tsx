@@ -4,6 +4,7 @@ import type { Session } from '../../shared/types'
 import { nameOf, setText, target } from './record'
 import { Action, Field, Page, styles as s, useDesktop } from './ui'
 import { CancelSession, type Controls } from './live/Frame'
+import { isMeditation } from './live/bell'
 import { clock, isStrength, numeric, running, seconds, steps, toggleTimer, update } from './live/model'
 import Strength, { type StrengthPage } from './live/Strength'
 import Timer from './live/Timer'
@@ -29,7 +30,7 @@ function SessionScreen(props: Props) {
   }, [active])
 
   const distance = !!activity.targetKm || session.distanceKm != null || /^(run|running|walk|walking|cycling|biking|hiking|swimming)$/i.test(activity.activity)
-  const quiet = /^meditat(ion|e)$/i.test(activity.activity)
+  const quiet = isMeditation(activity)
   const controls = { ...props, elapsed: seconds(session, now), finish() {
     if (active) save(toggleTimer(session))
     open('finish')

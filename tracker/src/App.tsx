@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Text, View } from 'react-native'
 import type { FitnessRecord, ProfileRequest, ProfileStore, Session } from '../../shared/types'
 import { Action, colors, fonts, Icon, Mark, styles, Tap, useDesktop } from './ui'
@@ -9,6 +9,7 @@ import Connections from './Connections'
 import Week from './Week'
 import SessionBanner from './SessionBanner'
 import Live, { type LivePage } from './Live'
+import { meditationBells } from './live/bell'
 import { useNavigation } from './navigation'
 import Planner from './Planner'
 import Preview from './Preview'
@@ -166,7 +167,10 @@ function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
   const setTab = (next: Tab) => { if (next !== tab) nav.push({ tab: next }) }
   const setScreen = (screen: Screen) => nav.push({ tab, screen })
   const [date, select] = useState(() => ymd())
-  const all = entries(record)
+  const all = useMemo(() => entries(record), [record])
+  const [bells] = useState(meditationBells)
+  useLayoutEffect(() => bells.sync(all), [bells, all])
+  useLayoutEffect(() => () => bells.sync([]), [bells])
   const root = !screen && !isConsent()
   const ongoing = root ? ongoingSessions(all) : []
   const onPlan = root && tab === 'Plan'
@@ -215,6 +219,7 @@ function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
     try { await store.logout() } finally { nav.lock(false) }
   }
   function show(entry: Entry, kind: 'live' | 'preview' = 'preview') {
+    if (kind === 'live' && entry.session) bells.open(entry.activity, entry.session)
     const next = { kind, activityId: entry.activity.id, sessionId: entry.session?.id }
     if (screen?.kind === 'preview' && kind === 'live') nav.replace({ tab, screen: next })
     else setScreen(next)
@@ -252,7 +257,11 @@ function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
         finish()
       }
       if (screen.kind === 'live' && session) return <Live activity={activity} session={session} record={record}
-        save={saveSession} discard={removeSession} onClose={screen.page || screen.cancel ? finish : close} page={screen.page} cancel={screen.cancel}
+        save={next => {
+          if (next.status === 'completed') bells.complete(next.id)
+          else bells.open(activity, next)
+          saveSession(next)
+        }} discard={removeSession} onClose={screen.page || screen.cancel ? finish : close} page={screen.page} cancel={screen.cancel}
         open={page => setScreen({ ...screen, page })} confirm={() => setScreen({ ...screen, cancel: true })}
         back={close} log={() => nav.finish(r => !r.screen || r.screen.kind === 'live' && !r.screen.page)} />
       return <Preview entry={current} onBack={close} edit={() => setScreen({ kind: 'plan', activityId: activity.id, date: activity.date })}
