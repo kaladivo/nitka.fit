@@ -50,7 +50,7 @@ export default function Strength(controls: Controls & {
     {!!list.length && <View>{list.map(item => {
       const current = item.slot === step?.slot
       return <View key={item.slot} style={current && { borderLeftWidth: 3, borderLeftColor: colors.accent, paddingLeft: 12 }}>
-        <Row selected={current} title={item.name} trailing={item.done + '/' + item.sets}
+        <Row selected={current} completed={item.done >= item.sets} title={item.name} trailing={item.done + '/' + item.sets}
           detail={prescription(item)} onPress={() => { save(selectStep(session, item)); if (page === 'list') back() }} />
       </View>
     })}</View>}

@@ -72,17 +72,19 @@ export function Action({ title, icon, onPress, tone = 'accent', disabled }: {
     <Text style={[styles.strong, { color, fontSize: 17 }]}>{title}</Text>
   </Tap>
 }
-export function Row({ icon, title, detail, onPress, trailing, selected, expanded, disabled }: {
-  icon?: IconName; title: string; detail?: string; onPress: () => void; trailing?: string; selected?: boolean; expanded?: boolean; disabled?: boolean
+export function Row({ icon, title, detail, onPress, trailing, selected, completed, expanded, disabled }: {
+  icon?: IconName; title: string; detail?: string; onPress: () => void; trailing?: string
+  selected?: boolean; completed?: boolean; expanded?: boolean; disabled?: boolean
 }) {
   const chevron = expanded === undefined ? 'chevron-right' : expanded ? 'chevron-up' : 'chevron-down'
-  return <Tap onPress={onPress} label={title} selected={selected} expanded={expanded} disabled={disabled}
+  return <Tap onPress={onPress} label={completed ? title + ', completed' : title} selected={selected} expanded={expanded} disabled={disabled}
     style={{ ...styles.row, ...styles.rule, minHeight: 60, paddingVertical: 14 }}>
     {icon && <Icon name={icon} size={20} />}
     <View style={styles.grow}>
-      <Text style={styles.strong}>{title}</Text>
+      <Text style={[styles.strong, completed && !selected && { color: colors.muted }]}>{title}</Text>
       {!!detail && <Text style={styles.detail}>{detail}</Text>}
     </View>
+    {completed && <Icon name="check-circle" size={17} />}
     {!!trailing && <Text style={styles.label}>{trailing}</Text>}
     <Icon name={chevron} size={18} color={colors.muted} />
   </Tap>
