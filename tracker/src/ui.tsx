@@ -1,4 +1,5 @@
-import Feather from '@expo/vector-icons/Feather'
+import createIconSet from '@expo/vector-icons/createIconSet'
+import glyphs from '@expo/vector-icons/build/vendor/react-native-vector-icons/glyphmaps/Feather.json'
 import type { ComponentProps, ReactNode } from 'react'
 import {
   Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
@@ -32,6 +33,7 @@ export const styles = StyleSheet.create({
   field: { minHeight: 49, paddingHorizontal: 13, paddingVertical: 11, backgroundColor: colors.paper, borderColor: colors.line, borderRadius: 9, borderWidth: 1, fontFamily: fonts.body, fontSize: 16, color: colors.ink, lineHeight: 23 },
 })
 
+const Feather = createIconSet(glyphs, 'feather', require('./Feather.ttf'))
 export type IconName = ComponentProps<typeof Feather>['name']
 export function Icon({ name, size = 21, color = colors.ink }: { name: IconName; size?: number; color?: string }) {
   return <Feather aria-hidden name={name} size={size} color={color} />

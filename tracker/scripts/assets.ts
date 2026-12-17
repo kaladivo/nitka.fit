@@ -2,6 +2,8 @@ import { copyFileSync, cpSync, rmSync } from 'node:fs'
 
 rmSync('public/sync', { recursive: true, force: true })
 cpSync('../sync/dist', 'public/sync', { recursive: true })
+// Vercel excludes Expo's default assets/node_modules path from static deployments.
+copyFileSync('node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/Feather.ttf', 'src/Feather.ttf')
 const fonts = {
   'inter': '@fontsource-variable/inter/files/inter-latin-wght-normal',
   'dm-mono': '@fontsource/dm-mono/files/dm-mono-latin-400-normal',

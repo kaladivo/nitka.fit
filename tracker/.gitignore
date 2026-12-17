@@ -3,3 +3,4 @@ node_modules/
 dist/
 public/*.woff2
 public/sync/
+src/Feather.ttf
