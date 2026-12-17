@@ -3,16 +3,13 @@ import { type Context, Hono } from 'hono'
 import { getCookie, setCookie } from 'hono/cookie'
 import { cors } from 'hono/cors'
 import { z } from 'zod'
-import { chatGPTCallback, chatGPTClient, verifyChatGPTClient } from './cimd.ts'
+import { assistants, verifyClient } from './cimd.ts'
 import { hash, issuer, randomKey, resource, scope, seal, type Vault } from './vault.ts'
 
 const tracker = 'https://app.nitka.fit'
 const cookie = '__Host-nitka-approval'
 const cookieOptions = { secure: true, httpOnly: true, sameSite: 'Lax', path: '/' } as const
-const callbacks = new Map([
-  [chatGPTCallback, 'ChatGPT'],
-  ['https://claude.ai/api/mcp/auth_callback', 'Claude'],
-])
+const callbacks = new Map<string, string>(assistants.map(assistant => [assistant.callback, assistant.name]))
 const methods = ['none', 'client_secret_post', 'client_secret_basic'] as const
 const key = z.string().regex(/^[A-Za-z0-9_-]{43}$/)
 const ownerSecret = key.refine(value => Buffer.from(value, 'base64url').toString('base64url') === value)
@@ -156,11 +153,12 @@ export function oauth(vault: Vault, drain: (id: string) => Promise<void>) {
     const redirect = params.get('redirect_uri') ?? ''
     const name = callbacks.get(redirect)
     if (!unique(params) || !name) return c.json({ error: 'invalid_request' }, 400)
-    if (client === chatGPTClient) {
-      if (redirect !== chatGPTCallback || !await verifyChatGPTClient()) {
+    const assistant = assistants.find(entry => entry.id === client)
+    if (assistant) {
+      if (redirect !== assistant.callback || !await verifyClient(assistant)) {
         return c.json({ error: 'invalid_client_metadata' }, 400)
       }
-      vault.rememberPublicClient(chatGPTClient, chatGPTCallback)
+      vault.rememberPublicClient(assistant.id, assistant.callback)
     } else if (vault.client(client)?.redirect !== redirect) {
       return c.json({ error: 'invalid_request' }, 400)
     }

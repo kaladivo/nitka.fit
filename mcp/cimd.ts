@@ -1,22 +1,24 @@
 import { z } from 'zod'
 
-export const chatGPTClient = 'https://chatgpt.com/oauth/client.json'
-export const chatGPTCallback = 'https://chatgpt.com/connector_platform_oauth_redirect'
+export const assistants = [
+  { name: 'ChatGPT', id: 'https://chatgpt.com/oauth/client.json', callback: 'https://chatgpt.com/connector_platform_oauth_redirect' },
+  { name: 'Claude', id: 'https://claude.ai/oauth/mcp-oauth-client-metadata', callback: 'https://claude.ai/api/mcp/auth_callback' },
+] as const
 
 const includes = (value: string) => z.array(z.string()).refine(values => values.includes(value))
-const metadata = z.object({
-  client_id: z.literal(chatGPTClient),
+const metadata = (client: typeof assistants[number]) => z.object({
+  client_id: z.literal(client.id),
   client_name: z.string().min(1),
-  redirect_uris: includes(chatGPTCallback),
+  redirect_uris: includes(client.callback),
   grant_types: includes('authorization_code'),
   response_types: includes('code'),
-  // The singular method is ChatGPT's preference. Nitka supports only the public PKCE flow for CIMD.
-  token_endpoint_auth_methods_supported: includes('none'),
-})
+  token_endpoint_auth_methods_supported: includes('none').optional(),
+  token_endpoint_auth_method: z.string().optional(),
+}).refine(value => value.token_endpoint_auth_methods_supported !== undefined || value.token_endpoint_auth_method === 'none')
 
-export async function verifyChatGPTClient() {
+export async function verifyClient(client: typeof assistants[number]) {
   try {
-    const response = await fetch(chatGPTClient, { redirect: 'error', signal: AbortSignal.timeout(5000) })
+    const response = await fetch(client.id, { redirect: 'error', signal: AbortSignal.timeout(5000) })
     const type = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase()
     if (response.status !== 200 || type !== 'application/json' || !response.body) {
       await response.body?.cancel()
@@ -29,7 +31,7 @@ export async function verifyChatGPTClient() {
       if (size > 16_384) return false
       chunks.push(chunk)
     }
-    return metadata.safeParse(JSON.parse(Buffer.concat(chunks).toString())).success
+    return metadata(client).safeParse(JSON.parse(Buffer.concat(chunks).toString())).success
   } catch {
     return false
   }

@@ -1,6 +1,6 @@
 # Nitka MCP
 
-Add `https://mcp.nitka.fit/mcp` as a remote MCP server with OAuth. ChatGPT can use its Client ID Metadata Document (CIMD). Dynamic client registration (DCR) remains available for both assistants. The single `fitness` scope allows reading and changing the entire fitness record. Access to custom connectors depends on the assistant account and workspace.
+Add `https://mcp.nitka.fit/mcp` as a remote MCP server with OAuth. ChatGPT and Claude can use Client ID Metadata Documents (CIMD). Dynamic client registration (DCR) remains available for both assistants. The single `fitness` scope allows reading and changing the entire fitness record. Access to custom connectors depends on the assistant account and workspace.
 
 | Assistant | Setup | Exact registered callback |
 | --- | --- | --- |
@@ -38,7 +38,7 @@ Follow the [host and release instructions](../ops/README.md). Run **one process*
 
 ## Authorization and storage
 
-For each new CIMD authorization, Nitka fetches only [ChatGPT's stable client document](https://chatgpt.com/oauth/client.json) over HTTPS. The request has a five-second timeout, a 16 KiB response limit and no redirects. Nitka checks the client ID, callback, authorization code flow and support for `none` in [ChatGPT's list of authentication methods](https://developers.openai.com/plugins/build/auth). If validation fails, new CIMD authorizations fail closed. Existing grants and revocation work without fetching the document.
+For each new CIMD authorization, Nitka fetches only the corresponding allowlisted document for [ChatGPT](https://chatgpt.com/oauth/client.json) or [Claude](https://claude.ai/oauth/mcp-oauth-client-metadata) over HTTPS. The request has a five-second timeout, a 16 KiB response limit and no redirects. Nitka checks the client ID, callback, authorization code flow and support for `none` in the [supported methods](https://developers.openai.com/plugins/build/auth) or the single method if the list is absent. If validation fails, new CIMD authorizations fail closed. Existing grants and revocation work without fetching the document.
 
 1. The resource and issuer publish [protected resource metadata](https://mcp.nitka.fit/.well-known/oauth-protected-resource/mcp) and [authorization server metadata](https://mcp.nitka.fit/.well-known/oauth-authorization-server). The issuer is `https://mcp.nitka.fit`. The only audience is the full MCP URL. CIMD uses `none`. DCR supports `none`, `client_secret_basic` and `client_secret_post`.
 2. The registered callback determines the consent name. The server requires PKCE S256 and echoes state and the exact issuer on both approval and denial for [ChatGPT's stable callback](https://developers.openai.com/plugins/build/auth). A Secure, HttpOnly, host-only cookie binds consent to one browser for ten minutes. The tracker checks the request ID again when submitting a decision.

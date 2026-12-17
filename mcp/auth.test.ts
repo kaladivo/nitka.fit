@@ -17,6 +17,11 @@ import { createApp } from './app.ts'
 import { hash, issuer, randomKey, resource, Vault } from './vault.ts'
 
 const tracker = 'https://app.nitka.fit'
+const claudeClient = {
+  client_id: 'https://claude.ai/oauth/mcp-oauth-client-metadata', client_name: 'Claude',
+  redirect_uris: [providers.Claude.callback], grant_types: ['authorization_code', 'refresh_token'],
+  response_types: ['code'], token_endpoint_auth_method: 'none',
+}
 const chatGPT = {
   client_id: 'https://chatgpt.com/oauth/client.json', client_name: 'ChatGPT',
   redirect_uris: [providers.ChatGPT.callback], grant_types: ['authorization_code', 'refresh_token'],
@@ -63,10 +68,10 @@ async function fixture(t: TestContext, run?: typeof withRecord) {
   }
   let cookie = ''
   const metadata = t.mock.fn((input: string, init: RequestInit) => {
-    assert.equal(input, chatGPT.client_id)
+    assert.ok(input === chatGPT.client_id || input === claudeClient.client_id)
     assert.equal(init.redirect, 'error')
     assert.ok(init.signal)
-    return Response.json(chatGPT)
+    return Response.json(input === claudeClient.client_id ? claudeClient : chatGPT)
   })
   t.mock.method(globalThis, 'fetch', (input: string, init: RequestInit) => {
     if (!input.startsWith(issuer)) return Promise.resolve(metadata(input, init))
@@ -174,7 +179,18 @@ test('ChatGPT uses CIMD without registration, enforces PKCE and can revoke after
   assert.equal(f.metadata.mock.callCount(), 1)
 })
 
-test('only the stable ChatGPT identity and callback trigger a metadata fetch', async t => {
+test('Claude automatic registration accepts its public CIMD and rejects a different provider callback', async t => {
+  const f = await fixture(t)
+  const a = await f.begin('Claude', 'none', claudeClient.client_id)
+  assert.equal((await a.info())?.client_id, claudeClient.client_id)
+  const wrong = new URL(a.authorization)
+  wrong.searchParams.set('redirect_uri', providers.ChatGPT.callback)
+  assert.equal((await f.request(wrong)).status, 400)
+  const sdk = await a.finish((await a.approve()).searchParams.get('code')!)
+  await sdk.listTools()
+})
+
+test('only the stable ChatGPT identity and callback trigger a ChatGPT metadata fetch', async t => {
   const f = await fixture(t)
   const { client_id } = chatGPT
   const params = {
@@ -192,7 +208,8 @@ test('only the stable ChatGPT identity and callback trigger a metadata fetch', a
   for (const extra of [
     { client_id: client_id + '/other' }, { redirect_uris: [providers.Claude.callback] },
     { grant_types: ['refresh_token'] }, { response_types: [] }, { token_endpoint_auth_methods_supported: ['private_key_jwt'] },
-    { token_endpoint_auth_methods_supported: undefined, token_endpoint_auth_method: 'none' },
+    { token_endpoint_auth_methods_supported: undefined, token_endpoint_auth_method: 'private_key_jwt' },
+    { token_endpoint_auth_methods_supported: ['private_key_jwt'], token_endpoint_auth_method: 'none' },
   ]) {
     f.metadata.mock.mockImplementationOnce(() => Response.json({ ...chatGPT, ...extra }))
     const response = await authorize()
