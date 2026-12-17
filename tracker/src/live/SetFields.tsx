@@ -139,7 +139,7 @@ export function SetTable({ step, session, previous, recent, pending, change, edi
           </View>
         </View>
         {prior(value.warm ? -1 : recent.length + i)}
-        <SetInputs row={'Set ' + (index + 1)} active={active} suffix={suffix} value={value} change={patch => change(index, patch)} />
+        <SetInputs row={value.warm ? 'Warm-up' : 'Set ' + (index + 1)} active={active} suffix={suffix} value={value} change={patch => change(index, patch)} />
       </View>
     })}
     {remaining > limit && <Action title="Show more sets" tone="outline" onPress={() => setLimit(limit + 20)} />}

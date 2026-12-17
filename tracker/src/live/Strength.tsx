@@ -87,16 +87,17 @@ export default function Strength(controls: Controls & {
   const last = recent.at(-1)
   const target = Array.isArray(step.reps) ? step.reps[0] : step.reps
   const key = (index: number) => JSON.stringify([step.slot, step.name, index])
-  function change(index: number, patch: Partial<Draft>) {
-    const row = key(index)
-    setDrafts(all => ({ ...all, [row]: { ...all[row], ...patch } }))
-  }
   const pending = (index: number) => {
     const reference = previous[recent.length + index - step.done] ?? last ?? previous.at(-1)
     const edits = drafts[key(index)]
     return { ...draft({ ...reference, reps: reference?.reps ?? target, rir: undefined }), ...edits, edits }
   }
   const current = pending(step.done)
+  const change = (index: number, patch: Partial<Draft>) => {
+    const row = key(index)
+    if (index > step.done && patch.load) patch = { ...patch, hand: current.hand }
+    setDrafts(all => ({ ...all, [row]: { ...all[row], ...patch } }))
+  }
   const values = readSet(current)
   const swapAction = <Tap label="Swap exercise" onPress={() => setPage('swap')} style={{ ...s.row, gap: 7, minHeight: 44 }}>
     <Icon name="repeat" size={17} /><Text style={s.strong}>Swap</Text>
