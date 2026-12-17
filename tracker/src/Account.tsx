@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AppState, Platform, ScrollView, Text, useWindowDimensions, View } from 'react-native'
 import type { ProfileStore } from '../../shared/types'
-import { Action, colors, Field, fonts, Icon, Mark, Page, styles, Tap } from './ui'
+import { Action, colors, Field, fonts, Mark, Page, styles } from './ui'
 
 function Scale({ filled }: { filled: boolean }) {
   return <View aria-hidden style={{ ...styles.spread, ...styles.grow, gap: 0 }}>
@@ -107,11 +107,25 @@ export function Login({ submit, back }: { submit: (secret: string) => Promise<vo
 
 type PasswordConstructor = new (data: { id: string; password: string; name: string }) => Credential
 
-export function Backup({ store, done, initial }: { store: ProfileStore; done: () => void; initial: boolean }) {
+function passwordManager() {
+  if (Platform.OS !== 'web' || !window.isSecureContext || typeof navigator.credentials?.store !== 'function') return
+  return (window as Window & { PasswordCredential?: PasswordConstructor }).PasswordCredential
+}
+
+async function savePassword(store: ProfileStore) {
+  const Password = passwordManager()
+  if (!Password) return
+  await navigator.credentials.store(new Password({ id: store.accountId, name: 'Nitka', password: store.recoverySecret }))
+}
+
+export function offerPasswordSave(store: ProfileStore): Promise<void> {
+  return savePassword(store).catch(() => undefined)
+}
+
+export function Backup({ store, done }: { store: ProfileStore; done: () => void }) {
   const [visible, setVisible] = useState(false)
   const [message, setMessage] = useState('')
-  const Password = Platform.OS === 'web' && window.isSecureContext && typeof navigator.credentials?.store === 'function'
-    ? (window as Window & { PasswordCredential?: PasswordConstructor }).PasswordCredential : undefined
+  const canSave = !!passwordManager()
   useEffect(() => {
     const listener = AppState.addEventListener('change', state => {
       if (state !== 'active') setVisible(false)
@@ -119,9 +133,8 @@ export function Backup({ store, done, initial }: { store: ProfileStore; done: ()
     return () => listener?.remove()
   }, [])
   async function save() {
-    if (!Password) return
     try {
-      await navigator.credentials.store(new Password({ id: store.accountId, name: 'Nitka', password: store.recoverySecret }))
+      await savePassword(store)
       setMessage('Check your password manager for Nitka. If it’s missing, copy the secret and save it manually.')
     } catch {
       setMessage('Couldn’t open your password manager. Copy the secret and save it manually.')
@@ -135,27 +148,17 @@ export function Backup({ store, done, initial }: { store: ProfileStore; done: ()
       setMessage('Can’t access the clipboard. Reveal the secret and select it to copy.')
     }
   }
-  return <ScrollView contentContainerStyle={styles.page}>
-    <View style={styles.spread}>
-      {initial ? <Mark size={44} /> : <Tap label="Back" onPress={done} style={{ ...styles.touch, marginLeft: -9 }}>
-        <Icon name="arrow-left" size={23} />
-      </Tap>}
-      <Text style={styles.label}>{initial ? 'Account created' : 'Nitka'}</Text>
-    </View>
-    <Text accessibilityRole="header" style={styles.title}>{initial ? 'Save your secret' : 'Recovery secret'}</Text>
+  return <Page title="Recovery secret" onBack={done}>
     <Text style={styles.body}>Your recovery secret is your only way to log in on a new device. Nitka can’t reset it.</Text>
     <View style={{ gap: 12 }}>
       <Text style={styles.strong}>Keep it in your password manager.</Text>
-      {Password && <Action title="Save to password manager" onPress={save} />}
-      {Platform.OS === 'web' && <Action title="Copy secret" icon="copy" tone={Password ? 'outline' : 'accent'} onPress={copy} />}
+      {canSave && <Action title="Save to password manager" onPress={save} />}
+      {Platform.OS === 'web' && <Action title="Copy secret" icon="copy" tone={canSave ? 'outline' : 'accent'} onPress={copy} />}
       <Action title={visible ? 'Hide secret' : 'Reveal secret'} icon={visible ? 'eye-off' : 'eye'} tone="outline"
         onPress={() => setVisible(!visible)} />
       {visible && <Text selectable style={{ ...styles.body, fontFamily: fonts.mono }}>{store.recoverySecret}</Text>}
       {!!message && <Text style={styles.detail} accessibilityLiveRegion="polite">{message}</Text>}
     </View>
     <Text style={styles.detail}>Anyone with this secret can read and change your training record. Never share it, even with an assistant.</Text>
-    <View style={{ flexGrow: 1, justifyContent: 'flex-end' }}>
-      <Action title={initial ? 'Continue' : 'Done'} tone="dark" onPress={done} />
-    </View>
-  </ScrollView>
+  </Page>
 }
