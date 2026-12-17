@@ -31,13 +31,13 @@ export default function Strength(controls: Controls) {
   if (page === 'swap' || page === 'add') return <ChangeExercise controls={controls} step={page === 'swap' ? step : undefined} back={back} />
   const add = () => setPage('add')
   const exercises = (desktop || page === 'list') && <>
-    <View>{list.map(item => {
+    {!!list.length && <View>{list.map(item => {
       const current = desktop && item.slot === step?.slot
       return <View key={item.slot} style={current && { borderLeftWidth: 3, borderLeftColor: colors.accent, paddingLeft: 12 }}>
-        <Row title={item.name} trailing={item.done + '/' + item.sets}
+        <Row selected={current} title={item.name} trailing={item.done + '/' + item.sets}
           detail={prescription(item)} onPress={() => { save(selectStep(session, item)); back() }} />
       </View>
-    })}</View>
+    })}</View>}
     {(!!list.length || !desktop) && <Action title="Add exercise" tone="outline" icon="plus" onPress={add} />}
     {!!activity.notes && <Text style={s.body}>{activity.notes}</Text>}
     {!!logged.length && <View>
@@ -45,7 +45,7 @@ export default function Strength(controls: Controls) {
       {history(desktop ? logged.slice().reverse() : logged)}
     </View>}
   </>
-  if (page === 'list') return <Page title="Exercises" label={nameOf(activity)} onBack={back}>
+  if (page === 'list' && !desktop) return <Page title="Exercises" label={nameOf(activity)} onBack={back}>
     {exercises}
   </Page>
   const sidebar = desktop && !!(list.length || logged.length || activity.notes) && <>
@@ -56,7 +56,7 @@ export default function Strength(controls: Controls) {
     ? <Action title="Finish session" icon="check" onPress={finish} />
     : <Action title="Add exercise" icon="plus" onPress={add} />}>
     <View style={s.spread}>
-      <Text style={[s.title, s.grow]}>{list.length ? 'All sets logged' : nameOf(activity)}</Text>
+      <Text accessibilityRole="header" style={[s.title, desktop && s.desktopTitle, s.grow]}>{list.length ? 'All sets logged' : nameOf(activity)}</Text>
       <Mark size={65} />
     </View>
     {desktop && !!list.length && <Scale left="Complete" right={done + '/' + total + ' sets'} ratio={1} />}

@@ -105,9 +105,10 @@ export default function Planner({ date, initial, onBack, onSave }: {
   const [error, setError] = useState('')
   const strength = kind === 'strength' || !!initial?.exercises
   const distance = (kind !== 'strength' && kind !== 'meditation') || initial?.targetKm !== undefined
+  const validDate = /^\d{4}-\d\d-\d\d$/.test(when) && ymd(new Date(when + 'T12:00:00')) === when
   function save() {
     try {
-      if (!/^\d{4}-\d\d-\d\d$/.test(when) || ymd(new Date(when + 'T12:00:00')) !== when) throw new Error('Choose a valid date.')
+      if (!validDate) throw new Error('Choose a valid date.')
       const activity = kind === 'other' && !initial ? custom.trim() : kind
       if (!activity) throw new Error('Enter an activity type.')
       const total = repeat ? number(count, 'occurrences', true, 2) : 1
@@ -173,7 +174,7 @@ export default function Planner({ date, initial, onBack, onSave }: {
   </View>
   const memo = <Field label="Notes" value={notes} onChangeText={setNotes} placeholder="Anything to remember?" multiline />
   return <Page title={initial ? 'Edit activity' : kind} label={initial ? nameOf(initial) : 'New activity'}
-    desktopWidth={1160} onBack={initial ? onBack : () => { setKind(''); setError('') }}
+    desktopWidth={1160} onBack={initial ? onBack : () => { if (!validDate) setWhen(date); setKind(''); setError('') }}
     footer={<>{!!error && <Text accessibilityRole="alert" style={styles.hint}>{error}</Text>}
       <Action title={initial ? 'Save changes' : 'Add to plan'} onPress={save} icon="check" /></>}>
     {desktop ? <View style={styles.columns}>

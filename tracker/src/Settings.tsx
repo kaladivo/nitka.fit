@@ -43,11 +43,13 @@ export function Logout({ back, backup, logout }: {
   </Page>
 }
 
-export default function Settings({ record, connect, backup, logout }: {
+export type SettingsPage = 'install' | 'export'
+
+export default function Settings({ record, connect, backup, logout, page, setPage }: {
+  page?: SettingsPage; setPage: (page?: SettingsPage) => void
   record: FitnessRecord; connect: () => void; backup: () => void; logout: () => void
 }) {
   const desktop = useDesktop()
-  const [page, setPage] = useState<'install' | 'export'>()
   const [error, setError] = useState('')
   function close() { setPage(undefined); setError('') }
   if (page === 'install') return <Page title="Install Nitka" onBack={close}>

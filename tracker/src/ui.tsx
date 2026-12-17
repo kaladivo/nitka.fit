@@ -49,12 +49,12 @@ export function Icon({ name, size = 21, color = colors.ink }: { name: IconName; 
 export function Mark({ size = 56 }: { size?: number }) {
   return <Image source={require('../../assets/brand/split-app.webp')} resizeMode="contain" style={{ width: size, height: size }} />
 }
-export function Tap({ children, label, onPress, style, disabled, selected, expanded }: {
+export function Tap({ children, label, onPress, style, disabled, selected, current, expanded }: {
   children: ReactNode; label?: string; onPress: () => void; style?: ViewStyle
-  disabled?: boolean; selected?: boolean; expanded?: boolean
+  disabled?: boolean; selected?: boolean; current?: boolean; expanded?: boolean
 }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={label}
-    accessibilityState={{ disabled, selected }} aria-pressed={selected} aria-expanded={expanded}
+    accessibilityState={{ disabled, selected }} aria-current={current ? 'page' : undefined} aria-pressed={selected} aria-expanded={expanded}
     disabled={disabled} onPress={onPress}
     style={({ pressed }) => [style, { opacity: disabled ? 0.45 : pressed ? 0.6 : 1 }]}>
     {children}
@@ -72,11 +72,11 @@ export function Action({ title, icon, onPress, tone = 'accent', disabled }: {
     <Text style={[styles.strong, { color, fontSize: 17 }]}>{title}</Text>
   </Tap>
 }
-export function Row({ icon, title, detail, onPress, trailing, expanded }: {
-  icon?: IconName; title: string; detail?: string; onPress: () => void; trailing?: string; expanded?: boolean
+export function Row({ icon, title, detail, onPress, trailing, selected, expanded }: {
+  icon?: IconName; title: string; detail?: string; onPress: () => void; trailing?: string; selected?: boolean; expanded?: boolean
 }) {
   const chevron = expanded === undefined ? 'chevron-right' : expanded ? 'chevron-up' : 'chevron-down'
-  return <Tap onPress={onPress} label={title} expanded={expanded} style={{ ...styles.row, ...styles.rule, minHeight: 60, paddingVertical: 14 }}>
+  return <Tap onPress={onPress} label={title} selected={selected} expanded={expanded} style={{ ...styles.row, ...styles.rule, minHeight: 60, paddingVertical: 14 }}>
     {icon && <Icon name={icon} size={20} />}
     <View style={styles.grow}>
       <Text style={styles.strong}>{title}</Text>

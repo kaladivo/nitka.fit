@@ -194,7 +194,7 @@ function Settings({ store, onClose }: Props) {
 
   if (exploring) return <Explorer viewerKey={store.viewerKey} back={() => setExploring(false)} />
   return <Sheet title="Connections" onClose={onClose}>
-    <View style={[{ gap: 20 }, desktop && { ...styles.columns, gap: 52 }]}>
+    <View style={[{ gap: 20 }, desktop && { ...styles.columns, alignItems: 'stretch', gap: 52 }]}>
       <View style={[{ gap: 20 }, desktop && styles.grow]}>
         <Text style={styles.body}>Plan your week with an assistant. It can read and update your full fitness record after you approve access here.</Text>
         {links.length > 0 && <View>

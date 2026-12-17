@@ -164,7 +164,7 @@ export function AccessPage({ title, label, back, guidance, detail, children }: {
   const desktop = useDesktop()
   const note = <Text style={styles.detail}>{detail}</Text>
   return <Page title={title} label={label} onBack={back} desktopWidth={1040}>
-    <View style={[{ gap: 20 }, desktop && { ...styles.columns, gap: 52, paddingTop: 16 }]}>
+    <View style={[{ gap: 20 }, desktop && { ...styles.columns, alignItems: 'stretch', gap: 52, paddingTop: 16 }]}>
       <View style={[{ gap: 20 }, desktop && styles.grow]}>
         {guidance}
         {desktop && note}

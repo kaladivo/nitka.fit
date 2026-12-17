@@ -106,7 +106,7 @@ function Review({ controls, finishing, distance, quiet, back }: {
     {desktop ? <View style={s.columns}>
       <View style={[s.grow, { gap: 18 }]}>
         <View style={[s.rule, { paddingBottom: 16, gap: 6 }]}>
-          <Text style={s.label}>{running(session) ? 'Live' : 'Paused'}</Text>
+          <Text style={s.label}>{finishing ? 'Elapsed' : running(session) ? 'Live' : 'Paused'}</Text>
           <Text style={[s.title, s.desktopTitle, { fontVariant: ['tabular-nums'] }]}>{clock(elapsed)}</Text>
           {!!target(activity) && <Text style={s.detail}>Planned · {target(activity)}</Text>}
         </View>

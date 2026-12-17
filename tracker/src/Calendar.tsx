@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Text, View } from 'react-native'
 import { monday, shift } from '../../shared/dates'
 import { dateText, day, ymd, type Entry } from './record'
@@ -18,6 +18,7 @@ export default function Calendar({ date, select, entries }: {
   date: string; select: (date: string) => void; entries: Entry[]
 }) {
   const [cursor, setCursor] = useState(date)
+  useEffect(() => setCursor(date), [date])
   const start = monday(cursor.slice(0, 8) + '01')
   const weeks = [start]
   while (shift(weeks[weeks.length - 1], 7).slice(0, 7) === cursor.slice(0, 7)) {

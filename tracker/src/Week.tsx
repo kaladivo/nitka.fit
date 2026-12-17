@@ -47,8 +47,8 @@ function SessionLine({ item, onOpen, desktop }: { item: Entry; onOpen: () => voi
   </Tap>
 }
 
-function AgendaDay({ date, items, open, add, desktop }: {
-  date: string; items: Entry[]; open: (item: Entry) => void; add: () => void; desktop: boolean
+function AgendaDay({ date, items, open, add, desktop, selected }: {
+  date: string; items: Entry[]; open: (item: Entry) => void; add: () => void; desktop: boolean; selected: boolean
 }) {
   const today = date === ymd()
   const color = today || items.length ? colors.ink : colors.muted
@@ -58,6 +58,7 @@ function AgendaDay({ date, items, open, add, desktop }: {
     paddingVertical: desktop ? 11 : 5, marginRight: desktop ? 0 : -6 }}>
     <View accessibilityLabel={today ? 'Today, ' + dateText(date) : dateText(date)}
       style={{ width: 48, height: 49, justifyContent: 'center', alignItems: 'center', borderRadius: 9,
+        borderWidth: desktop && selected && !today ? 1 : 0, borderColor: colors.ink,
         backgroundColor: today ? colors.accent : 'transparent' }}>
       <Text style={{ ...styles.label, lineHeight: 15, color }}>{day}</Text>
       <Text style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 28, fontWeight: '700', color }}>{dayNumber(date)}</Text>
@@ -108,7 +109,7 @@ export default function Week({ record, entries, date, select, add, open, connect
       {!!week.focus && <Text style={styles.body}>{week.focus}</Text>}
       {!!week.notes && <Text style={styles.detail}>{week.notes}</Text>}
     </View>}
-    {days.map(value => <AgendaDay desktop={desktop} key={value} date={value} items={scheduled.filter(item => item.date === value)}
+    {days.map(value => <AgendaDay desktop={desktop} selected={value === date} key={value} date={value} items={scheduled.filter(item => item.date === value)}
       add={() => add(value)} open={open} />)}
   </>
   const intro = !entries.length && <View style={{ paddingTop: desktop ? 0 : 18, gap: 7 }}>
@@ -132,7 +133,7 @@ export default function Week({ record, entries, date, select, add, open, connect
     <View style={styles.columns}>
       <View style={[styles.grow, { borderTopWidth: 1, borderColor: colors.ink }]}>{agenda}</View>
       <View style={styles.aside}>
-        <Calendar key={date} date={date} entries={entries} select={select} />
+        <Calendar date={date} entries={entries} select={select} />
         {intro}
         {!!scheduled.length && <Scale ratio={completed / scheduled.length}
           left="Sessions complete" right={completed + ' / ' + scheduled.length} />}

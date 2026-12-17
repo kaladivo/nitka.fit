@@ -49,7 +49,7 @@ export function Frame({ controls, children, action, sidebar }: {
           desktop && { paddingVertical: 6, paddingHorizontal: 4, justifyContent: action ? 'flex-start' : 'center', gap: compact ? 18 : 28 },
           desktop && !sidebar && { width: '100%', maxWidth: 740, alignSelf: 'center' }]}>
         {children}
-        {desktop && <View style={(!sidebar || !action) && { width: 280, alignSelf: sidebar ? 'flex-start' : 'center' }}>{button}</View>}
+        {desktop && <View style={(!sidebar || !action) && { width: 280, alignSelf: sidebar || action ? 'flex-start' : 'center' }}>{button}</View>}
       </ScrollView>
       {desktop && sidebar && <ScrollView keyboardShouldPersistTaps="handled"
         style={{ flexGrow: 0, width: '40%', borderLeftWidth: 1, borderLeftColor: colors.line }}

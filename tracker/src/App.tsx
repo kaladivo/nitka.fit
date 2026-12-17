@@ -10,13 +10,14 @@ import Week from './Week'
 import Live from './Live'
 import Planner from './Planner'
 import Preview from './Preview'
-import RecordBook from './RecordBook'
-import Settings, { Logout } from './Settings'
+import RecordBook, { type Editor } from './RecordBook'
+import Settings, { Logout, type SettingsPage } from './Settings'
 import { Backup, Login, Welcome, offerPasswordSave } from './Account'
 
 const tabs = [['Plan', 'calendar'], ['Record', 'book-open'], ['Settings', 'settings']] as const
 type Tab = typeof tabs[number][0]
 type Screen = { kind: 'connections' | 'logout' } | { kind: 'backup'; fromLogout?: boolean } | { kind: 'plan'; initial?: Activity }
+  | { kind: 'record'; editor: Editor } | { kind: 'settings'; page: SettingsPage }
   | { kind: 'preview' | 'live'; activityId: string; sessionId?: string }
 
 type AccountState =
@@ -213,7 +214,7 @@ function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
       }} />
     if (screen?.kind === 'live' || screen?.kind === 'preview') {
       const current = all.find(entry => screen.sessionId ? entry.session?.id === screen.sessionId : entry.activity.id === screen.activityId)
-      if (!current) return <View style={styles.page}>
+      if (!current) return <View style={[styles.page, desktop && styles.desktopPage, { maxWidth: 580, alignSelf: 'center' }]}>
         <Text style={styles.body}>This session is no longer available.</Text>
         <Action title="Go back" onPress={close} />
       </View>
@@ -239,8 +240,12 @@ function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
           close()
         }} />
     }
-    if (tab === 'Record') return <RecordBook record={record} entries={all} save={save} open={show} />
+    if (tab === 'Record') return <RecordBook record={record} entries={all} save={save} open={show}
+      editor={screen?.kind === 'record' ? screen.editor : undefined}
+      edit={editor => setScreen(editor ? { kind: 'record', editor } : undefined)} />
     if (tab === 'Settings') return <Settings record={record} connect={connect}
+      page={screen?.kind === 'settings' ? screen.page : undefined}
+      setPage={page => setScreen(page ? { kind: 'settings', page } : undefined)}
       backup={() => setScreen({ kind: 'backup' })} logout={() => setScreen({ kind: 'logout' })} />
     return <Week record={record} entries={all} date={date} select={select} add={value => {
       select(value)
@@ -261,7 +266,7 @@ function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
         {tabs.map(([name, icon]) => {
           const selected = tab === name
           const color = selected ? colors.ink : colors.muted
-          return <Tap key={name} onPress={() => setTab(name)} label={name} selected={selected}
+          return <Tap key={name} onPress={() => setTab(name)} label={name} current={selected}
             style={{ ...styles.row, height: 50, paddingLeft: 26, gap: 14, borderLeftWidth: 4,
               borderLeftColor: selected ? colors.accent : 'transparent' }}>
             <Icon name={icon} color={color} size={20} />
@@ -270,7 +275,7 @@ function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
         })}
       </View>
     </View>}
-    <View style={styles.grow}>
+    <View role="main" style={styles.grow}>
       {action === 'defer' && (onPlan || screen?.kind === 'live') && <UpdateBanner />}
       {!!error && <Tap onPress={() => setError('')} style={{ ...styles.row, padding: 14 }}>
         <Text style={[styles.hint, styles.grow]} accessibilityRole="alert">{error}</Text>
@@ -278,10 +283,10 @@ function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
       </Tap>}
       {content()}
     </View>
-    {!desktop && !screen && <View style={{ ...styles.row, gap: 0, borderTopColor: colors.line, borderTopWidth: 1 }}>
+    {!desktop && !screen && <View accessibilityRole="navigation" style={{ ...styles.row, gap: 0, borderTopColor: colors.line, borderTopWidth: 1 }}>
       {tabs.map(([name, icon]) => {
         const color = tab === name ? colors.ink : colors.muted
-        return <Tap key={name} onPress={() => setTab(name)} label={name} selected={tab === name}
+        return <Tap key={name} onPress={() => setTab(name)} label={name} current={tab === name}
           style={{ ...styles.grow, ...styles.touch, paddingBottom: 10, gap: 6 }}>
           <View style={{ height: 3, width: 35, marginBottom: 5, backgroundColor: tab === name ? colors.accent : 'transparent' }} />
           <Icon name={icon} color={color} />

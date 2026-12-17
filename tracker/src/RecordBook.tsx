@@ -10,7 +10,7 @@ function noteTitle(item: Note) {
   catch { return item.content.slice(0, 76) || 'Note' }
 }
 
-type Editor = { kind: 'profile' | 'goals' } | { kind: 'notes'; item?: Note } | { kind: 'measurements'; item?: Measurement }
+export type Editor = { kind: 'profile' | 'goals' } | { kind: 'notes'; item?: Note } | { kind: 'measurements'; item?: Measurement }
 
 function DocumentEditor({ editor, record, save, close }: {
   editor: Exclude<Editor, {kind: 'measurements'}>; record: FitnessRecord
@@ -64,11 +64,11 @@ function ReadingEditor({ item, submit, close }: {
   </Page>
 }
 
-export default function RecordBook({ record, entries, save, open }: {
+export default function RecordBook({ record, entries, save, open, editor, edit }: {
+  editor?: Editor; edit: (editor?: Editor) => void
   record: FitnessRecord; entries: Entry[]; save: (record: FitnessRecord) => void; open: (item: Entry) => void
 }) {
   const desktop = useDesktop()
-  const [editor, edit] = useState<Editor>()
   const close = () => edit(undefined)
   if (editor?.kind === 'measurements') return <ReadingEditor item={editor.item} close={close} submit={item => {
     save({ ...record, measurements: upsert(record.measurements, item) })
