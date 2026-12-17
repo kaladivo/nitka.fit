@@ -6,6 +6,11 @@ The running screen illustrates the visual language. The same hierarchy should wo
 
 ## One mark, two finishes
 
+| Protocol | Tracker |
+| --- | --- |
+| <img src="assets/brand/split-protocol.svg" width="128" alt="Three flat diagonal strokes"> | <img src="assets/brand/split-app-icon.png" width="128" alt="Three vermilion rubber strokes on a graphite tile"> |
+| [Flat SVG](assets/brand/split-protocol.svg) | [1024 px icon](assets/brand/split-app-icon.png) · [Transparent WebP](assets/brand/split-app.webp) · [Original PNG](assets/brand/split-app-source.png) |
+
 Three separated strokes lean forward. The middle stroke extends above and below the outer two. Keep the rounded ends, even weight and clear gaps at every size.
 
 - **Protocol** · Use the flat mark in a single neutral tone. In the hero, place it on a faint square grid with fine construction lines, center marks and sparse vermilion dimensions. In the navigation and favicon, use only the solid silhouette.
