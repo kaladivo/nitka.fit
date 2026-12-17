@@ -79,11 +79,11 @@ export interface Connection {
 export interface ProfileStore {
   snapshot(): FitnessRecord
   subscribe(callback: () => void): () => void
-  save(record: FitnessRecord): Promise<void>
+  save(record: FitnessRecord, previous?: FitnessRecord): Promise<void>
   readonly phrase: string
   readonly secret: string
   readonly connections: Connection[]
-  setConnections(list: Connection[]): Promise<void>
+  setConnections(list: Connection[], previous?: Connection[]): Promise<void>
   close(): Promise<void>
 }
 export function emptyRecord(): FitnessRecord {
