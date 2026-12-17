@@ -18,6 +18,8 @@ export type Assistant = keyof typeof providers
 export type Consent = { request: string; name: Assistant | 'Desktop app' }
 export type Status = 'pending' | 'active' | 'disconnected'
 
+export class LinkingError extends Error {}
+
 async function request<T>(path: string, data?: object): Promise<T> {
   const response = await fetch(service + '/connections/' + path, {
     method: data ? 'POST' : 'GET',
@@ -28,6 +30,9 @@ async function request<T>(path: string, data?: object): Promise<T> {
     cache: 'no-store',
     signal: AbortSignal.timeout(30_000),
   })
+  if (path === 'consent' && response.status === 410) {
+    throw new LinkingError('This request expired or was replaced. Start sign-in again and use the newest tab.')
+  }
   if (!response.ok) throw new Error('Connection request failed')
   return response.json()
 }
@@ -40,10 +45,14 @@ export async function decide(store: ProfileStore, consent: Consent, allow: boole
   })
   const target = redirect.split('?', 1)[0]
   const valid = consent.name === 'Desktop app' ? isDesktopCallback(target) : target === providers[consent.name].callback
-  if (!valid || !redirect.includes('?')) throw new Error('Unexpected callback')
+  if (!valid || !redirect.includes('?')) throw new LinkingError('Nitka blocked an unexpected return address. Start sign-in again from your assistant.')
   if (allow) {
     if (!connection?.revokeKey || !connection.id || connection.name !== consent.name) throw new Error('Missing connection')
-    await store.setConnections([...store.connections, connection])
+    try {
+      await store.setConnections([...store.connections, connection])
+    } catch {
+      throw new LinkingError('Couldn’t save the connection on this device. Reopen Nitka in your usual browser and start sign-in again.')
+    }
   }
   return redirect
 }

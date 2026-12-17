@@ -38,7 +38,7 @@ Follow the [host and release instructions](../ops/README.md). Run **one process*
 
 - Terminate HTTPS at the trusted reverse proxy on port 443. Preserve Host, Origin, Authorization, Cookie, Set-Cookie and the MCP headers. Replace untrusted forwarding headers with the observed peer address. Keep request logging, body capture, caching, core dumps and swap disabled.
 - Route the entire host to Node, including `/.well-known/`, `/connections/`, OPTIONS and OAuth paths. The process permits 60 combined registration and authorization requests per source address per minute and 16 outstanding tool calls. Monitor limits and SQLite growth with aggregate metrics.
-- Serve [the tracker](../tracker/vercel.json) at `https://app.nitka.fit` with the `/connect` rewrite, frame protections and a no-referrer policy. Credentialed consent requests only accept that exact origin. Localhost is useful for tests. The browser approval flow needs the two configured HTTPS origins.
+- Serve [the tracker](../tracker/vercel.json) at `https://app.nitka.fit` with the network-only `/approve` entry and its script rewrites, frame protections and a no-referrer policy. Credentialed consent requests only accept that exact origin. Localhost is useful for tests. The browser approval flow needs the two configured HTTPS origins.
 - Verify pairing, a write visible on the phone, token reuse after a restart and independent disconnection in both provider accounts before promising setup or session behavior. The SDK tests emulate the providers. They cannot establish either product's token retention policy.
 
 ## Authorization and storage

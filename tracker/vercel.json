@@ -1,5 +1,8 @@
 {
   "rewrites": [
+    { "source": "/approve", "destination": "/approve.html" },
+    { "source": "/approve.js", "destination": "/tracker.js" },
+    { "source": "/sync/approve.js", "destination": "/sync/index.js" },
     { "source": "/connect", "destination": "/index.html" },
     { "source": "/_expo/static/js/web/index-:hash([a-f0-9]{32}).js", "destination": "/tracker.js" }
   ],
@@ -16,6 +19,10 @@
     {
       "source": "/share.png",
       "headers": [{ "key": "Cross-Origin-Resource-Policy", "value": "cross-origin" }]
+    },
+    {
+      "source": "/(approve|approve\\.js|sync/approve\\.js)",
+      "headers": [{ "key": "Cache-Control", "value": "no-store" }]
     },
     {
       "source": "/tracker.js",

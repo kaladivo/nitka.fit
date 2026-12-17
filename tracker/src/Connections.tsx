@@ -8,7 +8,7 @@ import { pluginId } from './connections/plugin'
 import { isConsent } from './platform'
 import { Action, colors, Field, fonts, Icon, Mark, Row, styles, Tap, useDesktop } from './ui'
 import {
-  checkStatus, decide, disconnect, getConsent, providers, service,
+  checkStatus, decide, disconnect, getConsent, LinkingError, providers, service,
   type Assistant, type Consent, type Status,
 } from './connections/api'
 
@@ -108,9 +108,9 @@ function Approval({ store }: Pick<Props, 'store'>) {
     setBusy(true)
     try {
       window.location.replace(await decide(store, consent, allow))
-    } catch {
+    } catch (cause) {
       setConsent(undefined)
-      setError('Couldn’t finish linking. Check your connection and start again from your assistant.')
+      setError(cause instanceof LinkingError ? cause.message : 'Couldn’t finish linking. Check your connection and start again from your assistant.')
       setBusy(false)
     }
   }

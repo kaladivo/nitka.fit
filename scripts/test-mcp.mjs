@@ -98,7 +98,7 @@ test('CIMD and DCR grants share a fitness record and disconnect independently', 
       code_challenge_method: 'S256', code_challenge: createHash('sha256').update(code_verifier).digest('base64url'),
     })
     const approval = await request('/authorize?' + params, undefined, {}, 302)
-    assert(approval.headers.get('location') === origin + '/connect')
+    assert(approval.headers.get('location') === origin + '/approve')
     const cookie = approval.headers.get('set-cookie')?.split(';')[0]
     assert(cookie?.startsWith('__Host-nitka-approval='))
     const headers = { origin, cookie }

@@ -10,7 +10,7 @@ renameSync('dist' + bundle, 'dist/tracker.js')
 writeFileSync('dist/index.html', html.replace(bundle, '/tracker.js'))
 
 const urls = [...new Bun.Glob('**/*').scanSync({cwd:'dist', onlyFiles:true})]
-  .filter(path => !path.endsWith('.map') && path !== 'sw.js' && path !== 'share.png')
+  .filter(path => !path.endsWith('.map') && path !== 'sw.js' && path !== 'share.png' && path !== 'approve.html')
   .sort().map(path => '/' + path)
 const worker = readFileSync('scripts/worker.js', 'utf8')
 const hash = createHash('sha256').update(worker)
@@ -19,3 +19,6 @@ const cache = 'nitka-' + hash.digest('hex').slice(0, 16)
 writeFileSync('dist/sw.js', 'const cacheName = ' + JSON.stringify(cache) +
   '\nconst urls = ' + JSON.stringify(urls) + '\n' + worker)
 copyFileSync('dist/nitka-plugin.zip', `dist/nitka-plugin-${version}.zip`)
+
+// Previously installed workers serve /connect and /tracker.js from their offline cache.
+writeFileSync('dist/approve.html', html.replace(bundle, '/approve.js').replace('/sync/index.js', '/sync/approve.js'))

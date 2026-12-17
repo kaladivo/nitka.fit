@@ -184,7 +184,7 @@ export function oauth(vault: Vault, drain: (id: string) => Promise<void>) {
     const session = randomKey()
     if (!approvals.put(hash(session), { client, redirect, challenge, name, state }, 600)) return fail('temporarily_unavailable')
     setCookie(c, cookie, session, { ...cookieOptions, maxAge: 600 })
-    return c.redirect(tracker + '/connect')
+    return c.redirect(tracker + '/approve')
   })
 
   app.use('/connections/*', async (c, next) => {

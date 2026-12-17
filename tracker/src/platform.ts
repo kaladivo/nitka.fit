@@ -19,5 +19,5 @@ export async function open(request?: ProfileRequest) {
   return openProfile(request)
 }
 
-export const isConsent = () => window.location.pathname === '/connect'
+export const isConsent = () => ['/approve', '/connect'].includes(window.location.pathname)
 export const closeConsent = () => window.history.replaceState(null, '', '/')

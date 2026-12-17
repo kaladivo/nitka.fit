@@ -117,7 +117,7 @@ async function fixture(t: TestContext, run?: typeof withRecord) {
     assert.equal(authorization.searchParams.get('resource'), resource)
     assert.equal(authorization.searchParams.get('code_challenge'), hash(verifier))
     const result = await request(authorization)
-    assert.equal(result.headers.get('location'), tracker + '/connect')
+    assert.equal(result.headers.get('location'), tracker + '/approve')
     const setCookie = result.headers.get('set-cookie') ?? ''
     assert.ok(setCookie.includes('HttpOnly') && setCookie.includes('Secure') && setCookie.includes('SameSite=Lax'))
     cookie = setCookie.split(';')[0]
@@ -181,6 +181,14 @@ test('desktop CIMD and public DCR bind the exact temporary port to consent and P
     await disconnect(f.store, link)
     assert.equal(await checkStatus(link), 'disconnected')
   }
+})
+
+test('a failed connection save stops the handoff and reports a device error', async t => {
+  const f = await fixture(t)
+  const a = await f.begin('Desktop app', 'none', desktop.client_id)
+  f.store.setConnections = async () => { throw new Error('storage error') }
+  await assert.rejects(a.approve(), /Couldn’t save the connection on this device/)
+  assert.equal(f.store.connections.length, 0)
 })
 
 test('desktop redirects require a literal loopback address, valid port and exact path', async t => {
@@ -396,14 +404,14 @@ test('browser binding, trusted callback, explicit denial and PKCE prevent unauth
     assert.equal(failure.searchParams.get('iss'), issuer)
   }
   const b = await f.begin('ChatGPT')
-  await assert.rejects(a.approve())
+  await assert.rejects(a.approve(), /expired or was replaced/)
   const denied = await b.approve(false)
   assert.equal(denied.searchParams.get('error'), 'access_denied')
   assert.ok(!denied.searchParams.has('code'))
   assert.equal(f.store.connections.length, 0)
   const c = await f.begin('ChatGPT')
   const code = (await c.approve()).searchParams.get('code')!
-  await assert.rejects(c.approve())
+  await assert.rejects(c.approve(), /expired or was replaced/)
   const fields = {
     grant_type: 'authorization_code', code, client_id: (await c.info())!.client_id,
     redirect_uri: providers.ChatGPT.callback, resource, code_verifier: c.verifier,
@@ -482,7 +490,7 @@ test('expired approvals and codes cannot authorize later access', async t => {
   const f = await fixture(t)
   const a = await f.begin('Claude')
   const clock = t.mock.method(Date, 'now', () => new Date().getTime() + 601_000)
-  await assert.rejects(a.approve())
+  await assert.rejects(a.approve(), /expired or was replaced/)
   clock.mock.restore()
   const b = await f.begin('Claude')
   const code = (await b.approve()).searchParams.get('code')!

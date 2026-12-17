@@ -38,10 +38,10 @@ function browser() {
     return {
       cache,
       activate: () => new Promise<void>(waitUntil => events.get('activate')!({ waitUntil })),
-      async read(path: string, method = 'GET') {
+      async read(path: string, method = 'GET', mode = 'navigate') {
         let response: Promise<Response> | undefined
         events.get('fetch')!({
-          request: { url: new URL(path, origin).href, mode: 'navigate', method },
+          request: { url: new URL(path, origin).href, mode, method },
           respondWith(value: Promise<Response>) { response = value },
         })
         return (await response)?.text()
@@ -82,4 +82,12 @@ test('the entry follows the active cache and ignores staging builds', async () =
   await next.activate()
   expect(await next.read('/tracker.js')).toBe('b')
   expect(caches.keys()).toEqual(['unrelated', key('b')])
+})
+
+test('approval loads fresh code even with an older offline tracker controlling the tab', async () => {
+  const worker = browser().install('a')
+  expect(await worker.read('/approve')).toBeUndefined()
+  expect(await worker.read('/approve.js', 'GET', 'no-cors')).toBeUndefined()
+  expect(await worker.read('/sync/approve.js', 'GET', 'cors')).toBeUndefined()
+  expect(await worker.read('/tracker.js', 'GET', 'no-cors')).toBe('a')
 })
