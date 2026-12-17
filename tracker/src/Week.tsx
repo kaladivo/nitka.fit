@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ScrollView, Text, View } from 'react-native'
+import { ScrollView, Text, useWindowDimensions, View } from 'react-native'
 import { monday, shift } from '../../shared/dates'
 import type { FitnessRecord, Session } from '../../shared/types'
 import Calendar from './Calendar'
@@ -26,6 +26,7 @@ function LiveDetail({ session }: { session: Session }) {
 }
 
 function SessionLine({ item, onOpen, desktop }: { item: Entry; onOpen: () => void; desktop: boolean }) {
+  const split = useWindowDimensions().width >= 1180
   const { activity, session } = item
   const status = session?.status
   const name = nameOf(activity)
@@ -33,7 +34,7 @@ function SessionLine({ item, onOpen, desktop }: { item: Entry; onOpen: () => voi
   const detail = session ? [label, actual(session)].filter(Boolean).join(' · ') : target(activity) || label
   return <Tap label={[name, label, dateText(item.date)].join(', ')} onPress={onOpen}
     style={{ ...styles.row, minHeight: 47, gap: 7, paddingVertical: 4,
-      ...(desktop && { flexGrow: 1, flexBasis: 212, minWidth: 0, paddingHorizontal: 8, borderRadius: 6 }) }}>
+      ...(desktop && { width: split ? '47%' : '100%', minWidth: 0, paddingHorizontal: 8, borderRadius: 6 }) }}>
     <View style={styles.grow}>
       <Text style={[styles.strong, { lineHeight: 20 }, status === 'skipped' && { color: colors.muted, textDecorationLine: 'line-through' }]}>
         {name}
@@ -62,7 +63,7 @@ function AgendaDay({ date, items, open, add, desktop }: {
       <Text style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 28, fontWeight: '700', color }}>{dayNumber(date)}</Text>
     </View>
     {items.length > 0 ? <>
-      <View style={[styles.grow, desktop && { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }]}>
+      <View style={[styles.grow, desktop && { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 8 }]}>
         {items.map(item => <SessionLine desktop={desktop} key={item.session?.id ?? item.activity.id} item={item} onOpen={() => open(item)} />)}
       </View>
       <Tap label={'Add activity on ' + dateText(date)} style={{ ...styles.touch, height: 49 }} onPress={add}>

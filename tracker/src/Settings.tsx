@@ -69,7 +69,7 @@ export default function Settings({ record, connect, backup, logout }: {
   return <ScrollView contentContainerStyle={[styles.page, desktop && styles.desktopPage]}>
     <Text style={[styles.title, desktop && styles.desktopTitle]} accessibilityRole="header">Settings</Text>
     <View style={desktop ? styles.columns : { gap: 20 }}>
-      <View style={desktop && styles.grow}>
+      <View style={desktop && [styles.grow, { maxWidth: 580 }]}>
         <Text style={styles.label}>Account and access</Text>
         <Row title="Connections" icon="link" detail="ChatGPT, Claude and Protocol explorer" onPress={connect} />
         <Row title="Recovery secret" icon="key" onPress={backup} />

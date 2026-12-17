@@ -36,14 +36,17 @@ export function Frame({ controls, children, action, sidebar }: {
         </View>
       </View>
       <View style={s.row}>
-        {action && active && <Tap label="Pause" onPress={toggle} style={s.touch}><Icon name="pause" size={19} /></Tap>}
+        {action && active && <Tap label="Pause" onPress={toggle} style={{ ...s.row, ...s.touch, gap: 6 }}>
+          <Icon name="pause" size={19} />
+          {desktop && <Text style={s.strong}>Pause</Text>}
+        </Tap>}
         <Tap label="Finish" onPress={finish} style={s.touch}><Text style={s.strong}>Finish</Text></Tap>
       </View>
     </View>
     <View style={[s.grow, desktop && { flexDirection: 'row', gap: 42, marginTop: compact ? 18 : 32 }]}>
       <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={desktop} style={s.grow}
         contentContainerStyle={[{ flexGrow: 1, paddingVertical: compact ? 12 : 22, gap: compact ? 14 : 20 },
-          desktop && { paddingVertical: 6, paddingHorizontal: 4, justifyContent: 'center', gap: compact ? 18 : 28 },
+          desktop && { paddingVertical: 6, paddingHorizontal: 4, justifyContent: action ? 'flex-start' : 'center', gap: compact ? 18 : 28 },
           desktop && !sidebar && { width: '100%', maxWidth: 740, alignSelf: 'center' }]}>
         {children}
         {desktop && <View style={(!sidebar || !action) && { width: 280, alignSelf: sidebar ? 'flex-start' : 'center' }}>{button}</View>}

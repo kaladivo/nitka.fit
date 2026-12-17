@@ -103,21 +103,22 @@ export function Page({ onBack, title, label, children, footer, desktopWidth = 74
       desktop && { maxWidth: desktopWidth }]}>
       <View style={{ gap: 12 }}>
         <View style={styles.spread}>
-          <Tap label="Back" disabled={!onBack} onPress={() => onBack?.()} style={{...styles.touch, marginLeft: -9}}>
+          <Tap label="Back" disabled={!onBack} onPress={() => onBack?.()} style={{...styles.touch, ...styles.row, gap: 6, marginLeft: desktop ? 0 : -9}}>
             <Icon name="arrow-left" size={23} />
+            {desktop && <Text style={styles.strong}>Back</Text>}
           </Tap>
           <Text style={[styles.label, { flexShrink: 1, textAlign: 'right' }]}>{label ?? 'Nitka'}</Text>
         </View>
         <Text accessibilityRole="header" style={[styles.title, desktop && styles.desktopTitle]}>{title}</Text>
       </View>
       {children}
+      {desktop && !!footer && <View style={{ width: '100%', maxWidth: 340, alignSelf: 'flex-end', gap: 8 }}>
+        {footer}
+      </View>}
     </ScrollView>
-    {!!footer && <View style={{ borderTopColor: colors.line, borderTopWidth: 1 }}>
-      <View style={[{ paddingHorizontal: 22, paddingVertical: 15 }, desktop && {
-        paddingHorizontal: 40, paddingVertical: 20, alignSelf: 'center', width: '100%', maxWidth: desktopWidth,
-      }]}>
-        <View style={[{ gap: 8 }, desktop && { width: '100%', maxWidth: 360, alignSelf: 'flex-end' }]}>{footer}</View>
-      </View>
+    {!desktop && !!footer && <View style={{ borderTopColor: colors.line, borderTopWidth: 1,
+      paddingHorizontal: 22, paddingVertical: 15, gap: 8 }}>
+      {footer}
     </View>}
   </View>
 }

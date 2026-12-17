@@ -154,6 +154,7 @@ function Entry({ controls, step, done, total, prior, reference, onSubmit, sideba
 }
 
 function useSetForm(initial: LoggedSet) {
+  const desktop = useDesktop()
   const [load, setLoad] = useState(String(initial.kgPerHand ?? initial.kg ?? ''))
   const [reps, setReps] = useState(String(initial.reps))
   const [rir, setRir] = useState(String(initial.rir ?? ''))
@@ -182,7 +183,7 @@ function useSetForm(initial: LoggedSet) {
   }
   const fields = <View style={{ gap: 6 }}>
     <View style={s.row}>{field(hand ? 'kg/hand' : 'kg', load, setLoad, true)}{field('Reps', reps, setReps)}{field('RIR', rir, setRir)}</View>
-    <View style={[s.spread, s.rule, { paddingBottom: 6 }]}>
+    <View style={[s.spread, s.rule, { paddingBottom: 6 }, desktop && { justifyContent: 'flex-start', gap: 30 }]}>
       {toggle('Per hand', hand, setHand)}{toggle('Warm-up', warm, setWarm)}
     </View>
     {!valid && <Text style={s.hint}>Use a nonnegative weight and whole numbers for reps and RIR.</Text>}

@@ -97,9 +97,12 @@ function Review({ controls, finishing, distance, quiet, back }: {
     <Text style={s.strong}>{result.name}</Text>
     {result.sets.map((set, j) => <Text style={s.detail} key={j}>{setText(set)}</Text>)}
   </View>)
+  const actions = <>
+    {!!error && <Text accessibilityRole="alert" style={s.hint}>{error}</Text>}
+    <Action title={finishing ? 'Complete session' : 'Save readings'} icon="check" onPress={submit} />
+  </>
   return <Page title={finishing ? 'Finish session' : 'Edit readings'} desktopWidth={1080} label={nameOf(activity)} onBack={back}
-    footer={<>{!!error && <Text accessibilityRole="alert" style={s.hint}>{error}</Text>}
-      <Action title={finishing ? 'Complete session' : 'Save readings'} icon="check" onPress={submit} /></>}>
+    footer={!desktop && actions}>
     {desktop ? <View style={s.columns}>
       <View style={[s.grow, { gap: 18 }]}>
         <View style={[s.rule, { paddingBottom: 16, gap: 6 }]}>
@@ -109,7 +112,7 @@ function Review({ controls, finishing, distance, quiet, back }: {
         </View>
         {logged}
       </View>
-      <View style={[s.grow, { gap: 20 }]}>{fields}</View>
+      <View style={[s.grow, { gap: 20 }]}>{fields}{actions}</View>
     </View> : <>{fields}{logged}</>}
   </Page>
 }
