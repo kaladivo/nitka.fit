@@ -31,14 +31,19 @@ function full(markdown: string, source: unknown, q: View) {
 }
 
 function byTime<T extends { id: string }>(time: (item: T) => string) {
-  return (a: T, b: T) => time(a).localeCompare(time(b)) || a.id.localeCompare(b.id)
+  return (a: T, b: T) => {
+    const left = time(a)
+    const right = time(b)
+    return left.slice(0, 10).localeCompare(right.slice(0, 10)) ||
+      Date.parse(left) - Date.parse(right) || a.id.localeCompare(b.id)
+  }
 }
 
 export function listNotes(record: FitnessRecord, q: Range) {
   const notes = record.notes.filter(n => (!q.id || n.id === q.id) && inRange(n.date, q))
   if (q.id) return notes[0]?.content ?? 'Note not found.'
   return notes.sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id))
-    .map(n => `## ${n.date} (${label(n.id)})\n\n${n.content}`).join('\n\n') || 'No matching notes.'
+    .map(n => `## ${n.date} (${label(n.id)})\n\n> ${n.content.replace(/\r\n?|\n/g, '\n> ')}`).join('\n\n') || 'No matching notes.'
 }
 
 export function getPlan(record: FitnessRecord, q: View) {
@@ -46,21 +51,26 @@ export function getPlan(record: FitnessRecord, q: View) {
     ((!q.from && !q.to) || p.activities.some(a => inRange(a.date, q))))
     .sort(byTime(p => p.weekStart))
   if (q.format === 'json') return JSON.stringify(plans)
-  const linked = new Map(record.sessions.map(s => [s.plannedActivityId, s]))
+  const linked = Map.groupBy(record.sessions.toSorted(byTime(s => s.startedAt ?? '')), s => s.plannedActivityId)
   return plans.map(plan => {
     const activities = plan.activities.filter(a => inRange(a.date, q)).sort((a, b) => a.date.localeCompare(b.date))
     if (q.detail === 'summary') {
       const counts = { completed: 0, in_progress: 0, skipped: 0, planned: 0 }
-      for (const a of activities) counts[linked.get(a.id)?.status ?? 'planned']++
+      for (const a of activities) {
+        const sessions = linked.get(a.id)
+        if (!sessions) counts.planned++
+        else if (sessions.some(s => s.status === 'completed')) counts.completed++
+        else if (sessions.some(s => s.status === 'in_progress')) counts.in_progress++
+        else counts.skipped++
+      }
       return `## Week of ${plan.weekStart} (${label(plan.id)})\n\n${activities.length} planned activities · ` +
         `${counts.completed} completed · ${counts.in_progress} in progress · ${counts.skipped} skipped · ${counts.planned} remaining`
     }
-    const selected = { ...plan, activities }
-    const statuses = activities.map(a => {
-      const s = linked.get(a.id)
-      return '- ' + label(a.id) + ' · ' + (s ? `${s.status.replace('_', ' ')} (${label(s.id)})` : 'planned')
+    const annotated = activities.map(a => {
+      const status = linked.get(a.id)?.map(s => `${s.status.replace('_', ' ')} (${s.id})`).join(', ') ?? 'planned'
+      return { ...a, notes: [status, a.notes].filter(Boolean).join(' · ') }
     })
-    return full([formatPlan(selected), ...statuses].join('\n'), selected, q)
+    return full(formatPlan({ ...plan, activities: annotated }), { ...plan, activities }, q)
   }).join('\n\n') || 'No matching plans.'
 }
 
@@ -111,7 +121,11 @@ export function getSessions(record: FitnessRecord, q: View) {
   if (q.detail === 'summary') return sessionSummary(sessions, date)
   return sessions.map(s => {
     const link = target(s)
-    let markdown = formatSession(link ? { ...s, plannedActivityId: undefined } : s)
+    const exercises = s.exercises?.map(e => {
+      if (!('replaces' in e) || typeof e.replaces !== 'string') return e
+      return { ...e, notes: ['replaces ' + e.replaces, e.notes].filter(Boolean).join(' · ') }
+    })
+    let markdown = formatSession({ ...s, exercises, plannedActivityId: link ? undefined : s.plannedActivityId })
     if (link) {
       const { id, weekStart, version } = link.plan
       markdown += '\n\nPlanned target\n' + formatPlan({ id, weekStart, version, activities: [link.activity] })
@@ -126,6 +140,7 @@ export function getMeasurements(record: FitnessRecord, q: View & { metric?: stri
   if (q.format === 'json') return JSON.stringify(rows)
   if (!rows.length) return 'No matching measurements.'
   if (q.detail === 'summary') {
+    rows.sort((a, b) => Date.parse(a.measuredAt) - Date.parse(b.measuredAt) || a.id.localeCompare(b.id))
     const groups = Map.groupBy(rows, m => JSON.stringify([m.metric, m.unit]))
     return Array.from(groups.values(), group => {
       const first = group[0]

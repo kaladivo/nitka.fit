@@ -116,6 +116,7 @@ test('swaps preserve the plan and all actual sets, including phone extensions', 
   const detailed = await call('getSessions', { id: 's1' })
   assert.match(detailed, /60 kg × 10\/9/)
   assert.match(detailed, /20 kg per hand/)
+  assert.match(detailed, /replaces Bench press/)
   assert.match(detailed, /3 × 8–12 reps/)
   assert.doesNotMatch(detailed, /unavailable/)
   assert.match(await call('getSessions', { detail: 'full' }), /"tempo": "slow"/)
@@ -186,6 +187,8 @@ test('measurements preserve repeated readings, units and extension data on corre
   const summary = await call('getMeasurements', { detail: 'summary', from: date, to: date })
   assert.match(summary, /75.35 → 75.2 kg · 2 readings/)
   assert.match(summary, /166 lb · 1 reading/)
+  await call('recordMeasurement', { ...reading, id: 'm4', measuredAt: date + 'T01:00:00+09:00', value: 76 })
+  assert.match(await call('getMeasurements', { detail: 'summary' }), /76 → 75.2 kg · 3 readings/)
 })
 
 test('invalid inputs and cross-record conflicts leave the record untouched', async () => {
