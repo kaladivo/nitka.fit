@@ -65,7 +65,7 @@ function LoginForm({ login, busy }: { login: (secret: string) => void; busy: boo
       <input id="password" name="password" type="password" autoComplete="current-password"
         autoCapitalize="none" autoCorrect="off" spellCheck={false} required readOnly={busy}
         style={{ font: '16px Inter', color: colors.ink, backgroundColor: colors.paper, minWidth: 0,
-          minHeight: 52, padding: '10px 12px', borderRadius: 9, border: '1px solid ' + colors.line }}
+          boxSizing: 'border-box', minHeight: 52, padding: '10px 12px', borderRadius: 9, border: '1px solid ' + colors.line }}
         onPaste={event => {
           const text = event.clipboardData.getData('text')
           if (!busy && /[\r\n]/.test(text)) {
@@ -130,7 +130,12 @@ export function Backup({ store, done }: { store: ProfileStore; done: () => void 
     const listener = AppState.addEventListener('change', state => {
       if (state !== 'active') setVisible(false)
     })
-    return () => listener?.remove()
+    const hide = () => setVisible(false)
+    if (Platform.OS === 'web') window.addEventListener('pagehide', hide)
+    return () => {
+      listener.remove()
+      if (Platform.OS === 'web') window.removeEventListener('pagehide', hide)
+    }
   }, [])
   async function save() {
     try {

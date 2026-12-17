@@ -20,39 +20,62 @@ type Screen = { kind: 'connections' | 'logout' } | { kind: 'backup'; fromLogout?
   | { kind: 'preview' | 'live'; activityId: string; sessionId?: string }
 
 type AccountState =
-  | { page: 'loading' | 'unavailable' | 'login' }
+  | { page: 'loading' | 'login' }
+  | { page: 'unavailable'; error: string }
   | { page: 'welcome'; error?: string }
   | { page: 'tracker'; store: ProfileStore }
 
 export default function App() {
   const [account, setAccount] = useState<AccountState>({ page: 'loading' })
+  const opening = useRef<AbortController | null>(null)
+  const [savingPassword, setSavingPassword] = useState(false)
   const [busy, setBusy] = useState(false)
   const [offlineError, setOfflineError] = useState(false)
   const [update, setUpdate] = useState<Update>()
   const store = 'store' in account ? account.store : undefined
 
   async function load(request?: ProfileRequest) {
+    if (opening.current) return
+    const controller = new AbortController()
+    opening.current = controller
     setBusy(true)
     try {
       const current = await open(request)
+      if (controller.signal.aborted) {
+        void current?.close()
+        return
+      }
       if (!current) {
+        if (request) throw new Error('Couldn’t open this account. Please try again.')
         setAccount({ page: isConsent() ? 'login' : 'welcome' })
         return
       }
       setAccount({ page: 'tracker', store: current })
-      if (request?.type === 'create') void offerPasswordSave(current)
+      if (request?.type === 'create') {
+        setSavingPassword(true)
+        void offerPasswordSave(current).finally(() => setSavingPassword(false))
+      }
     } catch (error) {
+      if (controller.signal.aborted) return
       if (request?.type === 'login') throw error
-      if (request) setAccount({ page: 'welcome', error: error instanceof Error ? error.message : 'Couldn’t create an account. Please try again.' })
-      else setAccount({ page: 'unavailable' })
+      const message = error instanceof Error && error.message || 'Couldn’t open this account. Please try again.'
+      setAccount({ page: request ? 'welcome' : 'unavailable', error: message })
     } finally {
-      setBusy(false)
+      if (!controller.signal.aborted) {
+        opening.current = null
+        setBusy(false)
+      }
     }
   }
 
   useEffect(() => {
     void load()
-    return startOffline(setUpdate, () => setOfflineError(true))
+    const stop = startOffline(setUpdate, () => setOfflineError(true))
+    return () => {
+      opening.current?.abort()
+      opening.current = null
+      stop?.()
+    }
   }, [])
 
   useEffect(() => {
@@ -68,8 +91,8 @@ export default function App() {
   }, [store])
 
   useEffect(() => {
-    if (account.page === 'welcome' && !busy && update) applyUpdate(update)
-  }, [account.page, busy, update])
+    if (account.page === 'welcome' && !account.error && !isConsent() && !busy && update) applyUpdate(update)
+  }, [account, busy, update])
 
   function content() {
     switch (account.page) {
@@ -77,15 +100,18 @@ export default function App() {
         return <Welcome busy={busy} error={account.error} create={() => load({ type: 'create' })}
           login={() => setAccount({ page: 'login' })} />
       case 'login':
-        return <Login submit={secret => load({ type: 'login', secret })} back={() => setAccount({ page: 'welcome' })} />
+        return <Login submit={secret => load({ type: 'login', secret })} back={() => {
+          if (isConsent()) closeConsent()
+          setAccount({ page: 'welcome' })
+        }} />
       case 'tracker':
-        return <Tracker key={account.store.accountId} store={account.store} update={update} />
+        return <Tracker key={account.store.accountId} store={account.store} update={savingPassword ? undefined : update} />
       default:
         return <View style={[styles.page, { alignItems: 'center', justifyContent: 'center' }]}>
           <Mark size={87} />
           {account.page === 'unavailable' ? <>
             <Text style={styles.heading}>Can’t open Nitka</Text>
-            <Text style={styles.body}>Make sure your browser allows storage. Keep your site data until you’ve backed up your recovery secret.</Text>
+            <Text style={styles.body}>{account.error} Keep your site data until you’ve backed up your recovery secret.</Text>
             <Action title="Try again" disabled={busy} onPress={() => load()} />
           </> : <Text style={styles.label}>Opening Nitka…</Text>}
         </View>
