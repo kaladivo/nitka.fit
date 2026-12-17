@@ -9,6 +9,7 @@ type Registration = EventTarget & {
 type Workers = EventTarget & {
   controller: Worker | null
   register(path: string, options: RegistrationOptions): Promise<Registration>
+  getRegistration(): Promise<Registration | undefined>
 }
 
 export type Update = Worker | 'reload'
@@ -31,8 +32,12 @@ export function watchUpdates(workers: Workers, page: EventTarget & { hidden: boo
     controller = workers.controller
   }, { signal })
 
-  workers.register('/sw.js', { updateViaCache: 'none' }).then(registration => {
+  workers.register('/sw.js', { updateViaCache: 'none' }).catch(() =>
+    workers.controller ? workers.getRegistration() : undefined
+  ).then(result => {
     if (signal.aborted) return
+    if (!result) return failed()
+    const registration = result
     function inspect() {
       if (registration.waiting && workers.controller) ready(registration.waiting)
     }

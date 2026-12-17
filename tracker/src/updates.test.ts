@@ -6,7 +6,7 @@ function worker() {
 }
 type Worker = ReturnType<typeof worker>
 
-async function monitor(controller: Worker | null, waiting: Worker | null = null) {
+async function monitor(controller: Worker | null, waiting: Worker | null = null, offline = false) {
   const page = Object.assign(new EventTarget(), { hidden: false })
   const browser = new EventTarget()
   const updates: Update[] = []
@@ -18,10 +18,16 @@ async function monitor(controller: Worker | null, waiting: Worker | null = null)
       if (++checks === 1) throw new Error('Offline')
     },
   })
-  const workers = Object.assign(new EventTarget(), { controller, register: async () => registration })
+  const workers = Object.assign(new EventTarget(), {
+    controller,
+    async register() {
+      if (offline) throw new Error('Offline')
+      return registration
+    },
+    getRegistration: async () => registration,
+  })
   const stop = watchUpdates(workers, page, browser, update => updates.push(update), () => { failures++ })
-  await Promise.resolve()
-  await Promise.resolve()
+  await new Promise(resolve => setTimeout(resolve, 0))
   return {
     registration, stop, updates, page, browser,
     get checks() { return checks },
@@ -33,6 +39,17 @@ async function monitor(controller: Worker | null, waiting: Worker | null = null)
     },
   }
 }
+
+test('an installed app can reopen offline and check again on reconnect', async () => {
+  const app = await monitor(worker(), null, true)
+  expect(app.failures).toBe(0)
+  app.browser.dispatchEvent(new Event('online'))
+  expect(app.checks).toBe(2)
+  app.stop()
+  const fresh = await monitor(null, null, true)
+  expect(fresh.failures).toBe(1)
+  fresh.stop()
+})
 
 test('first install makes no reload request, subsequent controller changes request one', async () => {
   const app = await monitor(null)
