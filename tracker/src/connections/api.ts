@@ -6,12 +6,12 @@ export const providers = {
   ChatGPT: {
     url: 'https://chatgpt.com/plugins',
     callback: chatGPTCallback,
-    steps: 'On ChatGPT web, open Plugins → + → Add custom MCP server. Name it Nitka and paste the server URL below.\n\nChoose OAuth with CIMD or Dynamic Client Registration (DCR). Leave the client ID and secret blank.\n\nReview the warning. If you agree, check “I understand and want to continue” and select Create as a plugin. Install it and ask @Nitka to show your week in a new chat.',
+    steps: 'On ChatGPT web, open Plugins → + → Add custom MCP server. Name it Nitka Fitness and paste the server URL below.\n\nChoose OAuth with CIMD or Dynamic Client Registration (DCR). Leave the client ID and secret blank.\n\nReview the warning. If you agree, check “I understand and want to continue” and select Create as a plugin. Install it and ask @Nitka Fitness to show your week in a new chat.',
   },
   Claude: {
     url: 'https://claude.ai/customize/connectors',
     callback: 'https://claude.ai/api/mcp/auth_callback',
-    steps: 'In Connectors, select Add custom connector. Paste the URL, choose OAuth and select automatic registration (DCR). Add Nitka and tap Connect.',
+    steps: 'In Connectors, select Add custom connector. Paste the URL, choose OAuth and select automatic registration. Add Nitka and tap Connect.',
   },
 }
 export type Assistant = keyof typeof providers

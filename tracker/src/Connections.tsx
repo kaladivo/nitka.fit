@@ -272,14 +272,14 @@ function LinkedPlugin() {
   }
   return <View style={{ gap: 10, paddingTop: 12 }}>
     <Text style={styles.strong}>Optional · Link the Nitka skill</Text>
-    <Text style={styles.detail}>Open your new Nitka connection in ChatGPT Plugins. Paste its browser URL or the plugin_asdk_app_… ID here. Your browser adds the ID to the ZIP locally. Never paste your recovery secret.</Text>
-    <Field label="ChatGPT plugin URL or ID" autoCapitalize="none" autoComplete="off" autoCorrect={false} spellCheck={false}
+    <Text style={styles.detail}>Keep your custom MCP connection active. Open it in ChatGPT Plugins. Paste its browser URL or the plugin_asdk_app_… ID here. Your browser adds the ID to the ZIP locally. Never paste your recovery secret.</Text>
+    <Field label="ChatGPT plugin URL or ID" placeholder="plugin_asdk_app_…" autoCapitalize="none" autoComplete="off" autoCorrect={false} spellCheck={false}
       value={input} editable={status !== 'busy'} onChangeText={value => { setInput(value); setStatus(undefined) }} />
     {!!input.trim() && !id && <Text accessibilityRole="alert" style={styles.hint}>Use the chatgpt.com/plugins URL with one plugin_asdk_app_… ID, or paste just the ID.</Text>}
     <Action title={status === 'busy' ? 'Preparing ZIP…' : 'Download linked plugin'} tone="outline" icon="download"
       disabled={!id || status === 'busy'} onPress={download} />
     {status === 'failed' && <Text accessibilityRole="alert" style={styles.hint}>Couldn’t prepare the ZIP. Check your connection and try again.</Text>}
-    {status === 'done' && <Text accessibilityLiveRegion="polite" style={styles.detail}>In ChatGPT Plugins, choose Add ZIP file and install nitka-linked-plugin.zip. Try @Nitka in a new chat.</Text>}
+    {status === 'done' && <Text accessibilityLiveRegion="polite" style={styles.detail}>In ChatGPT Plugins, choose Add ZIP file and install nitka-linked-plugin.zip. Choose @Nitka Coach in a new chat.</Text>}
   </View>
 }
 
