@@ -53,12 +53,13 @@ export function duration(seconds: number) {
   const minutes = Math.floor(seconds / 60)
   return [minutes && minutes + ' min', (seconds % 60 || !minutes) && seconds % 60 + ' s'].filter(Boolean).join(' ')
 }
+export const statuses = { completed: 'Completed', skipped: 'Skipped', in_progress: 'In progress' }
 export function actual(session: Session) {
-  const sets = session.exercises?.reduce((total, ex) => total + ex.sets.length, 0)
+  const sets = session.exercises?.reduce((total, ex) => total + ex.sets.filter(set => !set.isWarmup).length, 0)
   return [
     sets && sets + (sets === 1 ? ' set' : ' sets'),
     session.distanceKm !== undefined && session.distanceKm + ' km',
-    session.durationSeconds !== undefined && duration(session.durationSeconds),
+    session.status === 'completed' && session.durationSeconds !== undefined && duration(session.durationSeconds),
   ].filter(Boolean).join(' · ')
 }
 export function setText(set: LoggedSet) {
@@ -73,14 +74,28 @@ export function setText(set: LoggedSet) {
 export type Entry = { activity: Activity; session?: Session; date: string }
 export function entries(record: FitnessRecord): Entry[] {
   const activities = record.plans.flatMap(plan => plan.activities)
-  const planned = new Map(activities.map(a => [a.id, a]))
-  const linked = new Set(record.sessions.map(s => s.plannedActivityId))
-  const pending = activities.filter(a => !linked.has(a.id)).map(activity => ({ activity, date: activity.date }))
-  const logged = record.sessions.map(session => {
-    const plan = session.plannedActivityId && planned.get(session.plannedActivityId)
-    const date = session.startedAt?.slice(0, 10) || (plan && plan.date) || ymd()
-    const activity = plan || { activity: session.activity, date, id: session.id }
-    return { activity, session, date }
-  })
-  return [...pending, ...logged]
+  const linked = new Map<string | undefined, Session[]>()
+  const result: Entry[] = []
+  for (const session of record.sessions) {
+    const key = session.plannedActivityId
+    const group = linked.get(key) ?? []
+    group.push(session)
+    linked.set(key, group)
+  }
+  for (const activity of activities) {
+    const group = linked.get(activity.id)
+    if (!group) result.push({ activity, date: activity.date })
+    for (const session of group ?? []) {
+      const date = session.status === 'skipped' ? activity.date : session.startedAt?.slice(0, 10) ?? activity.date
+      result.push({ activity, session, date })
+    }
+    linked.delete(activity.id)
+  }
+  for (const group of linked.values()) {
+    for (const session of group) {
+      const date = session.startedAt?.slice(0, 10) ?? ymd()
+      result.push({ activity: { activity: session.activity, date, id: session.id }, session, date })
+    }
+  }
+  return result
 }

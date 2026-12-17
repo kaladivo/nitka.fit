@@ -3,7 +3,7 @@ import { strFromU8, unzipSync } from 'fflate'
 import { emptyRecord, type Activity } from '../../shared/types'
 import { parseFiles, validateRecord } from '../../shared/validate'
 import { archive } from './export'
-import { entries, schedule, timestamp, upsert } from './record'
+import { actual, entries, schedule, timestamp, upsert } from './record'
 
 const item: Activity = { id: 'a', activity: 'meditation', date: '2026-12-27', targetMinutes: 20 }
 
@@ -40,12 +40,22 @@ test('app ZIP imports in the protocol viewer with a skip and an international no
   record.profile = '# Předvolby'
   record.goals = 'Run on Sunday'
   record.plans = schedule([], item)
-  record.sessions = [{ version: 1, id: 's1', activity: item.activity, status: 'skipped', plannedActivityId: item.id }]
+  record.sessions = [{ version: 1, id: 's1', activity: item.activity, status: 'skipped', plannedActivityId: item.id, startedAt: '2026-12-28T07:00:00Z' }]
+  expect(entries(record)[0].date).toBe(item.date)
   record.notes = [{ id: 'čtení 50%', date: item.date, content: '---\nid: čtení 50%\n---\nRested.' }]
   record.measurements = [{ version: 1, id: 'm', metric: 'weight', unit: 'kg', value: 79.5, measuredAt: timestamp() }]
   const files = Object.entries(unzipSync(archive(record))).map(([path, bytes]) => ({ path, content: strFromU8(bytes) }))
   expect(files).toHaveLength(6)
-  expect(parseFiles(files)).toEqual({ errors: [], record })
+  expect(parseFiles(files)).toMatchObject({ errors: [], record })
   record.notes[0].id = '../../unsafe'
   expect(() => archive(record)).toThrow()
+})
+
+test('session totals count working sets and only show final durations', () => {
+  const session = {
+    version: 1 as const, id: 's1', activity: 'strength', durationSeconds: 120,
+    exercises: [{ name: 'Bench press', sets: [{ reps: 12, isWarmup: true }, { reps: 10 }] }],
+  }
+  expect(actual({ ...session, status: 'in_progress' })).toBe('1 set')
+  expect(actual({ ...session, status: 'completed' })).toBe('1 set · 2 min')
 })

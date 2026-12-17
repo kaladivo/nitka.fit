@@ -21,10 +21,10 @@ export function Restore({ back, restore }: {back: () => void; restore: (phrase: 
       setError('Couldn’t open this profile. Check the word order and spelling.')
     }
   }
-  return <Page title="Restore a profile" label="Recovery" onBack={back}>
+  return <Page title="Restore a profile" label="Recovery" onBack={busy ? undefined : back}>
     <Text style={styles.body}>This switches profiles on this device. Save your current recovery phrase in Settings first so you can switch back.</Text>
     <Field label="24-word recovery phrase" autoCorrect={false} autoComplete="off" autoCapitalize="none" spellCheck={false}
-      multiline value={phrase} onChangeText={setPhrase} style={{ minHeight: 160 }} />
+      multiline editable={!busy} value={phrase} onChangeText={setPhrase} style={{ minHeight: 160 }} />
     <Text style={styles.detail}>Enter your phrase only in the tracker. Your records will sync from the relays when online.</Text>
     {!!error && <Text style={styles.hint} accessibilityRole="alert">{error}</Text>}
     <Action title={busy ? 'Restoring…' : 'Restore profile'} onPress={submit} disabled={busy} />
@@ -56,6 +56,7 @@ export default function Settings({ store, record, connect, restore }: {
     <Text style={styles.detail}>The ZIP is unencrypted. Keep it private.</Text>
     {!!error && <Text style={styles.hint}>{error}</Text>}
     <Action title="Download ZIP" icon="download" onPress={() => {
+      setError('')
       try { download(record) } catch { setError('Unable to build the export. Wait for sync to finish and try again.') }
     }} />
   </Page>

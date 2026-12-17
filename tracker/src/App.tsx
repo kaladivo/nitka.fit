@@ -5,7 +5,7 @@ import { Action, colors, fonts, Icon, Mark, styles, Tap } from './ui'
 import { type Entry, entries, id, schedule, timestamp, upsert, ymd } from './record'
 import { closeConsent, isConsent, open, startOffline } from './platform'
 import Connections from './Connections'
-import Home from './Home'
+import Week from './Week'
 import Live from './Live'
 import Planner from './Planner'
 import Preview from './Preview'
@@ -137,7 +137,10 @@ function Tracker({ store, restore }: { store: ProfileStore; restore: (phrase: st
     }
     if (tab === 'Record') return <RecordBook record={record} entries={all} save={save} open={show} />
     if (tab === 'Settings') return <Settings store={store} record={record} connect={connect} restore={recover} />
-    return <Home record={record} entries={all} date={date} select={select} add={() => setScreen({kind: 'plan'})}
+    return <Week record={record} entries={all} date={date} select={select} add={value => {
+      select(value)
+      setScreen({kind: 'plan'})
+    }}
       open={item => show(item, item.session?.status === 'in_progress' ? 'live' : 'preview')} connect={connect} restore={recover} />
   }
 

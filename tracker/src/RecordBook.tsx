@@ -2,9 +2,13 @@ import { useState } from 'react'
 import { ScrollView, Text, View } from 'react-native'
 import { readNote } from '../../shared/note'
 import type { FitnessRecord, Measurement, Note } from '../../shared/types'
-import { actual, dateText, type Entry, id, nameOf, timestamp, upsert, ymd } from './record'
+import { actual, dateText, type Entry, id, nameOf, statuses, timestamp, upsert, ymd } from './record'
 import { Action, Field, Page, Row, styles } from './ui'
-import { statuses } from './Home'
+
+function noteTitle(item: Note) {
+  try { return readNote(item).body.slice(0, 76) || 'Note' }
+  catch { return item.content.slice(0, 76) || 'Note' }
+}
 
 type Editor = { kind: 'profile' | 'goals' } | { kind: 'notes'; item?: Note } | { kind: 'measurements'; item?: Measurement }
 
@@ -72,7 +76,7 @@ export default function RecordBook({ record, entries, save, open }: {
   if (editor) return <DocumentEditor editor={editor} close={close} record={record} save={save} />
 
   const history = entries.filter(item => item.session).sort((a,b) =>
-    (b.session?.startedAt ?? b.date).localeCompare(a.session?.startedAt ?? a.date))
+    b.date.localeCompare(a.date) || (b.session?.startedAt ?? '').localeCompare(a.session?.startedAt ?? ''))
   return <ScrollView contentContainerStyle={styles.page}>
     <Text style={styles.title} accessibilityRole="header">Record</Text>
     <View>
@@ -98,7 +102,7 @@ export default function RecordBook({ record, entries, save, open }: {
       <Text style={styles.label}>Notes</Text>
       <Row title="Add note" icon="plus" onPress={() => edit({kind: 'notes'})} />
       {[...record.notes].sort((a,b) => b.date.localeCompare(a.date)).map(item =>
-        <Row title={readNote(item).body.slice(0, 76) || 'Note'} key={item.id} detail={dateText(item.date)}
+        <Row title={noteTitle(item)} key={item.id} detail={dateText(item.date)}
           onPress={() => edit({kind: 'notes', item})} />)}
     </View>
   </ScrollView>

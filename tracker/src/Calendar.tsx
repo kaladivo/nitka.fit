@@ -17,13 +17,11 @@ function monthChange(date: string, delta: number) {
 export default function Calendar({ date, select, entries }: {
   date: string; select: (date: string) => void; entries: Entry[]
 }) {
-  const [month, setMonth] = useState(false)
-  const start = month ? monday(date.slice(0, 8) + '01') : monday(date)
+  const [cursor, setCursor] = useState(date)
+  const start = monday(cursor.slice(0, 8) + '01')
   const weeks = [start]
-  if (month) {
-    while (shift(weeks[weeks.length - 1], 7).slice(0, 7) === date.slice(0, 7)) {
-      weeks.push(shift(weeks[weeks.length - 1], 7))
-    }
+  while (shift(weeks[weeks.length - 1], 7).slice(0, 7) === cursor.slice(0, 7)) {
+    weeks.push(shift(weeks[weeks.length - 1], 7))
   }
   const today = ymd()
   const dates = new Map<string, Entry[]>()
@@ -35,14 +33,10 @@ export default function Calendar({ date, select, entries }: {
 
   return <View style={[styles.rule, { paddingBottom: 14, gap: 5 }]}>
     <View style={styles.spread}>
-      <Tap label={month ? 'Show week' : 'Show month'} onPress={() => setMonth(!month)}
-        style={{ ...styles.row, minHeight: 44, gap: 7 }}>
-        <Text style={styles.strong}>{dateText(date, { month: 'long', year: 'numeric' })}</Text>
-        <Icon name={month ? 'chevron-up' : 'chevron-down'} size={17} />
-      </Tap>
+      <Text style={styles.strong}>{dateText(cursor, { month: 'long', year: 'numeric' })}</Text>
       <View style={{ ...styles.row, gap: 0, marginRight: -8 }}>
-        {[ -1, 1 ].map(n => <Tap key={n} label={(n < 0 ? 'Previous ' : 'Next ') + (month ? 'month' : 'week')}
-          style={styles.touch} onPress={() => select(month ? monthChange(date, n) : shift(date, n * 7))}>
+        {[ -1, 1 ].map(n => <Tap key={n} label={n < 0 ? 'Previous month' : 'Next month'}
+          style={styles.touch} onPress={() => setCursor(monthChange(cursor, n))}>
           <Icon name={n < 0 ? 'chevron-left' : 'chevron-right'} size={21} />
         </Tap>)}
       </View>
@@ -56,7 +50,7 @@ export default function Calendar({ date, select, entries }: {
         const value = shift(week, i)
         const selected = date === value
         const group = dates.get(value) ?? []
-        const dim = month && value.slice(0,7) !== date.slice(0,7)
+        const dim = value.slice(0,7) !== cursor.slice(0,7)
         return <Tap key={value} onPress={() => select(value)} selected={selected}
           label={dateText(value) + (group.length ? ', ' + group.length + ' scheduled' : '')}
           style={{ ...styles.grow, alignItems: 'center', justifyContent: 'center', gap: 4,
