@@ -136,7 +136,7 @@ export function docs(files: Map<string, string>) {
     const title = names.get(file)!
     const html = file.endsWith('.json')
       ? `<h1>${title}</h1><pre>${escape(text)}</pre>`
-      : new Marked({ renderer }).parse(text, { async: false })
+      : new Marked().parse(text, { renderer, async: false })
     const nav = linkGroups.map(({label, entries}) => `
       <div><h2 class="mono">${label}</h2>
       ${entries.map(([path, name]) => `<a href="${route(path)}" ${path === file ? 'aria-current="page"' : ''}>${name}</a>`).join('')}
