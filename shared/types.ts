@@ -1,0 +1,91 @@
+export interface Exercise {
+  name: string
+  sets: number
+  reps: number | [number, number]
+  restSec?: number
+  rir?: number
+  superset?: string
+  notes?: string
+}
+export interface Activity {
+  id: string
+  date: string
+  activity: string
+  title?: string
+  notes?: string
+  targetMinutes?: number
+  targetKm?: number
+  exercises?: Exercise[]
+}
+export interface Plan {
+  version: 1
+  id: string
+  weekStart: string
+  title?: string
+  focus?: string
+  notes?: string
+  activities: Activity[]
+}
+export interface LoggedSet {
+  id?: string
+  reps: number
+  kg?: number
+  kgPerHand?: number
+  rir?: number
+  isWarmup?: boolean
+}
+export interface Session {
+  version: 1
+  id: string
+  plannedActivityId?: string
+  activity: string
+  status: 'in_progress' | 'completed' | 'skipped'
+  startedAt?: string
+  durationSeconds?: number
+  distanceKm?: number
+  avgHr?: number
+  rpe?: number
+  notes?: string
+  exercises?: { name: string; sets: LoggedSet[]; notes?: string }[]
+}
+export interface Measurement {
+  version: 1
+  id: string
+  measuredAt: string
+  metric: string
+  value: number
+  unit: string
+  notes?: string
+}
+export interface Note {
+  id: string
+  date: string
+  content: string
+}
+export interface FitnessRecord {
+  profile: string
+  goals: string
+  notes: Note[]
+  plans: Plan[]
+  sessions: Session[]
+  measurements: Measurement[]
+}
+export interface Connection {
+  id: string
+  name: string
+  createdAt: string
+  revokeKey: string
+}
+export interface ProfileStore {
+  snapshot(): FitnessRecord
+  subscribe(callback: () => void): () => void
+  save(record: FitnessRecord): Promise<void>
+  readonly phrase: string
+  readonly secret: string
+  readonly connections: Connection[]
+  setConnections(list: Connection[]): Promise<void>
+  close(): Promise<void>
+}
+export function emptyRecord(): FitnessRecord {
+  return { profile: '', goals: '', notes: [], plans: [], sessions: [], measurements: [] }
+}

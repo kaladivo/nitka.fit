@@ -5,3 +5,10 @@
 
 # Local training history and coaching notes
 /examples/personal/
+
+node_modules/
+dist/
+.expo/
+.vercel/
+*.tsbuildinfo
+.playwright-cli/
