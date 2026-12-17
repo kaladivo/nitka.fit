@@ -89,14 +89,7 @@ test('unauthorized calls challenge ChatGPT and HTTP clients without accessing a 
     const response = await post(JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params }), token)
     assert.equal(response.status, 401)
     assert.equal(response.headers.get('WWW-Authenticate'), challenge + (token ? ', error="invalid_token"' : ''))
-    const text = 'Connect Nitka to access your fitness record.'
-    assert.deepEqual(await response.json(), {
-      jsonrpc: '2.0', id,
-      result: {
-        isError: true, content: [{ type: 'text', text }],
-        _meta: { 'mcp/www_authenticate': [challenge + `, error="invalid_token", error_description="${text}"`] },
-      },
-    })
+    assert.deepEqual(await response.json(), { error: 'unauthorized' })
   }
   for (const body of [
     '{',
