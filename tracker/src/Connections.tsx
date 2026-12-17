@@ -3,6 +3,7 @@ import { Linking, ScrollView, Text, View } from 'react-native'
 import type { Connection, ProfileStore } from '../../shared/types'
 import { downloadPlugin } from './export'
 import { isConsent } from './platform'
+import SetupVideo from './SetupVideo'
 import { Action, colors, Field, fonts, Icon, Mark, Page, Row, styles, Tap } from './ui'
 import {
   checkStatus, decide, disconnect, getConsent, providers, service,
@@ -189,7 +190,8 @@ function Settings({ store, onClose }: Props) {
     {!!error && <Text accessibilityRole="alert" style={styles.hint}>{error}</Text>}
     <View style={{ gap: 8 }}>
       <Action title="Download ChatGPT plugin" icon="download" onPress={download} />
-      <Text style={styles.detail}>In ChatGPT on the web, choose Plugins → Add ZIP file and select nitka-plugin.zip. Sign in and approve access in the browser you use for Nitka.</Text>
+      <SetupVideo />
+      <Text style={styles.detail}>In ChatGPT on the web, choose Plugins → Add ZIP file and select nitka-plugin.zip. Install and connect the plugin, then choose Allow ChatGPT in the browser you use for Nitka.</Text>
       <Tap label="Open ChatGPT Plugins" onPress={() => launch('ChatGPT')} style={{ ...styles.row, minHeight: 44, gap: 8 }}>
         <Text style={styles.strong}>Open ChatGPT Plugins</Text>
         <Icon name="external-link" size={16} />
