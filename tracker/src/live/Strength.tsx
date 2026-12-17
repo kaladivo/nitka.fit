@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { Text, useWindowDimensions, View } from 'react-native'
 import { id, nameOf, setText } from '../record'
 import { Action, colors, Field, Icon, Mark, Page, Row, styles as s, Tap, useDesktop } from '../ui'
@@ -68,6 +68,17 @@ export default function Strength(controls: Controls & {
     <Text style={s.heading}>{nameOf(activity)}</Text>
     {exercises}
   </>
+  const marks = list.map(item => {
+    const active = item === step
+    const count = Math.min(item.sets, Math.floor(width))
+    const filled = Math.floor(item.done * count / item.sets)
+    return <Fragment key={item.slot}>
+      <View style={{ width: active ? 3 : 2, flexShrink: 1, height: active ? '100%' : '80%',
+        backgroundColor: active || item.done >= item.sets ? colors.accent : colors.muted }} />
+      {Array.from({ length: count }, (_, i) => <View key={i} style={{ width: 2, flexShrink: 1, height: '45%',
+        backgroundColor: i < filled ? colors.accent : colors.line }} />)}
+    </Fragment>
+  })
   if (!step) return <Frame controls={controls} sidebar={sidebar} action={list.length
     ? <Action title="Finish session" icon="check" onPress={finish} />
     : <Action title="Add exercise" icon="plus" onPress={add} />}>
@@ -75,7 +86,7 @@ export default function Strength(controls: Controls & {
       <Text accessibilityRole="header" style={[s.title, desktop && s.desktopTitle, s.grow]}>{list.length ? 'All sets logged' : nameOf(activity)}</Text>
       <Mark size={65} />
     </View>
-    {desktop && !!list.length && <Scale left="Complete" right={done + '/' + total + ' sets'} ratio={1} />}
+    {desktop && !!list.length && <Scale left="Complete" right={done + '/' + total + ' sets'} ratio={1}>{marks}</Scale>}
     {!desktop && list.length ? <>
       <Row title="Exercises" detail={done + ' of ' + total + ' sets complete'} onPress={openList} />
       <Action title="Add exercise" icon="plus" tone="outline" onPress={add} />
@@ -136,7 +147,7 @@ export default function Strength(controls: Controls & {
   return <Frame key={step.slot} controls={controls} sidebar={sidebar} action={action}>
     <View style={{ gap: 9 }}>
       <Scale compact={!desktop} ratio={done / total} left={step.superset ? 'Superset ' + step.superset + '  /  ' + label : label}
-        right={done + '/' + total + ' sets'} />
+        right={done + '/' + total + ' sets'}>{marks}</Scale>
       <View style={s.spread}>
         <Text accessibilityRole="header" style={[s.title, s.grow, desktop && s.desktopTitle, compact && { fontSize: 32, lineHeight: 34 }]}>{step.name}</Text>
         <Mark size={compact ? 42 : 60} />

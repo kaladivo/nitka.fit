@@ -74,7 +74,7 @@ export function Frame({ controls, children, action, sidebar, timer = false }: {
         <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={desktop || !timer} style={s.grow}
           contentContainerStyle={[{ flexGrow: 1, paddingVertical: compact ? 12 : 22, gap: compact ? 14 : 20 },
             !desktop && !timer && { paddingBottom: 28, gap: 12 },
-          desktop && { paddingVertical: 6, paddingHorizontal: 4, justifyContent: timer ? 'center' : 'flex-start', gap: compact ? 18 : 28 },
+            desktop && { paddingVertical: 6, paddingHorizontal: 4, justifyContent: timer ? 'center' : 'flex-start', gap: compact ? 18 : 28 },
             desktop && !sidebar && { width: '100%', maxWidth: 740, alignSelf: 'center' }]}>
           {children}
           {desktop && timer && <View style={{ width: 280, alignSelf: sidebar ? 'flex-start' : 'center' }}>{button}</View>}
@@ -97,13 +97,15 @@ export function Progress({ ratio }: { ratio: number }) {
   </View>
 }
 
-export function Scale({ ratio, left, right, compact = false }: { ratio: number; left: string; right: string; compact?: boolean }) {
+export function Scale({ ratio, left, right, compact = false, children }: {
+  ratio: number; left: string; right: string; compact?: boolean; children?: ReactNode
+}) {
   const index = Math.floor(Math.min(1, ratio) * 50)
   const scale = compact ? 0.5 : 1
   return <View style={{ gap: compact ? 5 : 8 }} accessibilityRole="progressbar" accessibilityLabel={left + ', ' + right}
-    accessibilityValue={{ min: 0, max: 100, now: Math.min(100, Math.round(ratio * 100)) }}>
+    aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round(ratio * 100))}>
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', height: 28 * scale }}>
-      {Array.from({ length: 51 }, (_, i) => <View key={i} style={{
+      {children ?? Array.from({ length: 51 }, (_, i) => <View key={i} style={{
         width: index === i ? 3 : 2, height: (i === index ? 28 : i % 5 ? 10 : 20) * scale,
         backgroundColor: i <= index ? colors.accent : i % 5 ? colors.line : colors.muted,
       }} />)}
