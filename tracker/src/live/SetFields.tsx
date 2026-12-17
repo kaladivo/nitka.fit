@@ -72,10 +72,44 @@ const table = StyleSheet.create({
   previous: { flex: 1.4, textAlign: 'center', fontSize: 13, lineHeight: 17, color: colors.muted, fontFamily: fonts.body },
 })
 
-export function SetTable({ step, session, previous, recent, pending, change, edit }: {
-  step: Step; session: LiveSession; previous: LoggedSet[]; recent: LoggedSet[]
-  pending: (index: number) => RowDraft; change: (index: number, patch: Partial<Draft>) => void
-  edit: (item: SetEntry) => void
+export interface SetRows {
+  step: Step
+  previous: LoggedSet[]
+  recent: LoggedSet[]
+  pending: (index: number) => RowDraft
+  change: (index: number, patch: Partial<Draft>) => void
+}
+
+export function SetColumns({ hand, previous, numbered }: { hand: boolean; previous: boolean; numbered?: boolean }) {
+  return <View style={[table.row, numbered && s.rule, { minHeight: numbered ? 28 : 22 }]}>
+    {numbered && <Text style={[table.label, { width: 40 }]}>Set</Text>}
+    {previous && <Text style={[table.label, { flex: 1.4 }]}>Prev</Text>}
+    <Text style={[table.label, s.grow, hand && { fontSize: 10, letterSpacing: 0 }]}>{hand ? 'kg/hand' : 'kg'}</Text>
+    <Text style={[table.label, s.grow]}>Reps</Text>
+    <Text style={[table.label, s.grow]}>RIR</Text>
+  </View>
+}
+
+export function Previous({ set, hand }: { set?: LoggedSet; hand: boolean }) {
+  const kg = set?.kgPerHand ?? set?.kg
+  const suffix = unit(set?.kgPerHand != null, hand)
+  return <Text style={table.previous}>{!set ? '–' : kg == null ? set.reps + ' reps'
+    : kg + ' × ' + set.reps + (suffix && '\n' + suffix)}</Text>
+}
+
+export function SetResult({ set, suffix }: { set: LoggedSet; suffix?: string }) {
+  return <>
+    <View style={s.grow}>
+      <Text style={[s.strong, table.number]}>{set.kgPerHand ?? set.kg ?? '–'}</Text>
+      {!!suffix && <Text style={[s.detail, { fontSize: 12, lineHeight: 15, textAlign: 'center' }]}>{suffix}</Text>}
+    </View>
+    <Text style={[s.strong, s.grow, table.number]}>{set.reps}</Text>
+    <Text style={[s.strong, s.grow, table.number]}>{set.rir ?? '–'}</Text>
+  </>
+}
+
+export function SetTable({ step, session, previous, recent, pending, change, edit }: SetRows & {
+  session: LiveSession; edit: (item: SetEntry) => void
 }) {
   const remaining = Math.max(1, step.sets - step.done)
   const showPrevious = previous.length > 0
@@ -87,14 +121,7 @@ export function SetTable({ step, session, previous, recent, pending, change, edi
     if (row instanceof HTMLElement) row.scrollIntoView({ block: 'nearest' })
   }, [step.logged.length])
 
-  function prior(index: number) {
-    if (!showPrevious) return null
-    const set = previous[index]
-    const kg = set?.kgPerHand ?? set?.kg
-    const suffix = unit(set?.kgPerHand != null, current.hand)
-    return <Text style={table.previous}>{!set ? '–' : kg == null ? set.reps + ' reps'
-      : kg + ' × ' + set.reps + (suffix && '\n' + suffix)}</Text>
-  }
+  const prior = (index: number) => showPrevious && <Previous set={previous[index]} hand={current.hand} />
   let number = 0
   const completed = step.logged.map(item => {
     const { set, exercise, index } = item
@@ -107,24 +134,13 @@ export function SetTable({ step, session, previous, recent, pending, change, edi
       <View style={table.row}>
         <View style={table.index}><Icon name="check" size={15} /><Text style={s.strong}>{label}</Text></View>
         {prior(recent.indexOf(set))}
-        <View style={s.grow}>
-          <Text style={[s.strong, table.number]}>{set.kgPerHand ?? set.kg ?? '–'}</Text>
-          {!!suffix && <Text style={[s.detail, { fontSize: 12, lineHeight: 15, textAlign: 'center' }]}>{suffix}</Text>}
-        </View>
-        <Text style={[s.strong, s.grow, table.number]}>{set.reps}</Text>
-        <Text style={[s.strong, s.grow, table.number]}>{set.rir ?? '–'}</Text>
+        <SetResult set={set} suffix={suffix} />
         <View style={{ position: 'absolute', right: -5 }}><Icon name="chevron-right" size={16} color={colors.muted} /></View>
       </View>
     </Tap>
   })
   return <View style={{ gap: 3 }}>
-    <View style={[table.row, s.rule, { minHeight: 28 }]}>
-      <Text style={[table.label, { width: 40 }]}>Set</Text>
-      {showPrevious && <Text style={[table.label, { flex: 1.4 }]}>Prev</Text>}
-      <Text style={[table.label, s.grow, current.hand && { fontSize: 10, letterSpacing: 0 }]}>{current.hand ? 'kg/hand' : 'kg'}</Text>
-      <Text style={[table.label, s.grow]}>Reps</Text>
-      <Text style={[table.label, s.grow]}>RIR</Text>
-    </View>
+    <SetColumns numbered previous={showPrevious} hand={current.hand} />
     {completed}
     {Array.from({ length: Math.min(limit, remaining) }, (_, i) => {
       const index = step.done + i

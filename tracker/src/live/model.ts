@@ -155,6 +155,22 @@ export function swap(session: LiveSession, step: Step, name: string) {
   return update(session, { exercises: [...session.exercises ?? [], replacement] }, { selected: selection(step) })
 }
 
+export function prescription(step: Step, rest = true) {
+  return [
+    (Array.isArray(step.reps) ? step.reps.join('–') : step.reps) + ' reps',
+    step.rir != null && step.rir + ' RIR',
+    rest && (step.restSec === 0 ? 'No rest' : clock(step.restSec ?? 90) + ' rest'),
+  ].filter(Boolean).join(' · ')
+}
+
+export function roundRest(list: Step[], step: Step) {
+  // Use the planned closer even when the lifter changes the order.
+  const last = step.superset && step.done < step.sets
+    ? list.findLast(item => item.superset === step.superset && item.sets > step.done)
+    : step
+  return last?.restSec ?? 90
+}
+
 export function logSet(session: LiveSession, list: Step[], step: Step, set: LoggedSet, now = Date.now()) {
   const exercises: Result[] = [...session.exercises ?? []]
   if (set.id && exercises.some(result => result.sets.some(logged => logged.id === set.id))) return session
@@ -167,7 +183,7 @@ export function logSet(session: LiveSession, list: Step[], step: Step, set: Logg
   }
   const inRound = step.superset && list.some(other => other.superset === step.superset && other.slot !== step.slot
     && other.done < other.sets && other.done <= step.done)
-  const rest = set.isWarmup || inRound ? 0 : step.restSec ?? 90
+  const rest = set.isWarmup || inRound ? 0 : roundRest(list, step)
   const restStart = seconds(session, now)
   const selected = set.isWarmup || (session.nitkaLive?.selected && nextStep(list, session)?.slot === step.slot)
     ? selectionAfterSet(list, step, set) : undefined

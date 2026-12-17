@@ -68,6 +68,21 @@ test('supersets alternate, resting at the end of each round', () => {
   expect(steps(plan, current).map(step => step.logged.map(item => item.exercise))).toEqual([[0, 2], [1, 3]])
 })
 
+test('superset rest follows the last planned movement of each round in any order', () => {
+  const plan = { ...activity, exercises: [
+    { ...bench, superset: 'A', sets: 3, restSec: 45 },
+    { ...bench, superset: 'A', name: 'Row', restSec: 0 },
+    { ...bench, superset: 'A', name: 'Fly', sets: 1, restSec: 90 },
+  ] }
+  let current: LiveSession = session
+  for (const [index, rest] of [[2, 0], [1, 0], [0, 90], [1, 0], [0, 0], [0, 45]]) {
+    const list = steps(plan, current)
+    const step = list[index]
+    current = logSet(selectStep(current, step), list, step, { reps: 8 }, start + 1000)
+    expect(current.nitkaLive?.restEnd).toBe(1 + rest)
+  }
+})
+
 test('long durations, decimal commas and invalid input', () => {
   expect(clock(3605)).toBe('1:00:05')
   expect(numeric('42,5')).toBe(42.5)
