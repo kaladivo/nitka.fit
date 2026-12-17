@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AppState, Platform, ScrollView, Text, useWindowDimensions, View } from 'react-native'
 import type { ProfileStore } from '../../shared/types'
+import { confirmSecret, offerPasswordSave, passwordManager } from './password'
 import { Action, colors, Field, fonts, Icon, Mark, Page, styles, Tap, useDesktop } from './ui'
 
 function Scale({ filled }: { filled: boolean }) {
@@ -75,6 +76,15 @@ export function Welcome({ create, login, busy, error }: {
   </Entry>
 }
 
+const inputStyle = {
+  font: '16px Inter', color: colors.ink, backgroundColor: colors.paper, minWidth: 0,
+  boxSizing: 'border-box', minHeight: 52, padding: '10px 12px', borderRadius: 9, border: '1px solid ' + colors.line,
+} as const
+const submitStyle = {
+  font: '600 17px Inter', color: colors.ink, border: 0, borderRadius: 13,
+  minHeight: 57, cursor: 'pointer', backgroundColor: colors.accent,
+}
+
 function LoginForm({ login, busy }: { login: (secret: string) => void; busy: boolean }) {
   const [secret, setSecret] = useState('')
   const title = busy ? 'Logging in…' : 'Log in'
@@ -96,8 +106,7 @@ function LoginForm({ login, busy }: { login: (secret: string) => void; busy: boo
       <Text style={styles.label}>Recovery secret</Text>
       <input id="password" name="password" type="password" autoComplete="current-password"
         autoCapitalize="none" autoCorrect="off" spellCheck={false} required readOnly={busy}
-        style={{ font: '16px Inter', color: colors.ink, backgroundColor: colors.paper, minWidth: 0,
-          boxSizing: 'border-box', minHeight: 52, padding: '10px 12px', borderRadius: 9, border: '1px solid ' + colors.line }}
+        style={inputStyle}
         onPaste={event => {
           const text = event.clipboardData.getData('text')
           if (!busy && /[\r\n]/.test(text)) {
@@ -108,8 +117,7 @@ function LoginForm({ login, busy }: { login: (secret: string) => void; busy: boo
         }} />
     </label>
     {hint}
-    <button type="submit" disabled={busy} style={{ font: '600 17px Inter', color: colors.ink, border: 0,
-      borderRadius: 13, minHeight: 57, cursor: 'pointer', backgroundColor: colors.accent, opacity: busy ? 0.45 : 1 }}>
+    <button type="submit" disabled={busy} style={{ ...submitStyle, opacity: busy ? 0.45 : 1 }}>
       {title}
     </button>
   </form>
@@ -141,21 +149,25 @@ export function Login({ submit, back }: { submit: (secret: string) => Promise<vo
   </Entry>
 }
 
-type PasswordConstructor = new (data: { id: string; password: string; name: string }) => Credential
-
-function passwordManager() {
-  if (Platform.OS !== 'web' || !window.isSecureContext || typeof navigator.credentials?.store !== 'function') return
-  return (window as Window & { PasswordCredential?: PasswordConstructor }).PasswordCredential
-}
-
-async function savePassword(store: ProfileStore) {
-  const Password = passwordManager()
-  if (!Password) return
-  await navigator.credentials.store(new Password({ id: store.accountId, name: 'Nitka', password: store.recoverySecret }))
-}
-
-export function offerPasswordSave(store: ProfileStore): Promise<void> {
-  return savePassword(store).catch(() => undefined)
+function SavePasswordForm({ store, submitted }: { store: ProfileStore; submitted: () => void }) {
+  return <form method="dialog" autoComplete="on" style={{ display: 'grid', gap: 12 }} onSubmit={event => {
+    event.preventDefault()
+    const password = event.currentTarget.elements.namedItem('password')
+    if (!(password instanceof HTMLInputElement)) return
+    if (!confirmSecret(password, store.recoverySecret)) return password.reportValidity()
+    submitted()
+    // Signal same-page submission to password managers without changing the URL.
+    window.history.replaceState(window.history.state, '')
+  }}>
+    <input name="username" type="text" autoComplete="username" readOnly hidden value={store.accountId} />
+    <label htmlFor="password" style={{ display: 'grid', gap: 6 }}>
+      <Text style={styles.label}>Confirm recovery secret</Text>
+      <input id="password" name="password" type="password" autoComplete="current-password" required
+        autoCapitalize="none" autoCorrect="off" spellCheck={false} style={inputStyle}
+        onInput={event => confirmSecret(event.currentTarget, store.recoverySecret)} />
+    </label>
+    <button type="submit" style={submitStyle}>Save to password manager</button>
+  </form>
 }
 
 export function AccessPage({ title, label, back, guidance, detail, children }: {
@@ -180,7 +192,9 @@ export function AccessPage({ title, label, back, guidance, detail, children }: {
 export function Backup({ store, done }: { store: ProfileStore; done: () => void }) {
   const [visible, setVisible] = useState(false)
   const [message, setMessage] = useState('')
-  const canSave = !!passwordManager()
+  const web = Platform.OS === 'web'
+  const [mode, setMode] = useState<'direct' | 'manual' | 'form' | 'requested'>(() => web ? passwordManager().mode : 'manual')
+  const site = web ? window.location.origin : 'https://app.nitka.fit'
   useEffect(() => {
     const listener = AppState.addEventListener('change', state => {
       if (state !== 'active') setVisible(false)
@@ -192,33 +206,43 @@ export function Backup({ store, done }: { store: ProfileStore; done: () => void 
       if (Platform.OS === 'web') window.removeEventListener('pagehide', hide)
     }
   }, [])
-  async function save() {
-    try {
-      await savePassword(store)
-      setMessage('Check your password manager for Nitka. If it’s missing, copy the secret and save it manually.')
-    } catch {
-      setMessage('Couldn’t open your password manager. Copy the secret and save it manually.')
-    }
+  function submitted() {
+    setVisible(false)
+    setMessage('')
+    setMode('requested')
   }
-  async function copy() {
+  async function save() {
+    submitted()
+    if (!await offerPasswordSave(store)) setMode('form')
+  }
+  async function copy(field: 'accountId' | 'recoverySecret') {
     try {
-      await navigator.clipboard.writeText(store.recoverySecret)
-      setMessage('Copied. Paste it into your password manager as your Nitka password.')
+      await navigator.clipboard.writeText(store[field])
+      setMessage(field === 'accountId' ? 'Account ID copied.' : 'Secret copied.')
     } catch {
-      setMessage('Can’t access the clipboard. Reveal the secret and select it to copy.')
+      setMessage(field === 'accountId' ? 'Select the account ID to copy it.' : 'Reveal the secret and select it to copy.')
     }
   }
   return <AccessPage title="Recovery secret" back={done}
     guidance={<Text style={styles.body}>Your recovery secret is your only way to log in on a new device. Nitka can’t reset it.</Text>}
     detail="Anyone with this secret can read and change your training record. Never share it, even with an assistant.">
     <View style={{ gap: 12 }}>
-      <Text style={styles.strong}>Keep it in your password manager.</Text>
-      {canSave && <Action title="Save to password manager" onPress={save} />}
-      {Platform.OS === 'web' && <Action title="Copy secret" icon="copy" tone={canSave ? 'outline' : 'accent'} onPress={copy} />}
+      <Text style={styles.strong} accessibilityLiveRegion="polite">
+        {mode === 'requested' ? 'Check your password manager for Nitka.' : 'Keep it in your password manager.'}
+      </Text>
+      {mode === 'direct' && <Action title="Save to password manager" onPress={save} />}
+      {mode === 'form' && <Text style={styles.detail}>Copy your secret and paste it below. Your browser may offer to save it when you confirm.</Text>}
+      {web && <Action title="Copy secret" icon="copy" tone="outline" onPress={() => copy('recoverySecret')} />}
+      {!!message && <Text style={styles.detail} accessibilityLiveRegion="polite">{message}</Text>}
+      {mode === 'form' && <SavePasswordForm store={store} submitted={submitted} />}
+      <Text selectable style={styles.detail}>
+        To save manually, add a login for {site}. Use your account ID as the username and your recovery secret as the password.
+      </Text>
+      <Text selectable style={{ ...styles.body, fontFamily: fonts.mono }}>{store.accountId}</Text>
+      {web && <Action title="Copy account ID" icon="copy" tone="outline" onPress={() => copy('accountId')} />}
       <Action title={visible ? 'Hide secret' : 'Reveal secret'} icon={visible ? 'eye-off' : 'eye'} tone="outline"
         onPress={() => setVisible(!visible)} />
       {visible && <Text selectable style={{ ...styles.body, fontFamily: fonts.mono }}>{store.recoverySecret}</Text>}
-      {!!message && <Text style={styles.detail} accessibilityLiveRegion="polite">{message}</Text>}
     </View>
   </AccessPage>
 }

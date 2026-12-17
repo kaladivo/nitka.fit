@@ -12,7 +12,8 @@ import Planner from './Planner'
 import Preview from './Preview'
 import RecordBook, { type Editor } from './RecordBook'
 import Settings, { Logout, type SettingsPage } from './Settings'
-import { Backup, Login, Welcome, offerPasswordSave } from './Account'
+import { Backup, Login, Welcome } from './Account'
+import { offerPasswordSave } from './password'
 
 const tabs = [['Plan', 'calendar'], ['Record', 'book-open'], ['Settings', 'settings']] as const
 type Tab = typeof tabs[number][0]
