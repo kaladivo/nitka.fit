@@ -3,6 +3,7 @@ import { type Context, Hono } from 'hono'
 import { getCookie, setCookie } from 'hono/cookie'
 import { cors } from 'hono/cors'
 import { z } from 'zod'
+import { chatGPTCallback, chatGPTPublicClientId } from '../shared/chatgpt.ts'
 import { assistants, verifyClient } from './cimd.ts'
 import { hash, issuer, randomKey, resource, scope, seal, type Vault } from './vault.ts'
 
@@ -87,6 +88,7 @@ function approvalId(c: Context) {
 }
 
 export function oauth(vault: Vault, drain: (id: string) => Promise<void>) {
+  vault.rememberPublicClient(chatGPTPublicClientId, chatGPTCallback)
   const app = new Hono()
   const approvals = new Pending<Approval>()
   const grants = new Pending<Grant>()

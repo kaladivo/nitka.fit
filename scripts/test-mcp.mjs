@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
+import { chatGPTCallback, chatGPTPublicClientId } from '../shared/chatgpt.ts'
 
 const issuer = 'https://mcp.nitka.fit'
 const origin = 'https://app.nitka.fit'
@@ -154,12 +155,15 @@ test('CIMD and DCR grants share a fitness record and disconnect independently', 
     }
   }
 
-  const callback = 'https://chatgpt.com/connector_platform_oauth_redirect'
-  const chatgpt = await connect('ChatGPT', callback, 'https://chatgpt.com/oauth/client.json')
-  const legacy = await connect('ChatGPT', callback)
+  const chatgpt = await connect('ChatGPT', chatGPTCallback, 'https://chatgpt.com/oauth/client.json')
+  const legacy = await connect('ChatGPT', chatGPTCallback)
+  const manual = await connect('ChatGPT', chatGPTCallback, chatGPTPublicClientId)
   const claude = await connect('Claude', 'https://claude.ai/api/mcp/auth_callback')
   cleanup.defer(() => claude.write(''))
   await chatgpt.write('Synthetic goal A')
+  assert(await manual.read() === 'Synthetic goal A')
+  await manual.disconnect()
+  await manual.checkRevoked()
   assert(await legacy.read() === 'Synthetic goal A')
   await legacy.disconnect()
   await legacy.checkRevoked()

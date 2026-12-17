@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Linking, ScrollView, Text, View } from 'react-native'
 import type { Connection, ProfileStore } from '../../shared/types'
+import { chatGPTPublicClientId } from '../../shared/chatgpt'
 import { AccessPage } from './Account'
 import { downloadPlugin } from './export'
 import { pluginId } from './connections/plugin'
@@ -223,7 +224,7 @@ function Settings({ store, onClose }: Props) {
               <Text selectable style={{ color: colors.ink, fontFamily: fonts.mono, fontSize: 14 }}>{service}/mcp</Text>
               <Copy text={service + '/mcp'} label="Copy server URL" />
               <Action icon="external-link" title={'Open ' + name} onPress={() => launch(name)} />
-              {name === 'ChatGPT' && <LinkedPlugin />}
+              {name === 'ChatGPT' && <ChatGPTOptions />}
             </View>}
           </View>)}
         </View>
@@ -237,6 +238,21 @@ function Settings({ store, onClose }: Props) {
       </View>
     </View>
   </Sheet>
+}
+
+function ChatGPTOptions() {
+  const [fallback, setFallback] = useState(false)
+  const [linked, setLinked] = useState(false)
+  return <>
+    <Row title="Can’t create the plugin?" expanded={fallback} onPress={() => setFallback(!fallback)} />
+    {fallback && <>
+      <Text style={styles.detail}>Choose User-Defined OAuth Client and paste this public client ID. Leave the client secret blank. If asked, use token authentication “none” and scope “fitness”.</Text>
+      <Text selectable style={{ ...styles.detail, fontFamily: fonts.mono }}>{chatGPTPublicClientId}</Text>
+      <Copy label="Copy client ID" text={chatGPTPublicClientId} />
+    </>}
+    <Row title="Link an existing connection" expanded={linked} onPress={() => setLinked(!linked)} />
+    {linked && <LinkedPlugin />}
+  </>
 }
 
 function LinkedPlugin() {

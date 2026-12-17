@@ -1,7 +1,8 @@
 import { z } from 'zod'
+import { chatGPTCallback } from '../shared/chatgpt.ts'
 
 export const assistants = [
-  { name: 'ChatGPT', id: 'https://chatgpt.com/oauth/client.json', callback: 'https://chatgpt.com/connector_platform_oauth_redirect' },
+  { name: 'ChatGPT', id: 'https://chatgpt.com/oauth/client.json', callback: chatGPTCallback },
   { name: 'Claude', id: 'https://claude.ai/oauth/mcp-oauth-client-metadata', callback: 'https://claude.ai/api/mcp/auth_callback' },
 ] as const
 

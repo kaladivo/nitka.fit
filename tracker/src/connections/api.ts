@@ -1,10 +1,11 @@
 import type { Connection, ProfileStore } from '../../../shared/types'
+import { chatGPTCallback } from '../../../shared/chatgpt'
 
 export const service = 'https://mcp.nitka.fit'
 export const providers = {
   ChatGPT: {
     url: 'https://chatgpt.com/plugins',
-    callback: 'https://chatgpt.com/connector_platform_oauth_redirect',
+    callback: chatGPTCallback,
     steps: 'On ChatGPT web, open Plugins → + → Add custom MCP server. Name it Nitka and paste the server URL below.\n\nChoose OAuth with CIMD or Dynamic Client Registration (DCR). Leave the client ID and secret blank.\n\nReview the warning. If you agree, check “I understand and want to continue” and select Create as a plugin. Install it and ask @Nitka to show your week in a new chat.',
   },
   Claude: {
