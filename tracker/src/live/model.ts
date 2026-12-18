@@ -115,10 +115,26 @@ export function selectStep(session: LiveSession, step: Step): LiveSession {
   return { ...session, nitkaLive: { ...session.nitkaLive, selected: selection(step) } }
 }
 
+export function exerciseGroups<T extends Exercise>(list: T[]) {
+  const groups: T[][] = []
+  const supersets = new Map<string, T[]>()
+  for (const item of list) {
+    const group = item.superset && supersets.get(item.superset)
+    if (group) group.push(item)
+    else {
+      const row = [item]
+      groups.push(row)
+      if (item.superset) supersets.set(item.superset, row)
+    }
+  }
+  return groups
+}
+
 function firstPending(list: Step[]) {
-  const first = list.find(step => step.done < step.sets)
-  if (!first?.superset) return first
-  return list.reduce((next, step) => step.superset === first.superset && step.done < step.sets && step.done < next.done ? step : next, first)
+  for (const group of exerciseGroups(list)) {
+    const pending = group.filter(step => step.done < step.sets)
+    if (pending.length) return pending.reduce((next, step) => step.done < next.done ? step : next)
+  }
 }
 
 function rotate(list: Step[], step: Step) {
@@ -200,6 +216,7 @@ export function editSet(activity: Activity, session: LiveSession, item: { exerci
     sets[item.index] = { ...other, ...values }
   } else sets.splice(item.index, 1)
   exercises[item.exercise] = { ...exercise, sets }
+  if (session.status === 'completed') return { ...session, exercises }
   const removedLast = !values && item.exercise === exercises.length - 1 && item.index === sets.length
   const next = update(session, { exercises }, removedLast ? { restEnd: 0 } : {})
   const selected = next.nitkaLive?.selected

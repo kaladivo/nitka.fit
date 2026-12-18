@@ -1,9 +1,28 @@
 import { useState } from 'react'
 import { Text, View } from 'react-native'
-import type { Session } from '../../shared/types'
+import type { Exercise, Session } from '../../shared/types'
 import { ExerciseLink } from './exercises/Details'
-import { actual, dateText, nameOf, setText, statuses, type Entry } from './record'
+import { ExerciseGroup } from './ExerciseGroup'
+import { clock, exerciseGroups, type SetEntry } from './live/model'
+import { LoggedExercises } from './live/SetEditor'
+import { actual, dateText, nameOf, statuses, type Entry } from './record'
 import { Action, Mark, Page, Row, styles, useDesktop } from './ui'
+
+function Prescription({ exercise, showRest }: { exercise: Exercise; showRest: boolean }) {
+  const { name, sets, reps, rir, restSec, notes } = exercise
+  const details = [
+    showRest && restSec !== undefined && (restSec ? clock(restSec) + ' rest' : 'No rest'),
+    rir !== undefined && rir + ' RIR',
+  ].filter(Boolean).join(' · ')
+  return <View style={{ gap: 3 }}>
+    <View style={styles.spread}>
+      <ExerciseLink name={name}><Text style={[styles.strong, { flexShrink: 1 }]}>{name}</Text></ExerciseLink>
+      <Text style={styles.strong}>{sets} × {Array.isArray(reps) ? reps.join('–') : reps} reps</Text>
+    </View>
+    {!!details && <Text style={styles.detail}>{details}</Text>}
+    {!!notes && <Text style={styles.detail}>{notes}</Text>}
+  </View>
+}
 
 function Plan({ activity, date, session }: Entry) {
   const { targetKm, targetMinutes, exercises, notes } = activity
@@ -17,26 +36,21 @@ function Plan({ activity, date, session }: Entry) {
       <Text style={styles.strong}>{targetKm ? 'km' : 'min'}</Text>
       {!!targetKm && !!targetMinutes && <Text style={styles.body}>in {targetMinutes} min</Text>}
     </View>}
-    {exercises?.map((e, i) => {
-      const details = [
-        e.restSec !== undefined && e.restSec + ' s rest',
-        e.rir !== undefined && e.rir + ' RIR',
-        e.superset && 'Superset ' + e.superset,
-      ].filter(Boolean).join(' · ')
-      return <View key={i} style={[styles.rule, { paddingBottom: 14, gap: 5 }]}>
-        <View style={styles.spread}>
-          <ExerciseLink name={e.name}><Text style={[styles.strong, { flexShrink: 1 }]}>{e.name}</Text></ExerciseLink>
-          <Text style={styles.strong}>{e.sets} × {Array.isArray(e.reps) ? e.reps.join('–') : e.reps} reps</Text>
-        </View>
-        {!!details && <Text style={styles.detail}>{details}</Text>}
-        {!!e.notes && <Text style={styles.detail}>{e.notes}</Text>}
+    {exerciseGroups(exercises ?? []).map((group, i) => {
+      if (group.length === 1) return <View key={i} style={[styles.rule, { paddingBottom: 14 }]}>
+        <Prescription exercise={group[0]} showRest />
       </View>
+      return <ExerciseGroup key={i} exercises={group}>
+        {(exercise, showRest) => <View style={{ paddingBottom: 7 }}>
+          <Prescription exercise={exercise} showRest={showRest} />
+        </View>}
+      </ExerciseGroup>
     })}
     {!!notes && <Text style={styles.body}>{notes}</Text>}
   </View>
 }
 
-function Result({ session }: {session: Session}) {
+function Result({ session, edit }: { session: Session; edit: (item: SetEntry) => void }) {
   return <View style={{gap: 10}}>
     <View style={styles.spread}>
       <View style={styles.grow}>
@@ -47,18 +61,13 @@ function Result({ session }: {session: Session}) {
     </View>
     {session.avgHr !== undefined && <Text style={styles.body}>{session.avgHr} bpm average</Text>}
     {session.rpe !== undefined && <Text style={styles.body}>Effort {session.rpe}/10</Text>}
-    {session.exercises?.map((e, i) => <View key={i} style={[styles.rule, { gap: 4, paddingVertical: 7 }]}>
-      <View style={styles.row}>
-        <ExerciseLink name={e.name}><Text style={[styles.strong, { flexShrink: 1 }]}>{e.name}</Text></ExerciseLink>
-      </View>
-      {e.sets.map((set, j) => <Text style={styles.body} key={j}>{setText(set)}</Text>)}
-      {!!e.notes && <Text style={styles.detail}>{e.notes}</Text>}
-    </View>)}
+    <LoggedExercises session={session} edit={edit} />
     {!!session.notes && <Text style={styles.body}>{session.notes}</Text>}
   </View>
 }
 
-export default function Preview({ entry, onBack, start, edit, skip, undo }: {
+export default function Preview({ entry, onBack, start, edit, editSet, skip, undo }: {
+  editSet: (item: SetEntry) => void
   entry: Entry; onBack: () => void; start: () => void; edit: () => void; skip: () => void; undo: () => void
 }) {
   const { activity, session, date } = entry
@@ -79,7 +88,7 @@ export default function Preview({ entry, onBack, start, edit, skip, undo }: {
     activity.targetKm || activity.targetMinutes || activity.exercises?.length || activity.notes || activity.date !== date
   )
   const split = desktop && hasPlan
-  const result = session && <Result session={session} />
+  const result = session && <Result session={session} edit={editSet} />
   const plan = hasPlan && <Plan {...entry} />
   return <Page title={nameOf(activity)} onBack={onBack} label={dateText(date)} desktopWidth={split ? 1080 : 740}
     footer={split && !session ? undefined : footer}>

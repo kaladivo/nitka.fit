@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Text, View } from 'react-native'
 import type { Session } from '../../shared/types'
-import { nameOf, setText, target } from './record'
+import { nameOf, target } from './record'
 import { Action, Field, Page, styles as s, useDesktop } from './ui'
 import { CancelSession, type Controls } from './live/Frame'
 import { isMeditation } from './live/bell'
 import { clock, isStrength, numeric, running, seconds, steps, toggleTimer, update } from './live/model'
+import { LoggedExercises } from './live/SetEditor'
 import Strength, { type StrengthPage } from './live/Strength'
 import Timer from './live/Timer'
 
@@ -96,10 +97,7 @@ function Review({ controls, finishing, distance, quiet, back }: {
     {!quiet && <Field label="Effort (0–10)" keyboardType="decimal-pad" value={rpe} onChangeText={setRpe} placeholder="Optional" />}
     <Field label="Session notes" multiline value={notes} onChangeText={setNotes} placeholder="Optional" />
   </>
-  const logged = session.exercises?.map((result, i) => result.sets.length > 0 && <View key={i} style={{ gap: 5 }}>
-    <Text style={s.strong}>{result.name}</Text>
-    {result.sets.map((set, j) => <Text style={s.detail} key={j}>{setText(set)}</Text>)}
-  </View>)
+  const logged = <LoggedExercises session={session} edit={controls.edit} />
   const actions = <>
     {!!error && <Text accessibilityRole="alert" style={s.hint}>{error}</Text>}
     <Action title={finishing ? 'Complete session' : 'Save readings'} icon="check" onPress={submit} />

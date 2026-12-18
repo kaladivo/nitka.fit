@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import type { Activity, Session } from '../../../shared/types'
-import { clock, editSet, isStrength, logSet, nextStep, numeric, previousSets, seconds, selectStep, steps, swap, toggleTimer, update, type LiveSession } from './model'
+import { clock, editSet, exerciseGroups, isStrength, logSet, nextStep, numeric, previousSets, seconds, selectStep, steps, swap, toggleTimer, update, type LiveSession } from './model'
 
 const start = Date.parse('2026-01-01T10:00:00Z')
 const session: Session = {
@@ -66,6 +66,18 @@ test('supersets alternate, resting at the end of each round', () => {
   }
   expect(nextStep(steps(plan, current))).toBeUndefined()
   expect(steps(plan, current).map(step => step.logged.map(item => item.exercise))).toEqual([[0, 2], [1, 3]])
+})
+
+test('a separated superset stays in one list row and finishes before the next exercise', () => {
+  const pair = [{ ...bench, superset: 'A', sets: 1 }, { ...bench, name: 'Row', superset: 'A' }]
+  const plan = { ...activity, exercises: [pair[0], bench, pair[1], bench] }
+  expect(exerciseGroups(plan.exercises)).toEqual([pair, [bench], [bench]])
+  let current = session
+  for (const index of [0, 2, 2, 1]) {
+    const list = steps(plan, current)
+    expect(nextStep(list, current)).toBe(list[index])
+    current = logSet(current, list, list[index], { reps: 10 })
+  }
 })
 
 test('superset rest follows the last planned movement of each round in any order', () => {
@@ -266,4 +278,15 @@ test('demoting and promoting a set refreshes an extra selection', () => {
   expect(nextStep(steps(circuit, demoted), demoted)?.name).toBe('Press')
   const promoted = editSet(circuit, demoted, item, { reps: 9 })
   expect(nextStep(steps(circuit, promoted), promoted)?.name).toBe('Curl')
+})
+
+test('correcting a finished set preserves session time, identity and unrelated data', () => {
+  const logged = { id: 'set-1', kg: 55, reps: 10, rir: 2, tempo: 'slow' }
+  const other = { kg: 60, reps: 8 }
+  const completed: Session = { ...session, status: 'completed', durationSeconds: 240,
+    exercises: [{ name: bench.name, sets: [logged, other] }] }
+  const corrected = editSet(activity, completed, { exercise: 0, index: 0 }, { kgPerHand: 25, reps: 9 })
+  const updated = { id: 'set-1', kgPerHand: 25, reps: 9, tempo: 'slow' }
+  expect(corrected).toEqual({ ...completed, exercises: [{ name: bench.name, sets: [updated, other] }] })
+  expect(completed.exercises?.[0].sets[0]).toBe(logged)
 })

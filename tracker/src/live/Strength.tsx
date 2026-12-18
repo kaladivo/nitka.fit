@@ -1,20 +1,21 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { Text, useWindowDimensions, View } from 'react-native'
+import { ExerciseGroup } from '../ExerciseGroup'
 import { id, nameOf, setText } from '../record'
 import { Action, colors, Field, Icon, Mark, Page, Row, styles as s, Tap, useDesktop } from '../ui'
 import { ExerciseField } from '../exercises/Search'
 import { ExerciseLink } from '../exercises/Details'
 import { Frame, Progress, Scale, sidebarPadding, type Controls } from './Frame'
-import { clock, editSet, logSet, nextStep, numeric, prescription, previousSets, selectStep, setsFor, steps, swap, update, type SetEntry, type Step } from './model'
+import { clock, exerciseGroups, logSet, nextStep, numeric, prescription, previousSets, running, selectStep, setsFor, steps, swap, update, type SetEntry, type Step } from './model'
 import { Superset } from './Superset'
-import { draft, readSet, SetInputs, SetOptions, SetTable, type Draft } from './SetFields'
+import { draft, readSet, SetOptions, SetTable, type Draft, type SetRows } from './SetFields'
 
-export type StrengthPage = 'list' | { swap: string } | 'add' | { exercise: number; index: number; id?: string }
+export type StrengthPage = 'list' | { swap: string } | 'add'
 
 export default function Strength(controls: Controls & {
   page?: StrengthPage; open: (page: StrengthPage) => void; log: () => void
 }) {
-  const { activity, record, session, save, finish } = controls
+  const { activity, record, session, save, finish, edit } = controls
   const { page, open: setPage, back, log } = controls
   const desktop = useDesktop()
   const { width, height } = useWindowDimensions()
@@ -33,44 +34,47 @@ export default function Strength(controls: Controls & {
   const total = list.reduce((sum, ex) => sum + ex.sets, 0)
   const done = list.reduce((sum, ex) => sum + Math.min(ex.done, ex.sets), 0)
 
-  function edit(item: SetEntry) {
-    setPage({ exercise: item.exercise, index: item.index, id: item.set.id })
-  }
-
   function history(items: SetEntry[]) {
     return items.map(item => <Row key={item.set.id ?? item.exercise + '-' + item.index}
       title={session.exercises![item.exercise].name} detail={setText(item.set)} onPress={() => edit(item)} />)
   }
 
-  if (typeof page === 'object' && 'swap' in page) {
+  if (typeof page === 'object') {
     const target = list.find(item => item.slot === page.swap)
     if (!target) return <Page title="Exercise changed" onBack={back}>
       <Text style={s.body}>Choose another exercise to swap.</Text>
     </Page>
     return <ChangeExercise controls={controls} step={target} back={back} done={log} />
   }
-  if (typeof page === 'object') {
-    const set = session.exercises?.[page.exercise]?.sets[page.index]
-    if (!set || set.id !== page.id) return <Page title="Set changed" onBack={back}>
-      <Text style={s.body}>Open the updated log to edit this set.</Text>
-    </Page>
-    return <EditSet controls={controls} item={{ ...page, set }} back={back} done={log} />
-  }
   if (page === 'add') return <ChangeExercise controls={controls} back={back} done={log} />
   const add = () => setPage('add')
+  function select(item: Step) {
+    save(selectStep(session, item))
+    if (page === 'list') back()
+  }
   const exercises = (desktop || page === 'list') && <>
-    {!!list.length && <View>{list.map((item, index) => {
-      const current = item.slot === step?.slot
-      return <Fragment key={item.slot}>
-        {!!item.superset && item.superset !== list[index - 1]?.superset &&
-          <Text style={[s.label, { marginTop: 12 }]}>Superset {item.superset}</Text>}
-        <View>
-          {current && <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, width: 3,
-            left: -(desktop ? sidebarPadding : s.page.paddingHorizontal), backgroundColor: colors.accent }} />}
-          <Row selected={current} completed={item.done >= item.sets} title={item.name} trailing={item.done + '/' + item.sets}
-            detail={prescription(item, !item.superset)} onPress={() => { save(selectStep(session, item)); if (page === 'list') back() }} />
-        </View>
-      </Fragment>
+    {!!list.length && <View>{exerciseGroups(list).map(group => {
+      const first = group[0]
+      if (group.length === 1) return <View key={first.slot}>
+        {first === step && <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, width: 3,
+          left: -(desktop ? sidebarPadding : s.page.paddingHorizontal), backgroundColor: colors.accent }} />}
+        <Row selected={first === step} completed={first.done >= first.sets} title={first.name} trailing={first.done + '/' + first.sets}
+          detail={prescription(first)} onPress={() => select(first)} />
+      </View>
+      return <ExerciseGroup key={first.slot} exercises={group} active={step} interactive>
+        {(item, showRest) => {
+          const complete = item.done >= item.sets
+          return <Tap label={item.name + ', ' + item.done + ' of ' + item.sets + ' sets'} selected={item === step}
+            style={{ ...s.spread, minHeight: 44, paddingVertical: 7, paddingRight: 30 }} onPress={() => select(item)}>
+            <View style={s.grow}>
+              <Text style={[s.strong, complete && item !== step && { color: colors.muted }]}>{item.name}</Text>
+              <Text style={s.detail}>{prescription(item, showRest)}</Text>
+            </View>
+            {complete && <Icon name="check-circle" size={17} />}
+            <Text style={s.label}>{item.done}/{item.sets}</Text>
+          </Tap>
+        }}
+      </ExerciseGroup>
     })}</View>}
     {(!!list.length || !desktop) && <Action title="Add exercise" tone="outline" icon="plus" onPress={add} />}
     {!!activity.notes && <Text style={s.body}>{activity.notes}</Text>}
@@ -130,10 +134,18 @@ export default function Strength(controls: Controls & {
     return { step, previous, recent, pending, change, draftKey: key(step.done), current }
   })
   const fields = rows.find(row => row.step === step)!
-  const { current, draftKey } = fields
+  const { current } = fields
   const grouped = rows.length > 1
   const openSwap = (item: Step) => setPage({ swap: item.slot })
-  const values = readSet(current)
+  function submit(row: SetRows) {
+    const values = readSet(row.current)
+    if (!values || !running(session)) return
+    const remaining = { ...drafts }
+    delete remaining[row.draftKey]
+    setDrafts(remaining)
+    const source = row.step === step ? session : selectStep(session, row.step)
+    save(logSet(source, list, row.step, { ...values, id: id() }))
+  }
   const exerciseList = !desktop && <Tap label="Exercises" onPress={openList} style={{ ...s.row, gap: 6, minHeight: 44 }}>
     <Icon name="list" size={16} />
     <Text style={[s.strong, { fontSize: 15 }]}>Exercises</Text>
@@ -160,22 +172,16 @@ export default function Strength(controls: Controls & {
         </View>
       </View>
     </View>}
-    <Action title={grouped ? logLabel + ' · ' + step.name : logLabel} icon="check" disabled={!values}
-      onPress={() => {
-        if (!values) return
-        const remaining = { ...drafts }
-        delete remaining[draftKey]
-        setDrafts(remaining)
-        save(logSet(session, list, step, { ...values, id: id() }))
-      }} />
+    {grouped && <SetOptions value={current} change={patch => fields.change(step.done, patch)} />}
+    <Action title={grouped ? logLabel + ' · ' + step.name : logLabel} icon="check" disabled={!readSet(current)}
+      onPress={() => submit(fields)} />
   </View>
 
-  const progress = <Scale action={exerciseList} ratio={done / total} left={grouped ? desktop ? 'Superset ' + step.superset : undefined : label}
+  const progress = <Scale action={exerciseList} ratio={done / total} left={grouped ? undefined : label}
     right={done + '/' + total + ' sets'}>{marks}</Scale>
   if (grouped) return <Frame key={'superset:' + step.superset} controls={controls} sidebar={sidebar} action={action}>
     {progress}
-    <Superset rows={rows} fields={fields} session={session} edit={edit} swap={openSwap}
-      select={item => save(selectStep(session, item))} />
+    <Superset rows={rows} active={step} session={session} edit={edit} swap={openSwap} select={select} log={submit} />
   </Frame>
 
   return <Frame key={step.slot} controls={controls} sidebar={sidebar} action={action}>
@@ -199,26 +205,6 @@ export default function Strength(controls: Controls & {
     </View>
     <SetTable {...fields} session={session} edit={edit} />
   </Frame>
-}
-
-function EditSet({ controls, item, back, done }: { controls: Controls; item: SetEntry; back: () => void; done: () => void }) {
-  const { session, save } = controls
-  const [value, setValue] = useState(() => draft(item.set))
-  const change = (patch: Partial<Draft>) => setValue({ ...value, ...patch })
-  const values = readSet(value)
-  const [confirm, setConfirm] = useState(false)
-  function submit(remove: boolean) {
-    if (!remove && !values) return
-    save(editSet(controls.activity, session, item, remove ? undefined : values))
-    done()
-  }
-  return <Page title={session.exercises![item.exercise].name} label="Edit set" onBack={back}
-    footer={<Action title="Save set" icon="check" onPress={() => submit(false)} disabled={!values} />}>
-    <View style={s.row}><SetInputs value={value} change={change} /></View>
-    <SetOptions value={value} change={change} />
-    <Action title={confirm ? 'Confirm removal' : 'Remove set'} icon="trash-2" tone="outline"
-      onPress={() => confirm ? submit(true) : setConfirm(true)} />
-  </Page>
 }
 
 function ChangeExercise({ controls, step, back, done }: {
