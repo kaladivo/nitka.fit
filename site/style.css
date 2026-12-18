@@ -41,7 +41,7 @@ header nav, footer {font-size: .91rem; font-weight: 500}
 header nav {height: 84px; border-bottom: 1px solid var(--rule); gap: min(5vw, 72px)}
 .brand {font-size: 1.48rem; font-weight: 650; letter-spacing: -.04em; gap: .45em; margin-right: auto}
 .links {gap: clamp(24px, 3.6vw, 60px); color: var(--muted)}
-.links .short {display: none}
+.menu-toggle, #main-menu {display: none}
 .open, .inline, .source a {gap: .4em}
 .open svg, .source svg {width: 16px; height: 16px}
 .links a:hover, [aria-current=page], footer a:hover {color: var(--ink)}
@@ -137,12 +137,47 @@ td {color: var(--muted)}
   .reference aside {border-right: none; padding-right: 0}
 }
 @media(max-width: 820px) {
-  header nav {flex-wrap: wrap; gap: 6px; padding-top: 12px; height: auto}
-  .links a, .open {display: flex; align-items: center; min-height: 44px}
-  .links {order: 3; width: 100%; justify-content: space-between; gap: 6px}
-  .links [aria-current=page] {text-decoration: none; box-shadow: inset 0 -2px}
+  header nav {--bar: 68px; height: var(--bar); gap: 14px}
+  .links {display: none}
   .brand {font-size: 1.31rem}
   .brand img {width: 28px; height: 28px}
+  .open {min-height: 44px}
+  .menu-toggle {
+    display: grid; place-items: center; flex: none; width: 44px; height: 44px;
+    background: var(--surface); border: 1px solid var(--rule); border-radius: 6px;
+  }
+  .menu-toggle::before, .menu-toggle::after {
+    content: ""; grid-area: 1/1; width: 20px; height: 2px; background: currentColor;
+    transform: translateY(-4px); transition: transform .18s;
+  }
+  .menu-toggle::after {transform: translateY(4px)}
+  .menu-toggle:has(+ :popover-open)::before {transform: rotate(45deg)}
+  .menu-toggle:has(+ :popover-open)::after {transform: rotate(-45deg)}
+  #main-menu:popover-open {
+    display: block; position: absolute; inset: var(--bar) 0 auto; margin: 0;
+    width: 100%; height: calc(100dvh - var(--bar)); padding: 0; border: 0;
+    background: #0007; color: var(--ink); overscroll-behavior: contain;
+  }
+  .menu-panel {
+    padding: 4px 5% 16px; background: var(--paper);
+    border-bottom: 1px solid var(--rule); box-shadow: 0 16px 28px #0005;
+  }
+  #main-menu a {
+    display: flex; align-items: center; justify-content: space-between;
+    min-height: clamp(44px, 17dvh, 56px); font-size: 1.125rem; letter-spacing: -.02em;
+  }
+  #main-menu a + a {border-top: 1px solid var(--rule)}
+  #main-menu a::after {
+    content: ""; width: 8px; height: 8px; margin-right: 6px;
+    border: solid var(--quiet); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg);
+  }
+  #main-menu a[aria-current=page]::after {border: 0; border-radius: 50%; background: var(--signal)}
+  #main-menu a:is(:hover, [aria-current=page]) {color: var(--signal)}
+  @supports not selector(:popover-open) {
+    header nav {flex-wrap: wrap; height: auto; padding-block: 12px}
+    .menu-toggle {display: none}
+    .links {display: flex; order: 1; width: 100%; flex-wrap: wrap; gap: 12px 20px}
+  }
 }
 @media(max-width: 760px) {
   .hero {grid-template-columns: 1fr; gap: 28px; padding: 44px 0 24px}
@@ -164,12 +199,11 @@ td {color: var(--muted)}
   .kinds a:nth-child(even) {border-left: 1px solid var(--rule); padding: 0 0 0 12px}
   article pre, .raw {font-size: .81rem; padding: 14px}
 }
-@media(max-width: 460px) {
-  .links .full {display: none}
-  .links .short {display: inline}
+@media(max-width: 360px) {
+  .brand .mono {display: none}
 }
 @media(prefers-reduced-motion: reduce) {
-  * {transition: none !important}
+  *, ::before, ::after {transition: none !important}
 }
 
 .viewer {padding: 54px 0 90px}

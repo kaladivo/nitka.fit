@@ -80,13 +80,12 @@ const example = [...files].filter(([path]) => path.startsWith(prefix))
   .map(([path, content]) => ({ path: path.slice(prefix.length), content }))
 await write('example.zip', zipSync(Object.fromEntries(example.map(({path, content}) => [path, strToU8(content)]))))
 const result = await Bun.build({
-  entrypoints: ['viewer.tsx', 'search.ts'], target: 'browser', outdir: out, minify: true,
+  entrypoints: ['site.ts', 'viewer.tsx', 'search.ts'], target: 'browser', outdir: out, minify: true,
   define: { EXAMPLE_FILES: JSON.stringify(example) }
 })
 if (!result.success) throw new AggregateError(result.logs, 'Site bundle failed')
 
-await write('offline.js', `if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {})`)
-const assets = ['/','/explore/','/support/','/privacy/','/terms/','/style.css','/viewer.js','/offline.js','/split.svg','/mark.svg','/example.zip',
+const assets = ['/','/explore/','/support/','/privacy/','/terms/','/style.css','/viewer.js','/site.js','/split.svg','/mark.svg','/example.zip',
   '/favicon.svg', ...icons.map(icon => '/' + icon),
   ...Object.keys(fonts).map(font => '/' + font + '.woff2')]
 const hash = createHash('sha256')

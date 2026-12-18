@@ -16,16 +16,12 @@ const records = [
   ['Plans', 'plans'], ['Sessions', 'sessions'], ['Measurements', 'measurements'],
 ]
 
-function navLabel(full: string, short: string) {
-  return `<span class="full">${full}</span><span class="short">${short}</span>`
-}
-
 export function page(title: string, content: string, path: string, description = 'Read the Nitka specification, JSON schemas and examples for a portable fitness record.') {
-  const links = [
-    [spec, navLabel('Specification', 'Spec')], ['/explore/', navLabel('Record viewer', 'Viewer')],
-    ['/exercises/', 'Exercises'], ['/#agents', navLabel('For agents', 'Agents')],
-  ]
   const current = path.startsWith(spec) || path === '/protocol/' ? spec : path.startsWith('/exercises/') ? '/exercises/' : path
+  const links = [
+    [spec, 'Specification'], ['/explore/', 'Record viewer'],
+    ['/exercises/', 'Exercises'], ['/#agents', 'For agents'],
+  ].map(([href, label]) => `<a href="${href}" ${current === href ? 'aria-current="page"' : ''}>${label}</a>`).join('')
   const name = escape(path === '/' ? title : title + ' · Nitka Protocol')
   const url = escape(origin + path)
   return `<!doctype html>
@@ -60,14 +56,16 @@ export function page(title: string, content: string, path: string, description =
   <link rel="preload" href="/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/style.css">
   ${current === '/exercises/' ? '<link rel="stylesheet" href="/exercises.css">' : ''}
-  <script defer src="/offline.js"></script>
+  <script defer src="/site.js"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header class="frame"><nav aria-label="Main">
     <a class="brand" href="/"><img src="/mark.svg" width="32" height="32" alt="">Nitka <span class="mono signal">${version}</span></a>
-    <div class="links">${links.map(([href, label]) => `<a href="${href}" ${current === href ? 'aria-current="page"' : ''}>${label}</a>`).join('')}</div>
+    <div class="links">${links}</div>
     <a class="open" href="${app}">Open tracker ${external}</a>
+    <button class="menu-toggle" popovertarget="main-menu" aria-label="Navigation menu"></button>
+    <div id="main-menu" popover><div class="menu-panel">${links}</div></div>
   </nav></header>
   <main class="frame" id="main">${content}</main>
   <footer class="frame">
