@@ -9,6 +9,8 @@ import Connections from './Connections'
 import Week from './Week'
 import SessionBanner from './SessionBanner'
 import Live, { type LivePage } from './Live'
+import { SetEditor, type SetTarget } from './live/SetEditor'
+import type { SetEntry } from './live/model'
 import { meditationBells } from './live/bell'
 import { useNavigation } from './navigation'
 import { ExerciseDetails, ShowExercise } from './exercises/Details'
@@ -26,7 +28,7 @@ type Tab = typeof tabs[number][0]
 type Screen = { kind: 'logout' | 'backup' } | { kind: 'connections'; explorer?: boolean }
   | { kind: 'plan'; activityId?: string; date: string; type?: string }
   | { kind: 'record'; page: RecordPage } | { kind: 'settings'; page: SettingsPage }
-  | { kind: 'preview' | 'live'; activityId: string; sessionId?: string; page?: LivePage; cancel?: boolean }
+  | { kind: 'preview' | 'live'; activityId: string; sessionId?: string; page?: LivePage; cancel?: boolean; editing?: SetTarget }
 type Route = { tab: Tab; screen?: Screen; exercise?: string }
 
 type AccountState =
@@ -257,15 +259,21 @@ function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
         save({ ...record, sessions: record.sessions.filter(s => s.id !== session?.id) })
         finish()
       }
-      if (screen.kind === 'live' && session) return <Live activity={activity} session={session} record={record}
+      const edit = ({ exercise, index, set }: SetEntry) => setScreen({ ...screen, editing: { exercise, index, id: set.id } })
+      const editor = session && screen.editing && <SetEditor activity={activity} session={session} target={screen.editing}
+        back={close} save={next => {
+          saveSession(next)
+          nav.finish(r => !r.screen || !('editing' in r.screen) || !r.screen.editing)
+        }} />
+      if (screen.kind === 'live' && session) return <><Live edit={edit} activity={activity} session={session} record={record}
         save={next => {
           if (next.status === 'completed') bells.complete(next.id)
           else bells.open(activity, next)
           saveSession(next)
         }} discard={removeSession} onClose={screen.page || screen.cancel ? finish : close} page={screen.page} cancel={screen.cancel}
         open={page => setScreen({ ...screen, page })} confirm={() => setScreen({ ...screen, cancel: true })}
-        back={close} log={() => nav.finish(r => !r.screen || r.screen.kind === 'live' && !r.screen.page)} />
-      return <Preview entry={current} onBack={close} edit={() => setScreen({ kind: 'plan', activityId: activity.id, date: activity.date })}
+        back={close} log={() => nav.finish(r => !r.screen || r.screen.kind === 'live' && !r.screen.page)} />{editor}</>
+      return <><Preview editSet={edit} entry={current} onBack={close} edit={() => setScreen({ kind: 'plan', activityId: activity.id, date: activity.date })}
         start={() => {
           const active: Session = session ?? {
             version: 1, id: id(), activity: activity.activity, plannedActivityId: activity.id,
@@ -279,7 +287,7 @@ function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
           saveSession({version: 1, id: id(), activity: activity.activity, status: 'skipped', plannedActivityId: activity.id})
           close()
         }}
-        undo={removeSession} />
+        undo={removeSession} />{editor}</>
     }
     if (tab === 'Record') return <RecordBook record={record} entries={all} save={save} open={show}
       page={screen?.kind === 'record' ? screen.page : undefined} navigate={recordPage} />

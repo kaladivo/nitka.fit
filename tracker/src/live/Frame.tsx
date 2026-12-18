@@ -2,13 +2,14 @@ import type { ReactNode } from 'react'
 import { Modal, ScrollView, Text, useWindowDimensions, View } from 'react-native'
 import type { Activity, FitnessRecord, Session } from '../../../shared/types'
 import { Action, colors, Icon, styles as s, Tap, useDesktop } from '../ui'
-import { clock, running, toggleTimer, type LiveSession } from './model'
+import { clock, running, toggleTimer, type LiveSession, type SetEntry } from './model'
 
 export interface Controls {
   activity: Activity
   session: LiveSession
   record: FitnessRecord
   save: (session: Session) => void
+  edit: (item: SetEntry) => void
   onClose: () => void
   elapsed: number
   finish: () => void
@@ -81,7 +82,7 @@ export function Frame({ controls, children, action, sidebar, timer = false }: {
           {children}
           {desktop && timer && <View style={{ width: 280, alignSelf: sidebar ? 'flex-start' : 'center' }}>{button}</View>}
         </ScrollView>
-        {(!desktop || !timer) && <View style={[{ paddingTop: 10 }, desktop && { paddingHorizontal: 4 },
+        {(!desktop || !timer) && <View style={[timer && { paddingTop: 10 }, desktop && { paddingHorizontal: 4 },
           desktop && !sidebar && { width: 280, alignSelf: 'center' }]}>{button}</View>}
       </View>
       {desktop && sidebar && <ScrollView keyboardShouldPersistTaps="handled"
@@ -118,7 +119,7 @@ export function Scale({ ratio, left, right, action, children }: {
       {action}
       {!!left && <Text aria-hidden style={[s.label, { flexShrink: 1 }, !!action && { marginLeft: 'auto', textAlign: 'right',
         borderRightWidth: 1, borderRightColor: colors.line, paddingRight: spacing }]}>{left}</Text>}
-      <Text aria-hidden style={[s.label, { color: colors.ink, flexShrink: 0 }]}>{right}</Text>
+      <Text aria-hidden style={[s.label, { color: colors.ink, flexShrink: 0 }, !left && { marginLeft: 'auto' }]}>{right}</Text>
     </View>
   </View>
 }

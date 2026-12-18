@@ -3,7 +3,7 @@ import { StyleSheet, Text, TextInput, View } from 'react-native'
 import type { LoggedSet } from '../../../shared/types'
 import { setText } from '../record'
 import { Action, colors, fonts, Icon, styles as s, Tap } from '../ui'
-import { numeric, type LiveSession, type SetEntry, type Step } from './model'
+import { numeric, running, type LiveSession, type SetEntry, type Step } from './model'
 
 export function draft(set: LoggedSet) {
   return {
@@ -29,14 +29,14 @@ function unit(perHand: boolean, column: boolean) {
 type RowDraft = Draft & { edits?: Partial<Draft> }
 type Fields = { value: RowDraft; change: (patch: Partial<Draft>) => void }
 
-export function SetInputs({ value, change, row, active, suffix }: Fields & { row?: string; active?: boolean; suffix?: string }) {
+export function SetInputs({ value, change, row, active, suffix, onFocus }: Fields & { row?: string; active?: boolean; suffix?: string; onFocus?: () => void }) {
   function field(key: 'load' | 'reps' | 'rir', label: string) {
     const decimal = key === 'load'
     const invalid = (value[key] || key === 'reps') && Number.isNaN(numeric(value[key], !decimal))
-    return <View style={[s.grow, { gap: 7 }]}>
+    return <View style={[decimal && row ? table.load : s.grow, { gap: 7 }]}>
       {!row && <Text style={s.label}>{label}</Text>}
       <TextInput accessibilityLabel={row ? row + ' ' + label : label} inputMode={decimal ? 'decimal' : 'numeric'}
-        value={value[key]} onChangeText={text => change({ [key]: text })} placeholder="–" placeholderTextColor={colors.muted} selectTextOnFocus
+        value={value[key]} onFocus={onFocus} onChangeText={text => change({ [key]: text })} placeholder="–" placeholderTextColor={colors.muted} selectTextOnFocus
         style={[s.field, table.number, { paddingHorizontal: 2, paddingVertical: 0, minHeight: 44 },
           !row && { fontSize: 33, lineHeight: 40, minHeight: 64 },
           row && !active && { backgroundColor: 'transparent', color: value.edits?.[key] == null ? colors.muted : colors.ink },
@@ -65,6 +65,7 @@ export function SetOptions({ value, change }: Fields) {
 
 const table = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 48 },
+  load: { ...s.grow, minWidth: 58 },
   number: { fontFamily: fonts.display, fontWeight: '600', fontSize: 24, lineHeight: 29, textAlign: 'center', fontVariant: ['tabular-nums'] },
   label: { ...s.label, textAlign: 'center' },
   index: { width: 40, alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 3 },
@@ -74,32 +75,24 @@ const table = StyleSheet.create({
 
 export interface SetRows {
   step: Step
+  current: RowDraft
+  draftKey: string
   previous: LoggedSet[]
   recent: LoggedSet[]
   pending: (index: number) => RowDraft
   change: (index: number, patch: Partial<Draft>) => void
 }
 
-export function SetColumns({ hand, previous, numbered }: { hand: boolean; previous: boolean; numbered?: boolean }) {
-  return <View style={[table.row, numbered && s.rule, { minHeight: numbered ? 28 : 22 }]}>
-    {numbered && <Text style={[table.label, { width: 40 }]}>Set</Text>}
-    {previous && <Text style={[table.label, { flex: 1.4 }]}>Prev</Text>}
-    <Text style={[table.label, s.grow, hand && { fontSize: 10, letterSpacing: 0 }]}>{hand ? 'kg/hand' : 'kg'}</Text>
-    <Text style={[table.label, s.grow]}>Reps</Text>
-    <Text style={[table.label, s.grow]}>RIR</Text>
-  </View>
-}
-
-export function Previous({ set, hand }: { set?: LoggedSet; hand: boolean }) {
+function Previous({ set, hand }: { set?: LoggedSet; hand: boolean }) {
   const kg = set?.kgPerHand ?? set?.kg
   const suffix = unit(set?.kgPerHand != null, hand)
   return <Text style={table.previous}>{!set ? '–' : kg == null ? set.reps + ' reps'
     : kg + ' × ' + set.reps + (suffix && '\n' + suffix)}</Text>
 }
 
-export function SetResult({ set, suffix }: { set: LoggedSet; suffix?: string }) {
+function SetResult({ set, suffix }: { set: LoggedSet; suffix?: string }) {
   return <>
-    <View style={s.grow}>
+    <View style={table.load}>
       <Text style={[s.strong, table.number]}>{set.kgPerHand ?? set.kg ?? '–'}</Text>
       {!!suffix && <Text style={[s.detail, { fontSize: 12, lineHeight: 15, textAlign: 'center' }]}>{suffix}</Text>}
     </View>
@@ -108,18 +101,28 @@ export function SetResult({ set, suffix }: { set: LoggedSet; suffix?: string }) 
   </>
 }
 
-export function SetTable({ step, session, previous, recent, pending, change, edit }: SetRows & {
+export function SetTable({ step, session, previous, recent, current, pending, change, edit, group }: SetRows & {
+  group?: { current: boolean; previous: boolean; log: () => void; select: () => void }
   session: LiveSession; edit: (item: SetEntry) => void
 }) {
-  const remaining = Math.max(1, step.sets - step.done)
-  const showPrevious = previous.length > 0
-  const current = pending(step.done)
+  const focused = !group || group.current
+  const remaining = Math.max(focused ? 1 : 0, step.sets - step.done)
+  const showPrevious = group ? group.previous : previous.length > 0
+  const rowStyle = [table.row, group && { gap: 4 }]
+  const indexStyle = [table.index, group && { width: 26 }]
   const [limit, setLimit] = useState(20)
   const activeRow = useRef<ComponentRef<typeof View>>(null)
   useLayoutEffect(() => {
     const row = activeRow.current
-    if (row instanceof HTMLElement) row.scrollIntoView({ block: 'nearest' })
-  }, [step.logged.length])
+    if (!(row instanceof HTMLElement)) return
+    // Keep the exercise heading in view on rotation when space permits.
+    const exercise = row.closest('[role="group"]')
+    if (exercise) {
+      const offset = row.getBoundingClientRect().top - exercise.getBoundingClientRect().top
+      row.style.scrollMarginTop = 'min(35vh, ' + offset + 'px)'
+    }
+    row.scrollIntoView({ block: 'nearest' })
+  }, [focused, step.logged.length])
 
   const prior = (index: number) => showPrevious && <Previous set={previous[index]} hand={current.hand} />
   let number = 0
@@ -129,36 +132,52 @@ export function SetTable({ step, session, previous, recent, pending, change, edi
     const suffix = set.kgPerHand != null || set.kg != null ? unit(set.kgPerHand != null, current.hand) : ''
     const label = set.isWarmup ? 'W' : String(++number)
     return <Tap key={set.id ?? exercise + '-' + index} onPress={() => edit(item)}
-      label={'Edit ' + name + ' set ' + label + ', ' + setText(set)} style={s.rule}>
+      label={'Edit ' + name + ' set ' + label + ', ' + setText(set)} style={group ? { ...s.rule, backgroundColor: colors.ink + '0A' } : s.rule}>
       {name !== step.name && <Text style={s.detail}>{name}</Text>}
-      <View style={table.row}>
-        <View style={table.index}><Icon name="check" size={15} /><Text style={s.strong}>{label}</Text></View>
+      <View style={rowStyle}>
+        <View style={indexStyle}>{!group && <Icon name="check" size={15} />}<Text style={s.strong}>{label}</Text></View>
         {prior(recent.indexOf(set))}
         <SetResult set={set} suffix={suffix} />
-        <View style={{ position: 'absolute', right: -5 }}><Icon name="chevron-right" size={16} color={colors.muted} /></View>
+        {group ? <View style={s.touch}><Icon name="edit-2" size={16} color={colors.muted} /></View>
+          : <View style={{ position: 'absolute', right: -5 }}><Icon name="edit-2" size={14} color={colors.muted} /></View>}
       </View>
     </Tap>
   })
-  return <View style={{ gap: 3 }}>
-    <SetColumns numbered previous={showPrevious} hand={current.hand} />
+  return <View style={{ gap: group ? 1 : 3 }}>
+    <View style={[rowStyle, s.rule, { minHeight: 26 }]}>
+      <View style={indexStyle}><Text style={table.label}>Set</Text></View>
+      {showPrevious && <Text style={[table.label, { flex: 1.4 }]}>Prev</Text>}
+      <Text style={[table.label, table.load, current.hand && { fontSize: 10, lineHeight: 12, letterSpacing: 0 }]}>{current.hand ? 'kg/hand' : 'kg'}</Text>
+      <Text style={[table.label, s.grow]}>Reps</Text>
+      <Text style={[table.label, s.grow]}>RIR</Text>
+      {group && <View style={{ width: 40 }} />}
+    </View>
     {completed}
     {Array.from({ length: Math.min(limit, remaining) }, (_, i) => {
       const index = step.done + i
-      const active = i === 0
-      const value = active ? current : pending(index)
+      const active = focused && i === 0
+      const value = i === 0 ? current : pending(index)
       const suffix = value.load && unit(value.hand, current.hand)
-      return <View key={index} ref={active ? activeRow : undefined} style={[table.row, !!suffix && { paddingBottom: 15 }]}>
-        <View style={table.index}>
-          <View style={{ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center',
-            backgroundColor: active ? colors.accent : 'transparent' }}>
+      const label = (group ? step.name + ' ' : '') + (value.warm ? 'Warm-up' : 'Set ' + (index + 1))
+      return <View key={index} ref={active ? activeRow : undefined} style={[rowStyle, !!suffix && { paddingBottom: 15 }]}>
+        <View style={indexStyle}>
+          <View style={!group && active && { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center',
+            backgroundColor: colors.accent }}>
             <Text style={[s.strong, !active && { color: colors.muted }]}>{value.warm ? 'W' : index + 1}</Text>
           </View>
         </View>
         {prior(value.warm ? -1 : recent.length + i)}
-        <SetInputs row={value.warm ? 'Warm-up' : 'Set ' + (index + 1)} active={active} suffix={suffix} value={value} change={patch => change(index, patch)} />
+        <SetInputs row={label} active={active} suffix={suffix} value={value} change={patch => change(index, patch)}
+          onFocus={!focused && i === 0 ? group?.select : undefined} />
+        {group && (i === 0 ? <Tap label={'Log ' + label} onPress={group.log} disabled={!running(session) || !readSet(value)} style={s.touch}>
+          <View style={{ width: 34, height: 34, borderRadius: 9, alignItems: 'center', justifyContent: 'center',
+            backgroundColor: active ? colors.accent : 'transparent', borderWidth: active ? 0 : 1, borderColor: colors.line }}>
+            <Icon name="check" size={20} color={active ? colors.ink : colors.muted} />
+          </View>
+        </Tap> : <View style={{ width: 40 }} />)}
       </View>
     })}
     {remaining > limit && <Action title="Show more sets" tone="outline" onPress={() => setLimit(limit + 20)} />}
-    <SetOptions value={current} change={patch => change(step.done, patch)} />
+    {!group && <SetOptions value={current} change={patch => change(step.done, patch)} />}
   </View>
 }
