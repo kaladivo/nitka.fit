@@ -12,24 +12,33 @@ const shortDate = (date: string) => dateText(date, { day: 'numeric', month: 'sho
 const dayNumber = (date: string) => Number(date.slice(-2))
 
 function SessionLine({ item, onOpen, desktop }: { item: Entry; onOpen: () => void; desktop: boolean }) {
-  const split = useWindowDimensions().width >= 1180
+  const split = useWindowDimensions().width >= 1240
   const { activity, session } = item
   const status = session?.status
   const name = nameOf(activity)
   const live = session?.status === 'in_progress'
-  const label = live ? (running(session) ? 'Live' : 'Paused') : status ? statuses[status] : 'Planned'
-  const detail = session ? [label, actual(session)].filter(Boolean).join(' · ') : target(activity) || label
-  return <Tap label={[name, label, dateText(item.date)].join(', ')} onPress={onOpen}
-    style={{ ...styles.row, minHeight: 47, gap: 7, paddingVertical: 4,
-      ...(desktop && { width: split ? '47%' : '100%', minWidth: 0, paddingHorizontal: 8, borderRadius: 6 }) }}>
+  const active = live && running(session)
+  const label = live ? (active ? 'Live' : 'Paused') : status ? statuses[status] : 'Planned'
+  const stats = session ? actual(session) : target(activity)
+  const detail = stats && (live || status === 'skipped') ? label + ' · ' + stats : stats || label
+  return <Tap label={[name, label, dateText(item.date), stats].filter(Boolean).join(', ')} onPress={onOpen}
+    style={{ ...styles.row, minHeight: 47, gap: desktop ? 8 : 6, paddingVertical: 4,
+      ...(desktop && { width: split ? '48.5%' : '100%', minWidth: 0, paddingHorizontal: 8, borderRadius: 6 }) }}>
+    <View style={{ width: 20, height: 20, borderRadius: 10, alignSelf: 'flex-start', alignItems: 'center', justifyContent: 'center',
+      ...(status === 'completed' && { backgroundColor: colors.ink }),
+      ...(live && { backgroundColor: active ? colors.accent : colors.line }),
+      borderWidth: session ? 0 : 1, borderColor: colors.muted }}>
+      {status === 'completed' && <Icon name="check" size={14} color={colors.bg} />}
+      {live && <Icon name={active ? 'play' : 'pause'} size={12} />}
+      {status === 'skipped' && <Icon name="minus" size={16} color={colors.muted} />}
+    </View>
     <View style={styles.grow}>
       <Text style={[styles.strong, { lineHeight: 20 }, status === 'skipped' && { color: colors.muted, textDecorationLine: 'line-through' }]}>
         {name}
       </Text>
-      <Text style={[styles.detail, { fontSize: 13, lineHeight: 18 }, live && { color: colors.warning }]}>{detail}</Text>
+      <Text style={[styles.detail, { fontSize: 13, lineHeight: 18 }, active && { color: colors.warning }]}>{detail}</Text>
     </View>
-    <Icon name={live ? 'play-circle' : 'chevron-right'} size={17}
-      color={live ? colors.accent : colors.muted} />
+    <Icon name="chevron-right" size={17} color={colors.muted} />
   </Tap>
 }
 
@@ -40,7 +49,7 @@ function AgendaDay({ date, items, open, add, desktop, selected }: {
   const color = today || items.length ? colors.ink : colors.muted
   const day = dateText(date, { weekday: 'short' })
   const showAdd = today && !desktop
-  return <View style={{ ...styles.rule, flexDirection: 'row', gap: 12,
+  return <View style={{ ...styles.rule, flexDirection: 'row', gap: desktop ? 12 : 6,
     paddingVertical: desktop ? 11 : 5, marginRight: desktop ? 0 : -6 }}>
     <View accessibilityLabel={today ? 'Today, ' + dateText(date) : dateText(date)}
       style={{ width: 48, height: 49, justifyContent: 'center', alignItems: 'center', borderRadius: 9,
@@ -50,7 +59,7 @@ function AgendaDay({ date, items, open, add, desktop, selected }: {
       <Text style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 28, fontWeight: '700', color }}>{dayNumber(date)}</Text>
     </View>
     {items.length > 0 ? <>
-      <View style={[styles.grow, desktop && { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 8 }]}>
+      <View style={[styles.grow, desktop && { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', rowGap: 8 }]}>
         {items.map(item => <SessionLine desktop={desktop} key={item.session?.id ?? item.activity.id} item={item} onOpen={() => open(item)} />)}
       </View>
       <Tap label={'Add activity on ' + dateText(date)} style={{ ...styles.touch, height: 49 }} onPress={add}>
