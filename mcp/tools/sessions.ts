@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { elapsedMs, type TimerState } from '../../shared/elapsed.ts'
+import { byId } from '../../shared/exercises.ts'
 import type { Exercise, FitnessRecord, Session } from '../../shared/types.ts'
 
 const id = z.string().min(1)
@@ -16,6 +17,7 @@ export const skip = z.strictObject({ id, plannedActivityId: id, notes: z.string(
 export const set = z.strictObject({
   sessionId: id,
   exercise: id,
+  exerciseId: id.optional(),
   setId: id,
   reps: z.int().nonnegative(),
   kg: z.number().nonnegative().optional(),
@@ -24,7 +26,7 @@ export const set = z.strictObject({
   isWarmup: z.boolean().optional(),
 })
 
-export const swap = z.strictObject({ sessionId: id, from: id, to: id, swapId: id.optional() })
+export const swap = z.strictObject({ sessionId: id, from: id, to: id, toExerciseId: id.optional(), swapId: id.optional() })
 
 export const finish = z.strictObject({
   sessionId: id,
@@ -93,61 +95,73 @@ function exerciseSlot(record: FitnessRecord, session: LiveSession, name: string)
     seen.set(key, index + 1)
     const slot = JSON.stringify([key, index])
     let current = exercise.name
+    let exerciseId = exercise.exerciseId
     let done = 0
     for (const result of session.exercises ?? []) {
       const replaces = typeof result.replaces === 'string' && result.replaces
-      const matches = [key, normalized(current)].includes(normalized(replaces || result.name))
+      const matches = normalized(current) === normalized(replaces || result.name)
       if (result.nitkaSlot ? result.nitkaSlot !== slot : index !== 0 || !matches) continue
       done += result.sets.filter(s => !s.isWarmup).length
       if (replaces) current = result.name
+      if (replaces || result.exerciseId) exerciseId = result.exerciseId
     }
     if (normalized(current) !== normalized(name)) continue
     firstSlot ??= slot
-    if (done < exercise.sets) return { slot, firstSlot }
+    if (done < exercise.sets) return { slot, firstSlot, exerciseId }
   }
-  return { slot: undefined, firstSlot }
+  const previous = session.exercises?.findLast(item => normalized(item.name) === normalized(name))
+  return { slot: undefined, firstSlot, exerciseId: previous?.exerciseId }
 }
 
 export function logSet(record: FitnessRecord, input: z.infer<typeof set>) {
-  const { sessionId, exercise, setId, ...result } = input
+  const { sessionId, exercise, exerciseId: suppliedId, setId, ...result } = input
   const session = getSession(record, sessionId)
   const exercises = session.exercises ??= []
   for (const entry of exercises) {
     const logged = entry.sets.find(s => s.id === setId)
     if (!logged) continue
-    if (normalized(entry.name) !== normalized(exercise) || logged.reps !== result.reps || logged.kg !== result.kg ||
+    if (normalized(entry.name) !== normalized(exercise) || (suppliedId && suppliedId !== entry.exerciseId) ||
+        logged.reps !== result.reps || logged.kg !== result.kg ||
         logged.kgPerHand !== result.kgPerHand || logged.rir !== result.rir ||
         logged.isWarmup !== result.isWarmup) throw new Error('Set ID already in use.')
     return setId
   }
   if (session.status !== 'in_progress') throw new Error('Only ongoing sessions can log sets.')
-  const { slot, firstSlot } = exerciseSlot(record, session, exercise)
+  const { slot, firstSlot, exerciseId: currentId } = exerciseSlot(record, session, exercise)
+  if (suppliedId && currentId && suppliedId !== currentId) throw new Error('Exercise ID conflicts with the current exercise.')
+  if (suppliedId && !currentId && !byId(suppliedId)) throw new Error('Unknown exercise ID. Use searchExercises or omit the ID.')
+  const exerciseId = suppliedId ?? currentId
   const last = exercises.at(-1)
   const logged = { id: setId, ...result }
-  if (last && normalized(last.name) === normalized(exercise) && (!slot || (last.nitkaSlot ?? firstSlot) === slot)) {
+  if (last && normalized(last.name) === normalized(exercise) && (!slot || (last.nitkaSlot ?? firstSlot) === slot) &&
+      last.exerciseId === exerciseId) {
     last.sets.push(logged)
   } else {
-    exercises.push({ name: exercise, sets: [logged], ...(slot && { nitkaSlot: slot }) })
+    exercises.push({ name: exercise, ...(exerciseId && { exerciseId }), sets: [logged], ...(slot && { nitkaSlot: slot }) })
   }
   return setId
 }
 
-export function swapExercise(record: FitnessRecord, { sessionId, from, to, swapId }: z.infer<typeof swap>) {
+export function swapExercise(record: FitnessRecord, { sessionId, from, to, toExerciseId, swapId }: z.infer<typeof swap>) {
   const session = getSession(record, sessionId)
   if (normalized(from) === normalized(to)) throw new Error('Provide a different replacement exercise.')
   const exercises = session.exercises ??= []
   for (const item of exercises) {
     if (item.nitkaSwapId !== swapId || typeof item.replaces !== 'string') continue
-    if (normalized(item.name) === normalized(to) && normalized(item.replaces) === normalized(from)) return sessionId
+    if (normalized(item.name) === normalized(to) && normalized(item.replaces) === normalized(from)) {
+      if (toExerciseId && toExerciseId !== item.exerciseId) throw new Error('Replacement exercise ID changed on retry.')
+      return sessionId
+    }
     if (swapId) throw new Error('Swap ID already in use.')
   }
   if (session.status !== 'in_progress') throw new Error('Only ongoing sessions can swap exercises.')
+  if (toExerciseId && !byId(toExerciseId)) throw new Error('Unknown exercise ID. Use searchExercises or omit the ID.')
   const { slot } = exerciseSlot(record, session, from)
   if (!slot && (session.plannedActivityId || !exercises.some(item => normalized(item.name) === normalized(from)))) {
     throw new Error('No remaining sets for this exercise. Use its current name.')
   }
   exercises.push({
-    name: to, replaces: from, sets: [],
+    name: to, ...(toExerciseId && { exerciseId: toExerciseId }), replaces: from, sets: [],
     ...(slot && { nitkaSlot: slot }), ...(swapId && { nitkaSwapId: swapId }),
   })
   return sessionId

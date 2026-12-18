@@ -25,6 +25,20 @@ A new profile can be empty. There are no mandatory questionnaires, goals or meas
 
 Plans, sessions and measurements use JSON as their source of truth. Generate [readable Markdown](v1/formats/README.md) from these records on demand. A generated `CONTEXT.md` is a view of the record and can be discarded and rebuilt.
 
+## Exercise IDs
+
+Every planned or logged exercise has a display `name`. Its optional `exerciseId` points to a movement in the [Nitka exercise library](https://nitka.fit/exercises/). For example, the name “Bench press” can refer to [`barbell-bench-press`](https://nitka.fit/exercises/barbell-bench-press/) in both the plan and the session.
+
+```json
+{ "name": "Bench press", "exerciseId": "barbell-bench-press", "sets": 3, "reps": [8, 12] }
+```
+
+- Choose an ID from the [catalog](https://nitka.fit/exercises/v1/exercises.json) or use `searchExercises` with a list of queries. Check the equipment and variation before assigning an ID. If nothing fits, omit the field. Keep the person's own wording.
+- A known ID takes precedence over the name for exercise details and history. With a missing or unfamiliar ID, try an exact name or alias and otherwise treat it as a custom exercise. Preserve unfamiliar IDs when reading and exporting records.
+- Multiple entries can share one movement ID, including repeats in a single workout. Keep them separate when logging. Copy the movement ID to the actual exercise. After a swap, use the replacement's ID if known and leave earlier sets and the plan intact.
+
+The [catalog format](https://nitka.fit/exercises/v1/index.md) is versioned independently of the record. Published IDs stay stable across renames and media changes. Never derive them from a display name, video filename or position in the list.
+
 ## How records change
 
 1. **Plan.** Assign the week and each planned activity stable IDs. Use local calendar dates. Include each occurrence of a recurring activity separately, so a change to Thursday leaves Friday alone. Keep an activity's ID when moving it, even across weeks.
@@ -59,6 +73,7 @@ Preserve unknown fields when editing v1 data. Compatible additions are optional.
 | Context | `getFitnessContext` | Regenerated from source records |
 | Profile and goals | `getProfile`, `getGoals` | `updateProfile`, `updateGoals` |
 | Observations | `listNotes` | `addNote`, `updateNote` |
+| Exercise library | `searchExercises` | Read only |
 | Schedule | `getPlan` | `updatePlan`, `moveActivity` |
 | Activity | `getSessions` | `startSession`, `logSet`, `swapExercise`, `finishSession`, `skipActivity` |
 | Measurements | `getMeasurements` | `recordMeasurement` |

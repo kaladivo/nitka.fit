@@ -20,8 +20,8 @@ Aggregate completed activity by week and activity type. Include spontaneous sess
 
 ### Strength (s1) · completed · 07:00 · 14 min
 - Planned (a1) · bench press 3 × 8–12
-- Bench press · 60 kg × 10
-- Dumbbell press · 20 kg per hand × 10/9
+- Bench press · 60 kg × 10 · exercise (barbell-bench-press)
+- Dumbbell press · 20 kg per hand × 10/9 · exercise (dumbbell-bench-press)
 
 ### Meditation (s2) · in progress · 20:00
 - Planned (a2) · 20 min

@@ -10,6 +10,8 @@ The ZIP contains no personal data or credentials. Once authorized, ChatGPT can r
 
 On desktop, restart ChatGPT after installing the plugin, then open **Settings → MCP servers → Nitka → Authenticate**. Approve **Desktop app** on the same computer. Only approve a login you started yourself.
 
+When planning, the assistant can search the [exercise library](https://nitka.fit/exercises/) and link matched movements to demos and history while keeping your wording. Exercises outside the library can still be planned and logged by name.
+
 ## Build locally
 
 Run `python3 skill/build.py` from the repository root. It uses the Python standard library and verifies both archives against their sources.

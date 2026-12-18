@@ -1,7 +1,7 @@
-import { exerciseVideos } from './exercises'
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
+import { exerciseVideos } from '../../scripts/exercise-videos'
 
 const terms = readFileSync('../legal/terms.md', 'utf8')
 const privacy = readFileSync('../legal/privacy.md', 'utf8')
@@ -24,4 +24,5 @@ for (const [file, source] of Object.entries(fonts)) {
   copyFileSync('node_modules/' + source + '.woff2', 'public/' + file + '.woff2')
 }
 
-await exerciseVideos()
+copyFileSync('node_modules/react-muscle-highlighter/LICENSE', 'public/muscle-map-license.txt')
+await exerciseVideos('public/exercises')

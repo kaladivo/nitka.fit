@@ -33,6 +33,7 @@
       "required": ["name", "sets", "reps"],
       "properties": {
         "name": { "type": "string", "minLength": 1 },
+        "exerciseId": { "type": "string", "minLength": 1, "description": "Optional stable Nitka catalog ID for this movement. Keep the display name even when linked." },
         "sets": { "type": "integer", "minimum": 1 },
         "reps": {
           "description": "An exact count or an inclusive [minimum, maximum] range.",

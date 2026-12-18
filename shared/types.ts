@@ -1,5 +1,6 @@
 export interface Exercise {
   name: string
+  exerciseId?: string
   sets: number
   reps: number | [number, number]
   restSec?: number
@@ -46,7 +47,7 @@ export interface Session {
   avgHr?: number
   rpe?: number
   notes?: string
-  exercises?: { name: string; sets: LoggedSet[]; notes?: string }[]
+  exercises?: { name: string; exerciseId?: string; sets: LoggedSet[]; notes?: string }[]
 }
 export interface Measurement {
   version: 1

@@ -1,4 +1,4 @@
-import { exerciseHistory, exerciseSets } from '../exercises/library'
+import { exerciseHistory, exerciseSets, type ExerciseRef } from '../exercises/library'
 import { elapsedMs, type TimerState } from '../../../shared/elapsed'
 import type { Activity, Exercise, LoggedSet, Session } from '../../../shared/types'
 
@@ -84,15 +84,16 @@ export function steps(activity: Activity, session: LiveSession): Step[] {
     const name = key(exercise.name)
     const index = seen.get(name) ?? 0
     seen.set(name, index + 1)
-    // v1 allows repeated exercise names and has no exercise IDs.
+    // Catalog IDs identify movements. The same movement can occupy several slots.
     const slot = JSON.stringify([name, index])
     let current = exercise.name
+    let exerciseId = exercise.exerciseId
     const logged: SetEntry[] = []
     let done = 0
     let lastWorkingIndex = -1
     for (const [i, result] of (session.exercises ?? []).entries()) {
       const { nitkaSlot, replaces } = result
-      const matches = [name, key(current)].includes(key(replaces || result.name))
+      const matches = key(current) === key(replaces || result.name)
       if (nitkaSlot ? nitkaSlot !== slot : index !== 0 || !matches) continue
       for (const [index, set] of result.sets.entries()) {
         logged.push({ exercise: i, index, set })
@@ -102,8 +103,9 @@ export function steps(activity: Activity, session: LiveSession): Step[] {
         }
       }
       if (replaces) current = result.name
+      if (replaces || result.exerciseId) exerciseId = result.exerciseId
     }
-    return { ...exercise, planned: exercise.name, name: current, slot, done, lastWorkingIndex, logged }
+    return { ...exercise, planned: exercise.name, name: current, exerciseId, slot, done, lastWorkingIndex, logged }
   })
 }
 
@@ -167,8 +169,8 @@ function selectionAfterSet(list: Step[], step: Step, set: LoggedSet) {
   return next && selection(next)
 }
 
-export function swap(session: LiveSession, step: Step, name: string) {
-  const replacement: Result = { name, replaces: step.name, nitkaSlot: step.slot, sets: [] }
+export function swap(session: LiveSession, step: Step, name: string, exerciseId?: string) {
+  const replacement: Result = { name, exerciseId, replaces: step.name, nitkaSlot: step.slot, sets: [] }
   return update(session, { exercises: [...session.exercises ?? [], replacement] }, { selected: selection(step) })
 }
 
@@ -193,10 +195,10 @@ export function logSet(session: LiveSession, list: Step[], step: Step, set: Logg
   if (set.id && exercises.some(result => result.sets.some(logged => logged.id === set.id))) return session
   const last = exercises.at(-1)
   const firstSlot = list.find(item => item.name === step.name)?.slot
-  if (last?.name === step.name && (last.nitkaSlot ?? firstSlot) === step.slot) {
+  if (last?.name === step.name && last.exerciseId === step.exerciseId && (last.nitkaSlot ?? firstSlot) === step.slot) {
     exercises[exercises.length - 1] = { ...last, sets: [...last.sets, set] }
   } else {
-    exercises.push({ name: step.name, nitkaSlot: step.slot, sets: [set] })
+    exercises.push({ name: step.name, exerciseId: step.exerciseId, nitkaSlot: step.slot, sets: [set] })
   }
   const inRound = step.superset && list.some(other => other.superset === step.superset && other.slot !== step.slot
     && other.done < other.sets && other.done <= step.done)
@@ -225,16 +227,16 @@ export function editSet(activity: Activity, session: LiveSession, item: { exerci
   return chosen && chosen.done < (selected.done ?? selected.extraAt ?? 0) ? selectStep(next, chosen) : next
 }
 
-export function previousSets(sessions: Session[], name: string) {
-  for (const entry of exerciseHistory(sessions, name)) {
+export function previousSets(sessions: Session[], target: ExerciseRef) {
+  for (const entry of exerciseHistory(sessions, target)) {
     const sets = entry.sets.filter(working)
     if (sets.length) return sets
   }
   return []
 }
 
-export function setsFor(session: Session, name: string) {
-  return exerciseSets(session, name).filter(working)
+export function setsFor(session: Session, target: ExerciseRef) {
+  return exerciseSets(session, target).filter(working)
 }
 
 export function numeric(text: string, integer = false) {

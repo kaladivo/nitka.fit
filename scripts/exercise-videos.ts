@@ -1,13 +1,10 @@
-import { copyFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import catalog from '../src/exercises/catalog.json'
+import catalog from '../shared/catalog.json'
 
 const revision = '45796889bedfdbba27faa306313522cc28f074d7'
-const folder = 'public/exercises'
 const videos = catalog.filter(item => item.video)
 
-export async function exerciseVideos() {
-  copyFileSync('node_modules/react-muscle-highlighter/LICENSE', 'public/muscle-map-license.txt')
+export async function exerciseVideos(folder: string) {
   let files: Map<string, File> | undefined
   for (const { video, sha256 } of videos) {
     const target = Bun.file(folder + '/' + video + '.mp4')

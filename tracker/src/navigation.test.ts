@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import { takeExerciseLink } from './platform'
 import { navigation } from './navigation'
 
 function browser() {
@@ -99,4 +100,21 @@ test('in-memory fallback works without browser APIs', () => {
   expect(route).toBe('History')
   nav.finish(page => page === 'Plan')
   expect(route).toBe('Plan')
+})
+
+test('exercise links are consumed before login without losing history state or other parameters', () => {
+  const location = new URL('https://app.nitka.fit/?exercise=barbell-bench-press&lang=en#details')
+  const history = {
+    state: 'welcome',
+    replaceState(state: unknown, _: string, url?: string | URL | null) {
+      expect(state).toBe('welcome')
+      location.href = String(url)
+    },
+  }
+  expect(takeExerciseLink({ location, history })).toBe('barbell-bench-press')
+  expect(location.href).toBe('https://app.nitka.fit/?lang=en#details')
+  expect(takeExerciseLink({ location, history })).toBeNull()
+  location.href = 'https://app.nitka.fit/approve?exercise=x'
+  expect(takeExerciseLink({ location, history })).toBeNull()
+  expect(location.search).toBe('?exercise=x')
 })

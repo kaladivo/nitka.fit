@@ -1,6 +1,6 @@
 ---
 name: nitka
-description: Use for Nitka Portable Fitness Records when importing a training plan, scheduling workouts, changing an active session, logging results or measurements, or reviewing progress.
+description: Use for Nitka Portable Fitness Records when searching the exercise library, importing a training plan, scheduling workouts, changing an active session, logging results or measurements, or reviewing progress.
 ---
 
 # Nitka
@@ -18,6 +18,8 @@ Use Nitka for fitness only. Never request or import medical records, diagnoses o
 ## Plan or review training
 
 - For broad planning, use `getFitnessContext` if available. Check goals, constraints, recent results and existing plans. If starting fresh, ask whether the user has a plan. Resolve only material gaps, such as availability, start date, equipment or illegible entries.
+- Before adding exercises to a plan, use `searchExercises` when available. Batch up to 20 distinct movement names in `queries`. Check the variant and equipment. Prefer a demo only among equivalent matches. Keep the user's wording in `name` and copy the matching `exerciseId` into `updatePlan`. Omit the ID for custom or uncertain matches. Never invent IDs.
+- Preserve existing links when editing a prescription. When replacing an exercise, look up the new movement instead of carrying over the old ID. A library ID may occur several times in one workout.
 - Import the entire requested period into local Monday–Sunday weeks. Preserve sequence, targets, rep ranges, rest, supersets and notes. Give each week and each dated occurrence a stable ID, including repeats. Clarify how far to schedule open-ended routines.
 - Resolve ambiguous overlaps before writing. With `updatePlan`, patch only affected activities. If supplying an exercise list, include every exercise to keep. Use `moveActivity` to preserve the activity ID and session links across weeks. Moving the gym session leaves that evening's run in place.
 - Compare targets with actual results. Separate completed, ongoing, explicitly skipped and still planned work. Missing history is unknown. Keep preferences in the profile, priorities in goals and dated decisions in notes.
@@ -25,6 +27,7 @@ Use Nitka for fitness only. Never request or import medical records, diagnoses o
 ## Update a workout
 
 - Match by `plannedActivityId` and reuse the session. New sessions need a distinct ID and `startedAt`. Omit the link for spontaneous activity.
+- For a swap, look up the replacement with `searchExercises` and supply `toExerciseId` if matched. `logSet` inherits the current exercise ID from the plan or swap. For a spontaneous movement, supply its matched `exerciseId` on the first set.
 - If the bench is taken after two sets, keep both under bench press. Use `swapExercise` on the same in-progress session for remaining work, leaving the plan intact. Use exact exercise names. Log each reported set with a distinct `setId`. Distinguish total `kg` from `kgPerHand` and warm-ups from working sets.
 - For a run screenshot, check for duplicates and match the planned run. Clarify ambiguous matches or values. Record known `distanceKm` and `durationSeconds`. Never fill results from targets. Finish only on reported completion. An explicit skip requires a planned activity link.
 

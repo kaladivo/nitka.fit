@@ -85,7 +85,9 @@ export function createApp(vault: Vault, run: typeof withRecord) {
       if (value) headers.set(header, value)
     }
     const request = new Request(resource, { method: 'POST', headers })
-    if (!('method' in body) || body.method !== 'tools/call') return respond(request, body, emptyRecord())
+    const params = 'params' in body && body.params
+    const catalog = params && typeof params === 'object' && 'name' in params && params.name === 'searchExercises'
+    if (!('method' in body) || body.method !== 'tools/call' || catalog) return respond(request, body, emptyRecord())
 
     const { id, secret } = connection
     const owner = hash(secret)

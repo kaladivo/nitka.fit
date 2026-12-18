@@ -9,7 +9,7 @@
       "date": "2026-12-17",
       "activity": "strength",
       "exercises": [
-        { "name": "Bench press", "sets": 3, "reps": [8, 12], "restSec": 120 }
+        { "name": "Bench press", "exerciseId": "barbell-bench-press", "sets": 3, "reps": [8, 12], "restSec": 120 }
       ]
     },
     { "id": "a2", "date": "2026-12-17", "activity": "meditation", "targetMinutes": 20 },

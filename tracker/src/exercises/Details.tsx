@@ -3,14 +3,15 @@ import { Modal, ScrollView, Text, View } from 'react-native'
 import Body, { type Slug } from 'react-muscle-highlighter'
 import type { Session } from '../../../shared/types'
 import { dateText, setText } from '../record'
-import { colors, Icon, styles as s, Tap } from '../ui'
-import { exerciseHistory, lookup, type Movement } from './library'
+import { Action, colors, Field, Icon, Row, styles as s, Tap } from '../ui'
+import { resolveExercise, search, type Movement } from '../../../shared/exercises'
+import { exerciseHistory, type ExerciseRef } from './library'
 
-export const ShowExercise = createContext<(name: string) => void>(() => {})
+export const ShowExercise = createContext<(exercise: ExerciseRef) => void>(() => {})
 
-export function ExerciseLink({ name, children, video }: { name: string; children?: ReactNode; video?: boolean }) {
+export function ExerciseLink({ name, exerciseId, children, video }: ExerciseRef & { children?: ReactNode; video?: boolean }) {
   const show = useContext(ShowExercise)
-  return <Tap label={'View ' + name + ' details and history'} onPress={() => show(name)}
+  return <Tap label={'View ' + name + ' details and history'} onPress={() => show({ name, exerciseId })}
     style={{ ...s.row, gap: 7, minHeight: 44, flexShrink: 1, minWidth: 36, justifyContent: 'center' }}>
     {children}
     <Icon name={video ? 'play-circle' : 'info'} size={children ? 17 : 19} color={colors.muted} />
@@ -89,11 +90,41 @@ function History({ entries }: { entries: ReturnType<typeof exerciseHistory> }) {
   </View>
 }
 
-export function ExerciseDetails({ name, sessions, close }: { name: string; sessions: Session[]; close: () => void }) {
-  const item = lookup(name)
+type Link = (id?: string) => void
+
+function LinkExercise({ exercise, link }: { exercise: ExerciseRef; link: Link }) {
+  const [query, setQuery] = useState('')
+  const [selected, select] = useState<Movement>()
+  const results = search(query).slice(0, 10)
+  return <>
+    <Text style={s.body}>Link matching “{exercise.name}” entries in this workout and its plan. Your wording and sets stay the same.</Text>
+    <Field label="Search the library" placeholder="Exercise, muscle or equipment" value={query} onChangeText={value => {
+      setQuery(value)
+      select(undefined)
+    }} />
+    {selected ? <>
+      <Text style={s.strong}>{selected.name}</Text>
+      <Action title="Save link" icon="link" onPress={() => link(selected.id)} />
+      <Action title="Choose another" tone="outline" onPress={() => select(undefined)} />
+    </> : <View>
+      {exercise.exerciseId && <Row title="Remove link" detail="Match by name again" icon="x-circle" onPress={() => link()} />}
+      {results.map(item => <Row key={item.id} title={item.name} detail={[...item.primary, ...item.equipment].join(' · ')}
+        selected={item.id === exercise.exerciseId} onPress={() => select(item)} />)}
+      {!results.length && <Text style={s.detail}>No matches. Try a shorter name.</Text>}
+    </View>}
+  </>
+}
+
+export function ExerciseDetails({ exercise, sessions, close, link }: {
+  exercise: ExerciseRef; sessions: Session[]; close: () => void; link?: Link
+}) {
+  const { name, exerciseId } = exercise
+  const item = resolveExercise(name, exerciseId)
   const title = item?.name ?? name
-  const entries = exerciseHistory(sessions, name)
-  const [history, setHistory] = useState(!item)
+  const entries = exerciseHistory(sessions, exercise)
+  const [tab, setTab] = useState(item ? 'Overview' : 'History')
+  const tabs = item ? ['Overview', 'History'] : ['History']
+  if (link) tabs.push('Link')
   return <Modal transparent accessibilityLabel={title} onRequestClose={close}>
     <View style={{ flex: 1, backgroundColor: 'rgba(14,17,15,.5)', justifyContent: 'center', paddingHorizontal: 10 }}>
       <View style={{ width: '100%', maxWidth: 500, maxHeight: '92%', alignSelf: 'center', backgroundColor: colors.bg,
@@ -108,20 +139,23 @@ export function ExerciseDetails({ name, sessions, close }: { name: string; sessi
               <Icon name="x" />
             </Tap>
           </View>
-          <View style={[s.row, s.rule, { gap: 24, marginTop: 8 }]}>
-            {(item ? ['Overview', 'History'] : ['History']).map(label => {
-              const selected = history === (label === 'History')
-              return <Tap key={label} selected={selected} onPress={() => setHistory(label === 'History')}
+          <View style={[s.row, s.rule, { gap: 18, marginTop: 8, flexWrap: 'wrap' }]}>
+            {tabs.map(label => {
+              const selected = tab === label
+              const title = label === 'Link' ? exerciseId ? 'Change link' : 'Link to library' : label
+              return <Tap key={label} selected={selected} label={title} onPress={() => setTab(label)}
                 style={{ ...s.touch, borderBottomWidth: 3, borderColor: selected ? colors.accent : 'transparent' }}>
                 <Text style={[s.strong, !selected && { color: colors.muted }]}>
-                  {label}{label === 'History' && entries.length ? ' · ' + entries.length : ''}
+                  {title}{label === 'History' && entries.length ? ' · ' + entries.length : ''}
                 </Text>
               </Tap>
             })}
           </View>
         </View>
-        <ScrollView key={String(history)} contentContainerStyle={{ padding: 20, gap: 16 }}>
-          {history ? <History entries={entries} /> : item && <>
+        <ScrollView key={tab} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 16 }}>
+          {tab === 'Link' && link && <LinkExercise exercise={exercise} link={link} />}
+          {tab === 'History' && <History entries={entries} />}
+          {tab === 'Overview' && item && <>
             {item.video && <Demo {...item} />}
             <Muscles {...item} />
             {item.cues && <View style={{ gap: 8 }}>
@@ -133,14 +167,14 @@ export function ExerciseDetails({ name, sessions, close }: { name: string; sessi
             </View>}
           </>}
         </ScrollView>
-        <a href={'https://www.youtube.com/results?search_query=' + encodeURIComponent(title + ' proper form tutorial')}
+        {tab !== 'Link' && <a href={'https://www.youtube.com/results?search_query=' + encodeURIComponent(title + ' proper form tutorial')}
           target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'none' }}>
           <View style={[s.row, { justifyContent: 'center', borderTopWidth: 1, borderColor: colors.line, minHeight: 58 }]}>
             <Icon name="youtube" size={21} />
             <Text style={s.strong}>Search YouTube tutorials</Text>
             <Icon name="external-link" size={16} color={colors.muted} />
           </View>
-        </a>
+        </a>}
       </View>
     </View>
   </Modal>

@@ -5,6 +5,7 @@ import { zipSync } from 'fflate'
 import { importFiles, asOf, inspect, inspectText, inspectEvolu } from './local'
 import { emptyRecord } from '../shared/types'
 import { getFitnessContext } from '../shared/format'
+import { library } from '../shared/exercises'
 
 const output = join(import.meta.dir, 'dist')
 const icons = ['favicon.svg', 'favicon.ico', 'favicon.png', 'apple-touch-icon.png']
@@ -28,7 +29,7 @@ test('all generated pages link to the current source, worked examples and existi
       const { pathname: path, hash } = new URL(href, 'https://nitka.fit')
       const file = join(output, path, path.endsWith('/') ? 'index.html' : '')
       expect(existsSync(file), page + ' → ' + path).toBe(true)
-      if (hash && path !== '/explore/') expect(readFileSync(file, 'utf8')).toContain('id="' + hash.slice(1) + '"')
+      if (hash && file.endsWith('.html') && path !== '/explore/') expect(readFileSync(file, 'utf8')).toContain('id="' + hash.slice(1) + '"')
     }
   }
   const index = readFileSync(join(output, 'llms.txt'), 'utf8')
@@ -37,6 +38,31 @@ test('all generated pages link to the current source, worked examples and existi
     expect(index).toContain('https://nitka.fit/protocol/' + file)
     expect(readFileSync(join(output, 'protocol', file), 'utf8')).toBe(readFileSync(join(import.meta.dir, '../protocol', file), 'utf8'))
   }
+})
+
+test('the public catalog, static pages and tracker links agree on each exercise ID', () => {
+  const index = readFileSync(join(output, 'llms.txt'), 'utf8')
+  const list = readFileSync(join(output, 'exercises/index.html'), 'utf8')
+  const catalog = JSON.parse(readFileSync(join(output, 'exercises/v1/exercises.json'), 'utf8'))
+  expect(index).toContain('https://nitka.fit/exercises/v1/index.md')
+  expect(index).toContain('https://nitka.fit/exercises/v1/exercises.json')
+  expect(catalog).toHaveLength(library.length)
+  for (const [i, {id, name, video}] of library.entries()) {
+    const path = '/exercises/' + id + '/'
+    expect(catalog[i]).toMatchObject({id, name, url: 'https://nitka.fit' + path})
+    expect(catalog[i]).not.toHaveProperty('sha256')
+    expect(list.includes('href="' + path + '"')).toBe(true)
+    const page = readFileSync(join(output, path, 'index.html'), 'utf8')
+    expect(page).toContain('href="https://app.nitka.fit/?exercise=' + id + '"')
+    expect(page).toContain('https://www.youtube.com/results?search_query=')
+    if (video) {
+      const clip = '/exercises/videos/' + video + '.mp4'
+      expect(catalog[i].video).toBe('https://nitka.fit' + clip)
+      expect(page).toContain('src="' + clip)
+      expect(existsSync(join(output, clip))).toBe(true)
+    } else expect(catalog[i]).not.toHaveProperty('video')
+  }
+  expect(readFileSync(join(output, 'sw.js'), 'utf8')).not.toContain('/exercises/')
 })
 
 test('public notices include all sections, effective dates and contact details, without review notes', () => {
