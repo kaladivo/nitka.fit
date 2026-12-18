@@ -12,7 +12,7 @@ const shortDate = (date: string) => dateText(date, { day: 'numeric', month: 'sho
 const dayNumber = (date: string) => Number(date.slice(-2))
 
 function SessionLine({ item, onOpen, desktop }: { item: Entry; onOpen: () => void; desktop: boolean }) {
-  const split = useWindowDimensions().width >= 1180
+  const split = useWindowDimensions().width >= 1240
   const { activity, session } = item
   const status = session?.status
   const name = nameOf(activity)
@@ -23,9 +23,10 @@ function SessionLine({ item, onOpen, desktop }: { item: Entry; onOpen: () => voi
   const detail = stats && (live || status === 'skipped') ? label + ' · ' + stats : stats || label
   return <Tap label={[name, label, dateText(item.date), stats].filter(Boolean).join(', ')} onPress={onOpen}
     style={{ ...styles.row, minHeight: 47, gap: desktop ? 8 : 6, paddingVertical: 4,
-      ...(desktop && { width: split ? '47%' : '100%', minWidth: 0, paddingHorizontal: 8, borderRadius: 6 }) }}>
+      ...(desktop && { width: split ? '48.5%' : '100%', minWidth: 0, paddingHorizontal: 8, borderRadius: 6 }) }}>
     <View style={{ width: 20, height: 20, borderRadius: 10, alignSelf: 'flex-start', alignItems: 'center', justifyContent: 'center',
-      backgroundColor: status === 'completed' ? colors.ink : live ? colors.accent : 'transparent',
+      ...(status === 'completed' && { backgroundColor: colors.ink }),
+      ...(live && { backgroundColor: active ? colors.accent : colors.line }),
       borderWidth: session ? 0 : 1, borderColor: colors.muted }}>
       {status === 'completed' && <Icon name="check" size={14} color={colors.bg} />}
       {live && <Icon name={active ? 'play' : 'pause'} size={12} />}
@@ -35,7 +36,7 @@ function SessionLine({ item, onOpen, desktop }: { item: Entry; onOpen: () => voi
       <Text style={[styles.strong, { lineHeight: 20 }, status === 'skipped' && { color: colors.muted, textDecorationLine: 'line-through' }]}>
         {name}
       </Text>
-      <Text style={[styles.detail, { fontSize: 13, lineHeight: 18 }, live && { color: colors.warning }]}>{detail}</Text>
+      <Text style={[styles.detail, { fontSize: 13, lineHeight: 18 }, active && { color: colors.warning }]}>{detail}</Text>
     </View>
     <Icon name="chevron-right" size={17} color={colors.muted} />
   </Tap>
