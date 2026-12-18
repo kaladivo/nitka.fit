@@ -34,6 +34,11 @@ const chatGPT = {
   response_types: ['code'], token_endpoint_auth_method: 'private_key_jwt',
   token_endpoint_auth_methods_supported: ['none', 'private_key_jwt'],
 }
+const nitkaPlugin = {
+  ...chatGPT,
+  client_id: 'https://chatgpt.com/oauth/ZnnMLl7nWpaY/client.json',
+  redirect_uris: ['https://chatgpt.com/connector/oauth/ZnnMLl7nWpaY'],
+}
 const client = () => new Client({ name: 'nitka-integration-test', version: '1' })
 
 async function fixture(t: TestContext, run?: typeof withRecord) {
@@ -75,7 +80,7 @@ async function fixture(t: TestContext, run?: typeof withRecord) {
   }
   let cookie = ''
   const metadata = t.mock.fn((input: string, init: RequestInit) => {
-    const document = [chatGPT, claudeClient, desktop].find(item => item.client_id === input)
+    const document = [chatGPT, nitkaPlugin, claudeClient, desktop].find(item => item.client_id === input)
     assert.ok(document)
     assert.equal(init.redirect, 'error')
     assert.ok(init.signal)
@@ -90,7 +95,8 @@ async function fixture(t: TestContext, run?: typeof withRecord) {
   })
 
   async function begin(name: Consent['name'], method = 'none', clientMetadataUrl?: string, registeredId?: string) {
-    const redirectUrl = name === 'Desktop app' ? 'http://127.0.0.1:53494/callback' : providers[name].callback
+    const redirectUrl = clientMetadataUrl === nitkaPlugin.client_id ? nitkaPlugin.redirect_uris[0]
+      : name === 'Desktop app' ? 'http://127.0.0.1:53494/callback' : providers[name].callback
     let info: OAuthClientInformationMixed | undefined = registeredId ? { client_id: registeredId } : undefined
     let tokens: OAuthTokens | undefined
     let verifier = ''
@@ -276,6 +282,31 @@ test('ChatGPT uses CIMD without registration, enforces PKCE and can revoke after
   assert.equal(revoke.status, 200)
   assert.ok(!f.vault.lookup(token))
   assert.equal(f.metadata.mock.callCount(), 1)
+})
+
+test('Nitka submission uses only its assigned ChatGPT client and callback for consent and discovery', async t => {
+  const f = await fixture(t)
+  const a = await f.begin('ChatGPT', 'none', nitkaPlugin.client_id)
+  const denied = await a.approve(false)
+  assert.equal(denied.searchParams.get('error'), 'access_denied')
+  for (const [field, value] of [
+    ['client_id', chatGPT.client_id],
+    ['redirect_uri', providers.ChatGPT.callback],
+    ['redirect_uri', nitkaPlugin.redirect_uris[0] + '/other'],
+  ]) {
+    const wrong = new URL(a.authorization)
+    wrong.searchParams.set(field, value)
+    assert.equal((await f.request(wrong)).status, 400)
+  }
+  assert.equal(f.metadata.mock.callCount(), 1)
+  const registration = await f.request('/register', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ redirect_uris: nitkaPlugin.redirect_uris }),
+  })
+  assert.equal(registration.status, 400)
+  const b = await f.begin('ChatGPT', 'none', nitkaPlugin.client_id)
+  const sdk = await b.finish((await b.approve()).searchParams.get('code')!)
+  assert.ok((await sdk.listTools()).tools.some(tool => tool.name === 'getPlan'))
 })
 
 test('Claude automatic registration accepts its public CIMD and rejects a different provider callback', async t => {

@@ -1,5 +1,5 @@
 import type { Connection, ProfileStore } from '../../../shared/types'
-import { chatGPTCallback, isDesktopCallback } from '../../../shared/chatgpt'
+import { chatGPTCallback, isDesktopCallback, nitkaPluginClient } from '../../../shared/chatgpt'
 
 export const service = 'https://mcp.nitka.fit'
 export const providers = {
@@ -44,7 +44,9 @@ export async function decide(store: ProfileStore, consent: Consent, allow: boole
     request: consent.request, allow, ...(allow && { secret: store.secret }),
   })
   const target = redirect.split('?', 1)[0]
-  const valid = consent.name === 'Desktop app' ? isDesktopCallback(target) : target === providers[consent.name].callback
+  const valid = consent.name === 'Desktop app'
+    ? isDesktopCallback(target)
+    : target === providers[consent.name].callback || (consent.name === 'ChatGPT' && target === nitkaPluginClient.callback)
   if (!valid || !redirect.includes('?')) throw new LinkingError('Nitka blocked an unexpected return address. Start sign-in again from your assistant.')
   if (allow) {
     if (!connection?.revokeKey || !connection.id || connection.name !== consent.name) throw new Error('Missing connection')

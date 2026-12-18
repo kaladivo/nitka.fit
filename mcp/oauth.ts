@@ -3,7 +3,7 @@ import { type Context, Hono } from 'hono'
 import { getCookie, setCookie } from 'hono/cookie'
 import { cors } from 'hono/cors'
 import { z } from 'zod'
-import { chatGPTCallback, chatGPTPublicClientId, isDesktopCallback } from '../shared/chatgpt.ts'
+import { chatGPTCallback, chatGPTPublicClientId, isDesktopCallback, nitkaPluginClient } from '../shared/chatgpt.ts'
 import { assistants, desktopClient, verifyClient } from './cimd.ts'
 import { hash, issuer, randomKey, resource, scope, seal, type Vault } from './vault.ts'
 
@@ -144,7 +144,7 @@ export function oauth(vault: Vault, drain: (id: string) => Promise<void>) {
     if (!parsed.success) return c.json({ error: 'invalid_client_metadata' }, 400)
     const { redirect_uris, token_endpoint_auth_method } = parsed.data
     const owner = callbackOwner(redirect_uris[0])
-    if (!owner) return c.json({ error: 'invalid_redirect_uri' }, 400)
+    if (!owner || owner === nitkaPluginClient) return c.json({ error: 'invalid_redirect_uri' }, 400)
     if (owner === desktopClient && token_endpoint_auth_method !== 'none') return c.json({ error: 'invalid_client_metadata' }, 400)
     return c.json({
       ...vault.register(redirect_uris[0], token_endpoint_auth_method),

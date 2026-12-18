@@ -1,4 +1,11 @@
 export const chatGPTCallback = 'https://chatgpt.com/connector_platform_oauth_redirect'
+const nitkaConnector = 'ZnnMLl7nWpaY'
+export const nitkaPluginClient = {
+  name: 'ChatGPT',
+  id: `https://chatgpt.com/oauth/${nitkaConnector}/client.json`,
+  callback: `https://chatgpt.com/connector/oauth/${nitkaConnector}`,
+} as const
+
 export const chatGPTPublicClientId = 'xnTQF7_AwA843fSNBBNcpTM0DzUvtF32WxycgurWdvQ'
 
 export function isDesktopCallback(uri: string) {

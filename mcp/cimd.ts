@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { chatGPTCallback } from '../shared/chatgpt.ts'
+import { chatGPTCallback, nitkaPluginClient } from '../shared/chatgpt.ts'
 
 export const desktopClient = {
   name: 'Desktop app', id: 'https://chatgpt.com/oauth/codex/client.json', callback: 'http://127.0.0.1/callback',
@@ -7,6 +7,7 @@ export const desktopClient = {
 
 export const assistants = [
   { name: 'ChatGPT', id: 'https://chatgpt.com/oauth/client.json', callback: chatGPTCallback },
+  nitkaPluginClient,
   { name: 'Claude', id: 'https://claude.ai/oauth/mcp-oauth-client-metadata', callback: 'https://claude.ai/api/mcp/auth_callback' },
   desktopClient,
 ] as const

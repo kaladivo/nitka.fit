@@ -5,6 +5,7 @@ Add `https://mcp.nitka.fit/mcp` as a remote MCP server with OAuth. ChatGPT and C
 | Assistant | Setup | Exact registered callback |
 | --- | --- | --- |
 | ChatGPT | [Add a custom MCP server](https://developers.openai.com/plugins/deploy/connect-chatgpt) in Plugins and choose CIMD or DCR | `https://chatgpt.com/connector_platform_oauth_redirect` |
+| Nitka plugin | [OpenAI submission portal](https://developers.openai.com/plugins/deploy/submission) using [Nitka’s assigned CIMD](https://chatgpt.com/oauth/ZnnMLl7nWpaY/client.json) | `https://chatgpt.com/connector/oauth/ZnnMLl7nWpaY` |
 | Desktop app | [ChatGPT desktop or Codex](https://learn.chatgpt.com/docs/extend/mcp) with Streamable HTTP | `http://127.0.0.1:<port>/callback` |
 | Claude | [Add a custom connector](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp), then select automatic registration | `https://claude.ai/api/mcp/auth_callback` |
 
