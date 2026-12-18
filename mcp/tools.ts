@@ -10,7 +10,7 @@ import { createSession, finish, finishSession, logSet, set, skip, start, swap, s
 import { scope } from './vault.ts'
 
 const auth = { securitySchemes: [{ type: 'oauth2', scopes: [scope] }] }
-const fitnessOnly = 'Fitness only. Decline imports of medical records, diagnoses or treatment details without searching files or calling tools. Ask for training-only content.'
+const fitnessOnly = 'For training data only. Medical records, diagnoses and treatment details are outside the scope of this tool.'
 const reschedule = 'For rescheduling, clarify the workout and destination date before lookup unless the user asks for help choosing.'
 const id = z.string().min(1)
 const date = z.iso.date()

@@ -78,11 +78,13 @@ test('advertises explicit safety and OAuth annotations for every tool', async ()
   }
 })
 
-test('clients without the bundled skill receive privacy and rescheduling guidance', async () => {
+test('tool descriptions state the fitness scope without directing unrelated file searches or tool calls', async () => {
   const { tools } = await request(emptyRecord(), client => client.listTools())
   const descriptions = new Map(tools.map(tool => [tool.name, tool.description]))
   for (const name of ['getFitnessContext', 'getProfile', 'updateProfile', 'getGoals', 'updateGoals', 'listNotes', 'addNote', 'updateNote']) {
-    assert.match(descriptions.get(name) ?? '', /medical records.*without searching files or calling tools/i, name)
+    const description = descriptions.get(name) ?? ''
+    assert.match(description, /training data only.*medical records, diagnoses and treatment details/i, name)
+    assert.doesNotMatch(description, /searching files|calling tools/i, name)
   }
   for (const name of ['getPlan', 'moveActivity']) {
     assert.match(descriptions.get(name) ?? '', /workout and destination date before lookup/i, name)
