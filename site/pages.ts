@@ -16,10 +16,14 @@ const records = [
   ['Plans', 'plans'], ['Sessions', 'sessions'], ['Measurements', 'measurements'],
 ]
 
+function navLabel(full: string, short: string) {
+  return `<span class="full">${full}</span><span class="short">${short}</span>`
+}
+
 export function page(title: string, content: string, path: string, description = 'Read the Nitka specification, JSON schemas and examples for a portable fitness record.') {
   const links = [
-    [spec, 'Specification'], ['/explore/', '<span><span class="record-prefix">Record </span>viewer</span>'],
-    ['/exercises/', 'Exercises'], ['/#agents', 'For agents'],
+    [spec, navLabel('Specification', 'Spec')], ['/explore/', navLabel('Record viewer', 'Viewer')],
+    ['/exercises/', 'Exercises'], ['/#agents', navLabel('For agents', 'Agents')],
   ]
   const current = path.startsWith(spec) || path === '/protocol/' ? spec : path.startsWith('/exercises/') ? '/exercises/' : path
   const name = escape(path === '/' ? title : title + ' · Nitka Protocol')

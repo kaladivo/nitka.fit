@@ -69,8 +69,12 @@ export const exerciseIndex = page('Exercise library', `
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 6 6"/></svg>
         <input type="search" id="query" aria-label="Search exercises" placeholder="Search exercises" autocomplete="off">
       </label>
-      <select id="muscle" aria-label="Primary muscle"><option value="">All muscles</option>${options('primary')}</select>
-      <select id="equipment" aria-label="Equipment"><option value="">All equipment</option>${options('equipment')}</select>
+      <label class="catalog-select">
+        <select id="muscle" aria-label="Primary muscle"><option value="">All muscles</option>${options('primary')}</select>
+      </label>
+      <label class="catalog-select">
+        <select id="equipment" aria-label="Equipment"><option value="">All equipment</option>${options('equipment')}</select>
+      </label>
       <label class="with-video"><input type="checkbox" id="video">With video</label>
     </div>
     <section class="previews" id="featured" aria-label="Featured demos">
