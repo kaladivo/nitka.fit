@@ -2,6 +2,8 @@ import { Fragment, useEffect, useMemo, useState } from 'react'
 import { Text, useWindowDimensions, View } from 'react-native'
 import { id, nameOf, setText } from '../record'
 import { Action, colors, Field, Icon, Mark, Page, Row, styles as s, Tap, useDesktop } from '../ui'
+import { ExerciseField } from '../exercises/Search'
+import { ExerciseLink } from '../exercises/Details'
 import { Frame, Progress, Scale, sidebarPadding, type Controls } from './Frame'
 import { clock, editSet, logSet, nextStep, numeric, prescription, previousSets, selectStep, setsFor, steps, swap, update, type SetEntry, type Step } from './model'
 import { Superset } from './Superset'
@@ -180,7 +182,9 @@ export default function Strength(controls: Controls & {
     <View style={{ gap: desktop ? 9 : 4 }}>
       {progress}
       <View style={s.spread}>
-        <Text accessibilityRole="header" style={[s.title, s.grow, desktop && s.desktopTitle, compact && { fontSize: 32, lineHeight: 34 }]}>{step.name}</Text>
+        <ExerciseLink name={step.name}>
+          <Text accessibilityRole="header" style={[s.title, { flexShrink: 1 }, desktop && s.desktopTitle, compact && { fontSize: 32, lineHeight: 34 }]}>{step.name}</Text>
+        </ExerciseLink>
         <Mark size={compact ? 42 : 60} />
       </View>
       <View style={s.spread}>
@@ -238,7 +242,7 @@ function ChangeExercise({ controls, step, back, done }: {
   return <Page title={title} onBack={back} label={nameOf(activity)}
     footer={<Action title={title} icon={step ? 'repeat' : 'plus'} disabled={!valid} onPress={submit} />}>
     {step && <Text style={s.body}>Replace {step.name} for the remaining sets. Your plan and logged sets stay the same.</Text>}
-    <Field label="Exercise name" value={name} onChangeText={setName} placeholder="Dumbbell press" />
+    <ExerciseField replacing={step?.name} value={name} onChangeText={setName} />
     {!step && <View style={s.row}>
       <View style={s.grow}><Field label="Sets" inputMode="numeric" value={sets} onChangeText={setSets} /></View>
       <View style={s.grow}><Field label="Reps" inputMode="numeric" value={reps} onChangeText={setReps} /></View>

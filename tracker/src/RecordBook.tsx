@@ -4,11 +4,12 @@ import { latestMeasurements, measurementOrder } from '../../shared/format'
 import { readNote } from '../../shared/note'
 import type { FitnessRecord, Measurement } from '../../shared/types'
 import { documentView, notePreview, noteText } from './markdown'
+import { ExerciseLibrary } from './exercises/Search'
 import { actual, dateText, type Entry, id, nameOf, statuses, timestamp, upsert, ymd } from './record'
 import { Action, colors, Field, Icon, Page, Row, styles, Tap, useDesktop } from './ui'
 
 type DocumentPage = ({ kind: 'profile' | 'goals' } | { kind: 'notes'; id?: string }) & { editing?: boolean }
-export type RecordPage = DocumentPage | { kind: 'sessions' } | { kind: 'history' }
+export type RecordPage = DocumentPage | { kind: 'library' } | { kind: 'sessions' } | { kind: 'history' }
   | { kind: 'measurement'; id?: string }
 
 type Navigate = (page?: RecordPage, mode?: 'replace' | 'finish') => void
@@ -121,6 +122,7 @@ export default function RecordBook({ record, entries, save, open, page, navigate
 }) {
   const desktop = useDesktop()
   const close = () => navigate()
+  if (page?.kind === 'library') return <ExerciseLibrary close={close} />
   if (page?.kind === 'sessions') {
     const history = entries.filter(item => item.session).sort((a, b) =>
       b.date.localeCompare(a.date) || (b.session?.startedAt ?? '').localeCompare(a.session?.startedAt ?? ''))
@@ -152,6 +154,7 @@ export default function RecordBook({ record, entries, save, open, page, navigate
       <View style={!desktop && styles.grow}><Row title="Profile" icon="user" onPress={() => navigate({ kind: 'profile' })} /></View>
       <View style={!desktop && styles.grow}><Row title="Goals" icon="target" onPress={() => navigate({ kind: 'goals' })} /></View>
     </View>
+    <Row title="Exercise library" icon="layers" onPress={() => navigate({ kind: 'library' })} />
     <Row title="Session history" icon="clock" onPress={() => navigate({ kind: 'sessions' })} />
   </View>
   const latest = latestMeasurements(record.measurements).reverse()

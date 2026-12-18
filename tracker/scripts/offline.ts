@@ -10,7 +10,7 @@ renameSync('dist' + bundle, 'dist/tracker.js')
 writeFileSync('dist/index.html', html.replace(bundle, '/tracker.js'))
 
 const urls = [...new Bun.Glob('**/*').scanSync({cwd:'dist', onlyFiles:true})]
-  .filter(path => !path.endsWith('.map') && path !== 'sw.js' && path !== 'share.png' && path !== 'approve.html')
+  .filter(path => !path.startsWith('exercises/') && !path.endsWith('.map') && path !== 'sw.js' && path !== 'share.png' && path !== 'approve.html')
   .sort().map(path => '/' + path)
 const worker = readFileSync('scripts/worker.js', 'utf8')
 const hash = createHash('sha256').update(worker)

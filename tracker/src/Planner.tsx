@@ -3,6 +3,7 @@ import { Text, View } from 'react-native'
 import type { Activity, Exercise } from '../../shared/types'
 import { Action, colors, Field, Icon, Page, styles, Tap, useDesktop, type IconName } from './ui'
 import { dateText, id, nameOf, ymd } from './record'
+import { ExerciseField } from './exercises/Search'
 import Calendar from './Calendar'
 import DateField from './DateField'
 
@@ -55,14 +56,14 @@ function ExerciseForm({ item, index, change, remove }: {
   function input(key: keyof Omit<Draft, 'original' | 'key'>) {
     return { value: item[key], onChangeText: (value: string) => change({ ...item, [key]: value }) }
   }
-  const trash = <Tap label={'Remove exercise ' + (index + 1)} style={{ ...styles.touch, height: 49 }} onPress={remove}>
+  const trash = <Tap label={'Remove exercise ' + (index + 1)} style={{ ...styles.touch, height: 49, marginTop: 24 }} onPress={remove}>
     <Icon name="trash-2" size={18} color={colors.muted} />
   </Tap>
   return <View style={{ gap: 10, paddingTop: 14, borderTopColor: colors.line, borderTopWidth: 1 }}>
-    <View style={desktop ? [styles.row, { alignItems: 'flex-end' }] : { gap: 10 }}>
-      <View style={[styles.row, { alignItems: 'flex-end', gap: 6 }, desktop && styles.grow]}>
+    <View style={desktop ? [styles.row, { alignItems: 'flex-start' }] : { gap: 10 }}>
+      <View style={[styles.row, { alignItems: 'flex-start', gap: 6 }, desktop && styles.grow]}>
         <View style={styles.grow}>
-          <Field label={'Exercise ' + (index + 1)} accessibilityLabel="Exercise name" placeholder="Bench press" {...input('name')} />
+          <ExerciseField label={'Exercise ' + (index + 1)} {...input('name')} />
         </View>
         {!desktop && trash}
       </View>

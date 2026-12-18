@@ -1,3 +1,4 @@
+import { exerciseHistory, exerciseSets } from '../exercises/library'
 import { elapsedMs, type TimerState } from '../../../shared/elapsed'
 import type { Activity, Exercise, LoggedSet, Session } from '../../../shared/types'
 
@@ -208,17 +209,15 @@ export function editSet(activity: Activity, session: LiveSession, item: { exerci
 }
 
 export function previousSets(sessions: Session[], name: string) {
-  const previous = sessions.filter(session => session.status === 'completed')
-    .sort((a, b) => Date.parse(b.startedAt ?? '') - Date.parse(a.startedAt ?? ''))
-  for (const session of previous) {
-    const sets = setsFor(session, name)
+  for (const entry of exerciseHistory(sessions, name)) {
+    const sets = entry.sets.filter(working)
     if (sets.length) return sets
   }
   return []
 }
 
 export function setsFor(session: Session, name: string) {
-  return (session.exercises ?? []).flatMap(ex => key(ex.name) === key(name) ? ex.sets.filter(working) : [])
+  return exerciseSets(session, name).filter(working)
 }
 
 export function numeric(text: string, integer = false) {
