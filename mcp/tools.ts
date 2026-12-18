@@ -10,6 +10,8 @@ import { createSession, finish, finishSession, logSet, set, skip, start, swap, s
 import { scope } from './vault.ts'
 
 const auth = { securitySchemes: [{ type: 'oauth2', scopes: [scope] }] }
+const fitnessOnly = 'Fitness only. Decline imports of medical records, diagnoses or treatment details without searching files or calling tools. Ask for training-only content.'
+const reschedule = 'For rescheduling, clarify the workout and destination date before lookup unless the user asks for help choosing.'
 const id = z.string().min(1)
 const date = z.iso.date()
 const content = z.string()
@@ -53,22 +55,22 @@ export function registerTools(server: McpServer, record: FitnessRecord): void {
     })
   }
 
-  read('getFitnessContext', 'Read the fitness overview. Supply the user’s local date. Defaults to UTC today.',
+  read('getFitnessContext', `Read the fitness overview. Supply the user’s local date. Defaults to UTC today. Skip for general questions. ${fitnessOnly}`,
     z.strictObject({ date: date.optional() }),
     (source, args) => getFitnessContext(source, args.date ?? new Date().toISOString().slice(0, 10)))
 
   for (const [field, label] of [['profile', 'Profile'], ['goals', 'Goals']] as const) {
-    read('get' + label, `Read the current ${field} Markdown.`, z.strictObject({}), source => source[field])
-    write('update' + label, 'change', `Replace the ${field} Markdown. Read first and preserve unrelated text.`,
+    read('get' + label, `Read the current ${field} Markdown. ${fitnessOnly}`, z.strictObject({}), source => source[field])
+    write('update' + label, 'change', `Replace the ${field} Markdown. Read first and preserve unrelated text. ${fitnessOnly}`,
       z.strictObject({ content }), (draft, args) => {
         draft[field] = args.content
         return field
       })
   }
 
-  read('listNotes', 'Read dated Markdown notes, newest first. Supply id for the original source.',
+  read('listNotes', `Read dated Markdown notes, newest first. Supply id for the original source. ${fitnessOnly}`,
     range, listNotes)
-  write('addNote', 'append', 'Add a dated Markdown note. Choose a unique ID and reuse it for retries.',
+  write('addNote', 'append', `Add a dated Markdown note. Choose a unique ID and reuse it for retries. ${fitnessOnly}`,
     z.strictObject({ id, date, content }), (draft, note) => {
       const current = draft.notes.find(n => n.id === note.id)
       if (!current) draft.notes.push(note)
@@ -77,7 +79,7 @@ export function registerTools(server: McpServer, record: FitnessRecord): void {
       }
       return note.id
     })
-  write('updateNote', 'change', 'Replace the Markdown of one existing note, optionally correcting its date.',
+  write('updateNote', 'change', `Replace the Markdown of one existing note, optionally correcting its date. ${fitnessOnly}`,
     z.strictObject({ id, date: date.optional(), content }), (draft, note) => {
       const current = draft.notes.find(n => n.id === note.id)
       if (!current) throw new Error('Unknown note ID.')
@@ -92,11 +94,11 @@ export function registerTools(server: McpServer, record: FitnessRecord): void {
       matches: search(query).slice(0, 5).map(({ id, name, primary, secondary, equipment, video }) =>
         ({ exerciseId: id, name, primary, secondary, equipment, hasVideo: !!video })),
     }))))
-  read('getPlan', 'Read plans by week ID or inclusive activity dates. JSON returns complete matching weeks.',
+  read('getPlan', `Read plans by week ID or inclusive activity dates. JSON returns complete matching weeks. ${reschedule}`,
     view, getPlan)
   write('updatePlan', 'change', 'Patch a plan by ID. New plans need a Monday weekStart. Merge activities by stable ID. New activities need date and activity. Supply the complete exercise list when changing exercises. Keep the requested names and include exerciseId from searchExercises where matched. Only remove unlinked activities using removeActivityIds.',
     planPatch, updatePlan)
-  write('moveActivity', 'change', 'Reschedule one activity by ID, including across weeks. Keeps session links.',
+  write('moveActivity', 'change', `Reschedule one activity by ID, including across weeks. Keeps session links. ${reschedule}`,
     z.strictObject({ activityId: id, date }), (draft, args) => moveActivity(draft, args.activityId, args.date))
 
   read('getSessions', 'Read sessions by ID or inclusive local dates. Skips use their planned dates.',
