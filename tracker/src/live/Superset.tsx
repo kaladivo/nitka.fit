@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ComponentRef } from 'react'
 import { Text, View } from 'react-native'
+import { ExerciseLink } from '../exercises/Details'
 import { setText } from '../record'
 import { Action, colors, Icon, Mark, styles as s, Tap, useDesktop } from '../ui'
 import { clock, prescription, roundRest, type LiveSession, type SetEntry, type Step } from './model'
@@ -72,6 +73,7 @@ export function Superset({ rows, fields, session, edit, select, swap }: Props) {
       <View style={desktop && s.grow}>
         <View style={s.spread}>
           {canSelect ? <Tap label={'Select ' + label} onPress={() => select(step)} style={{ flexShrink: 1 }}>{heading}</Tap> : heading}
+          {current && <ExerciseLink name={name} />}
           {entry ? <Tap label={'Edit ' + label} onPress={() => edit(entry)} style={{ ...s.touch, minWidth: desktop ? 40 : 60 }}>
             <Icon name="edit-2" size={16} />
           </Tap> : current && <Tap label={'Swap ' + step.name} onPress={() => swap(step)}

@@ -11,6 +11,7 @@ import SessionBanner from './SessionBanner'
 import Live, { type LivePage } from './Live'
 import { meditationBells } from './live/bell'
 import { useNavigation } from './navigation'
+import { ExerciseDetails, ShowExercise } from './exercises/Details'
 import Planner from './Planner'
 import Preview from './Preview'
 import RecordBook, { type RecordPage } from './RecordBook'
@@ -26,7 +27,7 @@ type Screen = { kind: 'logout' | 'backup' } | { kind: 'connections'; explorer?: 
   | { kind: 'plan'; activityId?: string; date: string; type?: string }
   | { kind: 'record'; page: RecordPage } | { kind: 'settings'; page: SettingsPage }
   | { kind: 'preview' | 'live'; activityId: string; sessionId?: string; page?: LivePage; cancel?: boolean }
-type Route = { tab: Tab; screen?: Screen }
+type Route = { tab: Tab; screen?: Screen; exercise?: string }
 
 type AccountState =
   | { page: 'loading' }
@@ -154,7 +155,7 @@ function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
   const pending = useRef(0)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const [{ tab, screen }, nav] = useNavigation<Route>({ tab: 'Plan' })
+  const [{ tab, screen, exercise }, nav] = useNavigation<Route>({ tab: 'Plan' })
   const setTab = (next: Tab) => { if (next !== tab) nav.push({ tab: next }) }
   const setScreen = (screen: Screen) => nav.push({ tab, screen })
   const [date, select] = useState(() => ymd())
@@ -319,7 +320,10 @@ function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
         <Text style={[styles.hint, styles.grow]} accessibilityRole="alert">{error}</Text>
         <Icon name="x" />
       </Tap>}
-      {content()}
+      <ShowExercise.Provider value={name => nav.push({ tab, screen, exercise: name })}>
+        {content()}
+      </ShowExercise.Provider>
+      {exercise && !store.deleted && <ExerciseDetails name={exercise} sessions={record.sessions} close={close} />}
       {ongoing.length > 0 && <SessionBanner sessions={ongoing} open={item => show(item, 'live')} />}
     </View>
     {!desktop && root && <View accessibilityRole="navigation" style={{ ...styles.row, gap: 0, borderTopColor: colors.line, borderTopWidth: 1 }}>

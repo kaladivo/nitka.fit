@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Text, View } from 'react-native'
 import type { Session } from '../../shared/types'
+import { ExerciseLink } from './exercises/Details'
 import { actual, dateText, nameOf, setText, statuses, type Entry } from './record'
 import { Action, Mark, Page, Row, styles, useDesktop } from './ui'
 
@@ -23,8 +24,8 @@ function Plan({ activity, date, session }: Entry) {
         e.superset && 'Superset ' + e.superset,
       ].filter(Boolean).join(' · ')
       return <View key={i} style={[styles.rule, { paddingBottom: 14, gap: 5 }]}>
-        <View style={[styles.spread, { alignItems: 'baseline' }]}>
-          <Text style={[styles.strong, styles.grow]}>{e.name}</Text>
+        <View style={styles.spread}>
+          <ExerciseLink name={e.name}><Text style={[styles.strong, { flexShrink: 1 }]}>{e.name}</Text></ExerciseLink>
           <Text style={styles.strong}>{e.sets} × {Array.isArray(e.reps) ? e.reps.join('–') : e.reps} reps</Text>
         </View>
         {!!details && <Text style={styles.detail}>{details}</Text>}
@@ -47,7 +48,9 @@ function Result({ session }: {session: Session}) {
     {session.avgHr !== undefined && <Text style={styles.body}>{session.avgHr} bpm average</Text>}
     {session.rpe !== undefined && <Text style={styles.body}>Effort {session.rpe}/10</Text>}
     {session.exercises?.map((e, i) => <View key={i} style={[styles.rule, { gap: 4, paddingVertical: 7 }]}>
-      <Text style={styles.strong}>{e.name}</Text>
+      <View style={styles.row}>
+        <ExerciseLink name={e.name}><Text style={[styles.strong, { flexShrink: 1 }]}>{e.name}</Text></ExerciseLink>
+      </View>
       {e.sets.map((set, j) => <Text style={styles.body} key={j}>{setText(set)}</Text>)}
       {!!e.notes && <Text style={styles.detail}>{e.notes}</Text>}
     </View>)}

@@ -1,3 +1,4 @@
+import { exerciseVideos } from './exercises'
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
@@ -22,3 +23,5 @@ const fonts = {
 for (const [file, source] of Object.entries(fonts)) {
   copyFileSync('node_modules/' + source + '.woff2', 'public/' + file + '.woff2')
 }
+
+await exerciseVideos()
