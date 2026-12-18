@@ -23,7 +23,7 @@ Show targets, including exercise prescriptions, and the linked session's current
 
 ### Thu 2026-12-17
 - Strength (a1) · completed (s1)
-  - Bench press · 3 × 8–12 reps · rest 120 s
+  - Bench press · 3 × 8–12 reps · rest 120 s · exercise (barbell-bench-press)
 - Meditation (a2) · 20 min target · in progress (s2)
 
 ### Fri 2026-12-18

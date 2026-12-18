@@ -80,3 +80,19 @@ test('identity checks protect whole documents, weeks, activities and logged sets
   expect(validateRecord({ ...parsed.record, plans: [...parsed.record.plans, other] })[0]).toContain('Duplicate activity')
   expect(validateRecord({ ...parsed.record, plans: [...parsed.record.plans, { ...other, weekStart }] })[0]).toContain('Duplicate week')
 })
+
+test('plan and session exercise IDs must be nonempty strings but may refer to a newer catalog', () => {
+  function records(exerciseId: unknown) {
+    const exercise = { name: 'Press', exerciseId }
+    const planned = { ...activity, exercises: [{ ...exercise, sets: 2, reps: 8 }] }
+    return parseFiles([
+      json(planFile, { ...plan, activities: [planned] }),
+      json(sessionFile, { ...session, exercises: [{ ...exercise, sets: [{ reps: 8 }] }] }),
+    ])
+  }
+  for (const invalid of ['', 123]) expect(records(invalid).errors).toHaveLength(2)
+  const { record, errors } = records('future-press')
+  expect(errors).toEqual([])
+  expect(record.plans[0].activities[0].exercises?.[0].exerciseId).toBe('future-press')
+  expect(record.sessions[0].exercises?.[0].exerciseId).toBe('future-press')
+})

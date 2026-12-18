@@ -20,7 +20,7 @@ export function activityIcon(activity: string): IconName {
 type Draft = ReturnType<typeof draft>
 function draft(exercise?: Exercise) {
   return {
-    key: id(), original: exercise, name: exercise?.name ?? '',
+    key: id(), original: exercise, name: exercise?.name ?? '', exerciseId: exercise?.exerciseId,
     sets: String(exercise?.sets ?? 3),
     reps: Array.isArray(exercise?.reps) ? exercise.reps.join('-') : String(exercise?.reps ?? 10),
     rest: String(exercise ? exercise.restSec ?? '' : 90),
@@ -40,7 +40,7 @@ function exercise(d: Draft, index: number): Exercise {
   const min = number(low, 'reps', true, 1)
   if (extra !== undefined) throw new Error('Use a count or range for reps, like 8 or 8-12.')
   return {
-    ...d.original, name: d.name.trim(), sets: number(d.sets, 'sets', true, 1),
+    ...d.original, name: d.name.trim(), exerciseId: d.exerciseId, sets: number(d.sets, 'sets', true, 1),
     reps: high === undefined ? min : [min, number(high, 'upper rep limit', true, min)],
     restSec: d.rest.trim() ? number(d.rest, 'rest time', true) : undefined,
     rir: d.rir.trim() ? number(d.rir, 'reps in reserve', true) : undefined,
@@ -63,7 +63,8 @@ function ExerciseForm({ item, index, change, remove }: {
     <View style={desktop ? [styles.row, { alignItems: 'flex-start' }] : { gap: 10 }}>
       <View style={[styles.row, { alignItems: 'flex-start', gap: 6 }, desktop && styles.grow]}>
         <View style={styles.grow}>
-          <ExerciseField label={'Exercise ' + (index + 1)} {...input('name')} />
+          <ExerciseField label={'Exercise ' + (index + 1)} value={item.name}
+            onChange={(name, exerciseId) => change({ ...item, name, exerciseId })} />
         </View>
         {!desktop && trash}
       </View>

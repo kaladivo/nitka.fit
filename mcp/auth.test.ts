@@ -500,6 +500,16 @@ test('expired approvals and codes cannot authorize later access', async t => {
   assert.equal(await checkStatus(f.store.connections[0]), 'disconnected')
 })
 
+test('catalog search needs a connection but never opens the fitness record', async t => {
+  const run = t.mock.fn(async () => { throw new Error('Unexpected record access') })
+  const f = await fixture(t, run)
+  const a = await f.begin('Claude')
+  const sdk = await a.finish((await a.approve()).searchParams.get('code')!)
+  const result = await sdk.callTool({ name: 'searchExercises', arguments: { queries: ['Bench press'] } })
+  assert.match(JSON.stringify(result.content), /barbell-bench-press/)
+  assert.equal(run.mock.callCount(), 0)
+})
+
 test('tool responses wait for persistence and sync failures stay private', async t => {
   const privateError = randomKey()
   const f = await fixture(t, async (_, callback) => {

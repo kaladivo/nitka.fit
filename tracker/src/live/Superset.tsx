@@ -37,7 +37,7 @@ export function Superset({ rows, active, session, edit, select, swap, log }: Pro
                 <Text accessibilityRole="header" style={[s.heading, { fontSize: 25, lineHeight: 27 }]}>{step.name}</Text>
                 <Text style={s.detail}>{prescription(step, false)}</Text>
               </Tap>
-              <ExerciseLink name={step.name} />
+              <ExerciseLink name={step.name} exerciseId={step.exerciseId} />
               <Tap label={'Swap ' + step.name} onPress={() => swap(step)} style={{ ...s.touch, ...s.row, gap: 5 }}>
                 <Icon name="repeat" size={16} /><Text style={[s.strong, { fontSize: 14 }]}>Swap</Text>
               </Tap>

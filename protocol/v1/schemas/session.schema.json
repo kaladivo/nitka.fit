@@ -23,6 +23,7 @@
         "required": ["name", "sets"],
         "properties": {
           "name": { "type": "string", "minLength": 1 },
+          "exerciseId": { "type": "string", "minLength": 1, "description": "Optional stable Nitka catalog ID for this movement. Keep the display name even when linked." },
           "sets": { "type": "array", "items": { "$ref": "#/$defs/set" } },
           "notes": { "type": "string" }
         }

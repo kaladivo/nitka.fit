@@ -27,7 +27,7 @@ export default function Strength(controls: Controls & {
   const step = nextStep(list, session)
   const members = useMemo(() => {
     const group = step?.superset ? list.filter(item => item.superset === step.superset) : step ? [step] : []
-    return group.map(item => ({ step: item, previous: previousSets(record.sessions, item.name), recent: setsFor(session, item.name) }))
+    return group.map(item => ({ step: item, previous: previousSets(record.sessions, item), recent: setsFor(session, item) }))
   }, [list, step, record.sessions, session])
   const openList = () => setPage('list')
   const logged = (session.exercises ?? []).flatMap((ex, exercise) => ex.sets.map((set, index) => ({ exercise, index, set })))
@@ -188,7 +188,7 @@ export default function Strength(controls: Controls & {
     <View style={{ gap: desktop ? 9 : 4 }}>
       {progress}
       <View style={s.spread}>
-        <ExerciseLink name={step.name}>
+        <ExerciseLink name={step.name} exerciseId={step.exerciseId}>
           <Text accessibilityRole="header" style={[s.title, { flexShrink: 1 }, desktop && s.desktopTitle, compact && { fontSize: 32, lineHeight: 34 }]}>{step.name}</Text>
         </ExerciseLink>
         <Mark size={compact ? 42 : 60} />
@@ -212,13 +212,14 @@ function ChangeExercise({ controls, step, back, done }: {
 }) {
   const { session, save, activity } = controls
   const [name, setName] = useState('')
+  const [exerciseId, setExerciseId] = useState<string>()
   const [sets, setSets] = useState('3')
   const [reps, setReps] = useState('10')
   const valid = name.trim() && (step ? name.trim() !== step.name : numeric(sets, true) > 0 && numeric(reps, true) > 0)
   const title = step ? 'Swap exercise' : 'Add exercise'
   function submit() {
-    const exercise = { name: name.trim(), sets: numeric(sets, true), reps: numeric(reps, true) }
-    if (step) save(swap(session, step, exercise.name))
+    const exercise = { name: name.trim(), exerciseId, sets: numeric(sets, true), reps: numeric(reps, true) }
+    if (step) save(swap(session, step, exercise.name, exerciseId))
     else {
       const next = update(session, {}, { added: [...session.nitkaLive?.added ?? [], exercise] })
       save(selectStep(next, steps(activity, next).at(-1)!))
@@ -228,7 +229,7 @@ function ChangeExercise({ controls, step, back, done }: {
   return <Page title={title} onBack={back} label={nameOf(activity)}
     footer={<Action title={title} icon={step ? 'repeat' : 'plus'} disabled={!valid} onPress={submit} />}>
     {step && <Text style={s.body}>Replace {step.name} for the remaining sets. Your plan and logged sets stay the same.</Text>}
-    <ExerciseField replacing={step?.name} value={name} onChangeText={setName} />
+    <ExerciseField replacing={step} value={name} onChange={(value, id) => { setName(value); setExerciseId(id) }} />
     {!step && <View style={s.row}>
       <View style={s.grow}><Field label="Sets" inputMode="numeric" value={sets} onChangeText={setSets} /></View>
       <View style={s.grow}><Field label="Reps" inputMode="numeric" value={reps} onChangeText={setReps} /></View>

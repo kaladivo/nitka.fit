@@ -21,3 +21,14 @@ export async function open(request?: ProfileRequest) {
 
 export const isConsent = () => ['/approve', '/connect'].includes(window.location.pathname)
 export const closeConsent = () => window.history.replaceState(null, '', '/')
+
+export function takeExerciseLink({ location, history }: {
+  location: Pick<Location, 'href'>; history: Pick<History, 'state' | 'replaceState'>
+}) {
+  const url = new URL(location.href)
+  const id = url.searchParams.get('exercise')
+  if (url.pathname !== '/' || id === null) return null
+  url.searchParams.delete('exercise')
+  history.replaceState(history.state, '', url)
+  return id
+}

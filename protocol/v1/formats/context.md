@@ -36,6 +36,7 @@ Keep two strength sessions a week, work toward a spring half marathon and medita
 
 ## Week of 2026-12-14 (w1)
 - Thu 17 · Strength (a1) · completed (s1)
+  - Target · Bench press · 3 × 8–12 reps · rest 120 s · exercise (barbell-bench-press)
 - Thu 17 · Meditation (a2) · 20 min target · in progress (s2)
 - Fri 18 · Running (a3) · 5 km target · planned
 

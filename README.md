@@ -25,6 +25,7 @@ Your [plan](protocol/v1/examples/plans/2026-12-14.json) still shows three sets o
 
 ## Try Nitka
 
+- **Browse exercises.** [Search by name, muscle or equipment](https://nitka.fit/exercises/) or download the [versioned catalog](https://nitka.fit/exercises/v1/exercises.json). Exercise IDs connect plans with history across different display names.
 - **Explore without an account.** [Open the sample week](https://nitka.fit/explore/#plans) and choose **View session** to compare the plan with the workout.
 - **Track your training.** [Open the tracker](https://app.nitka.fit/), create an account and save your recovery secret. Add an activity to your week and log it from your phone, even offline. See the [tracker guide](tracker/README.md) for sync, recovery and exports.
 - **Take your record with you.** Choose **Settings → Export record** to download a ZIP of Markdown and JSON files. [Open it locally](https://nitka.fit/explore/#import) in the viewer. Keep the ZIP private. It’s unencrypted.
@@ -37,7 +38,7 @@ Your [plan](protocol/v1/examples/plans/2026-12-14.json) still shows three sets o
 | [protocol](protocol/README.md) | Portable Fitness Record v1, [JSON Schemas](protocol/v1/schemas/), [Markdown formats](protocol/v1/formats/README.md) and [fictional records](protocol/v1/examples/) |
 | [site](site/) | [nitka.fit](https://nitka.fit/), the specification and the in-browser record viewer |
 | [tracker](tracker/) | [app.nitka.fit](https://app.nitka.fit/), an offline-capable web app built with Expo |
-| [shared](shared/) | Record types, validation and the Markdown summary for assistants |
+| [shared](shared/) | [Exercise catalog](shared/catalog.json), record types, validation and Markdown for assistants |
 | [sync](sync/README.md) | Local storage and encrypted sync with Evolu |
 | [mcp](mcp/README.md) · [skill](skill/README.md) | OAuth, MCP tools and the ChatGPT plugin |
 
@@ -45,7 +46,7 @@ Your [plan](protocol/v1/examples/plans/2026-12-14.json) still shows three sets o
 
 Use Bun, Node.js 24 and Python 3. Each package has its own lockfile. Run the commands from the repository root.
 
-Build the shared validators first for either app.
+Build the shared validators first for either app. The first website and tracker builds download a pinned video archive (about 54 MiB) and verify each clip before serving it locally.
 
 ```sh
 (cd shared && bun install --frozen-lockfile && bun run generate)

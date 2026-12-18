@@ -62,7 +62,7 @@ const first = { sessionId: 's1', exercise: 'Bench press', setId: 'set1', reps: 1
 
 test('advertises explicit safety and OAuth annotations for every tool', async () => {
   const { tools } = await request(emptyRecord(), client => client.listTools())
-  const reads = ['getFitnessContext', 'getProfile', 'getGoals', 'listNotes', 'getPlan', 'getSessions', 'getMeasurements']
+  const reads = ['getFitnessContext', 'getProfile', 'getGoals', 'listNotes', 'searchExercises', 'getPlan', 'getSessions', 'getMeasurements']
   const additions = ['addNote', 'startSession', 'logSet']
   const changes = ['updateProfile', 'updateGoals', 'updateNote', 'updatePlan', 'moveActivity',
     'swapExercise', 'finishSession', 'skipActivity', 'recordMeasurement']
@@ -76,6 +76,119 @@ test('advertises explicit safety and OAuth annotations for every tool', async ()
     assert.equal(t.inputSchema.type, 'object')
     assert.doesNotMatch(JSON.stringify(t.inputSchema), /"items":\[/, t.name + ' must use a single array item schema')
   }
+})
+
+test('catalog search keeps batch order and unmatched names, with bounded candidates', async () => {
+  const { call, reject } = setup()
+  const queries = ['Reverse machine fly', 'My custom movement', 'bench']
+  const [reverse, custom, bench] = JSON.parse(await call('searchExercises', { queries }))
+  assert.equal(reverse.matches[0].exerciseId, 'machine-reverse-fly')
+  assert.equal(reverse.matches[0].hasVideo, true)
+  assert.deepEqual(custom, { query: queries[1], matches: [] })
+  assert.equal(bench.matches.length, 5)
+  await reject('searchExercises', { queries: ['  '] })
+  await reject('searchExercises', { queries: Array(21).fill('press') })
+})
+
+test('display names survive catalog links, and renaming a movement cannot carry a stale link', async () => {
+  const { record, call, reject } = setup()
+  const patch = (item: typeof exercise & { exerciseId?: string }) => ({
+    ...week, activities: [{ ...week.activities[0], exercises: [item] }],
+  })
+  const press = { ...exercise, name: 'Tlaky vsedě', exerciseId: 'seated-dumbbell-press' }
+  await reject('updatePlan', patch({ ...press, exerciseId: 'invented' }))
+  await call('updatePlan', patch(press))
+  assert.deepEqual(record.plans[0].activities[0].exercises, [press])
+  await call('updatePlan', patch({ ...exercise, name: press.name, sets: 2 }))
+  assert.deepEqual(record.plans[0].activities[0].exercises, [{ ...press, sets: 2 }])
+  record.plans[0].activities[0].exercises![0].exerciseId = 'retired-id'
+  await call('updatePlan', patch({ ...press, exerciseId: 'retired-id' }))
+  assert.equal(record.plans[0].activities[0].exercises![0].exerciseId, 'retired-id')
+  await call('updatePlan', patch(exercise))
+  assert.deepEqual(record.plans[0].activities[0].exercises, [exercise])
+})
+
+test('spontaneous sets reuse their own link while custom swaps stay unlinked', async () => {
+  const { record, call, reject } = setup()
+  await call('startSession', { id: start.id, startedAt, activity: 'strength' })
+  await reject('logSet', { ...first, exerciseId: 'invented' })
+  await call('logSet', { ...first, exerciseId: 'barbell-bench-press' })
+  await call('logSet', { ...first, exercise: 'Custom', setId: 'second' })
+  await call('logSet', { ...first, setId: 'third' })
+  await call('swapExercise', { sessionId: start.id, from: first.exercise, to: 'My variation' })
+  await call('logSet', { ...first, exercise: 'My variation', setId: 'fourth' })
+  assert.deepEqual(record.sessions[0].exercises!.map(e => e.exerciseId),
+    ['barbell-bench-press', undefined, 'barbell-bench-press', undefined])
+})
+
+test('retired links allow ongoing sets and exact retries but cannot be assigned anew', async () => {
+  const { record, call, retry, reject } = setup()
+  await call('updatePlan', week)
+  record.plans[0].activities[0].exercises![0].exerciseId = 'retired-press'
+  await call('startSession', start)
+  const prior = { ...first, exerciseId: 'retired-press' }
+  await retry('logSet', prior)
+  await reject('logSet', { ...prior, exercise: 'Another press', setId: 'other' })
+  const swap = { sessionId: start.id, from: first.exercise, to: 'Fly', swapId: 'switch' }
+  await reject('swapExercise', { ...swap, toExerciseId: 'retired-fly' })
+  await call('swapExercise', { ...swap, toExerciseId: 'machine-reverse-fly' })
+  record.sessions[0].exercises![1].exerciseId = 'retired-fly'
+  await retry('swapExercise', { ...swap, toExerciseId: 'retired-fly' })
+  await retry('logSet', { ...first, setId: 'fly', exercise: 'Fly', exerciseId: 'retired-fly' })
+  await call('logSet', prior)
+  assert.deepEqual(record.sessions[0].exercises!.map(e => e.sets.length), [1, 1])
+})
+
+test('an extra set of the original movement cannot fill or relink its replacement', async () => {
+  const { record, call } = setup()
+  await call('updatePlan', week)
+  await call('startSession', start)
+  await call('swapExercise', {
+    sessionId: start.id, from: first.exercise, to: 'Fly', toExerciseId: 'machine-reverse-fly',
+  })
+  await call('logSet', { ...first, exerciseId: 'barbell-bench-press' })
+  await call('logSet', { ...first, exercise: 'Fly', setId: 'fly1' })
+  await call('logSet', { ...first, exercise: 'Fly', setId: 'fly2' })
+  assert.equal(record.sessions[0].exercises![2].exerciseId, 'machine-reverse-fly')
+  await call('swapExercise', { sessionId: start.id, from: 'Fly', to: 'Push-up' })
+  assert.equal(Reflect.get(record.sessions[0].exercises![3], 'nitkaSlot'), '["bench press",0]')
+})
+
+test('reordering or removing duplicate names preserves extensions and retired links', async () => {
+  const { record, call } = setup()
+  await call('updatePlan', week)
+  const press = { name: 'Press', reps: 8, sets: 3 }
+  const retired = { ...press, exerciseId: 'retired-press' }
+  const current = { ...press, exerciseId: 'barbell-bench-press' }
+  const old = { ...retired, tempo: 'slow' }
+  const other = { ...current, tempo: 'fast' }
+  record.plans[0].activities[0].exercises = [old, other]
+  const patch = (exercises: typeof press[]) => ({ id: 'w1', activities: [{ id: 'a1', exercises }] })
+  await call('updatePlan', patch([press, retired]))
+  assert.deepEqual(record.plans[0].activities[0].exercises, [other, old])
+  await call('updatePlan', patch([retired]))
+  assert.deepEqual(record.plans[0].activities[0].exercises, [old])
+})
+
+test('the active occurrence carries its catalog ID through interleaved sets and swaps', async () => {
+  const { record, call, reject, retry } = setup()
+  const press = { ...exercise, name: 'Press', exerciseId: 'barbell-bench-press', sets: 1 }
+  const other = { ...press, exerciseId: 'dumbbell-bench-press', sets: 3 }
+  await call('updatePlan', { ...week, activities: [{ ...week.activities[0], exercises: [press, other] }] })
+  await call('startSession', start)
+  const set = { ...first, exercise: press.name }
+  await retry('logSet', set)
+  await reject('logSet', { ...set, exerciseId: other.exerciseId })
+  await call('logSet', { ...set, setId: 'second' })
+  const swap = { sessionId: start.id, from: press.name, to: 'My fly', toExerciseId: 'machine-reverse-fly', swapId: 'switch' }
+  await reject('swapExercise', { ...swap, toExerciseId: 'invented' })
+  await retry('swapExercise', swap)
+  await reject('swapExercise', { ...swap, toExerciseId: press.exerciseId })
+  await call('logSet', { ...set, exercise: 'Custom', setId: 'extra' })
+  await reject('logSet', { ...set, exercise: swap.to, setId: 'third', exerciseId: other.exerciseId })
+  await retry('logSet', { ...set, exercise: swap.to, setId: 'third' })
+  const logged = record.sessions[0].exercises!.filter(e => e.sets.length)
+  assert.deepEqual(logged.map(e => e.exerciseId), [press.exerciseId, other.exerciseId, undefined, swap.toExerciseId])
 })
 
 test('updatePlan accepts a rep count or exactly two positive range endpoints', async () => {

@@ -1,5 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
+import { search } from '../shared/exercises.ts'
 import { getFitnessContext } from '../shared/format.ts'
 import type { FitnessRecord } from '../shared/types.ts'
 import { validateRecord } from '../shared/validate.ts'
@@ -84,9 +85,16 @@ export function registerTools(server: McpServer, record: FitnessRecord): void {
       return note.id
     })
 
+  read('searchExercises', 'Search the Nitka exercise library before planning or swapping. Supply up to 20 exercise names, aliases, muscles or equipment. Each query returns up to five candidates. Use exerciseId only for a matching movement and variant.',
+    z.strictObject({ queries: z.array(z.string().trim().min(1).max(120)).min(1).max(20) }),
+    (_, { queries }) => JSON.stringify(queries.map(query => ({
+      query,
+      matches: search(query).slice(0, 5).map(({ id, name, primary, secondary, equipment, video }) =>
+        ({ exerciseId: id, name, primary, secondary, equipment, hasVideo: !!video })),
+    }))))
   read('getPlan', 'Read plans by week ID or inclusive activity dates. JSON returns complete matching weeks.',
     view, getPlan)
-  write('updatePlan', 'change', 'Patch a plan by ID. New plans need a Monday weekStart. Merge activities by stable ID. New activities need date and activity. Supply the complete exercise list when changing exercises. Only remove unlinked activities using removeActivityIds.',
+  write('updatePlan', 'change', 'Patch a plan by ID. New plans need a Monday weekStart. Merge activities by stable ID. New activities need date and activity. Supply the complete exercise list when changing exercises. Keep the requested names and include exerciseId from searchExercises where matched. Only remove unlinked activities using removeActivityIds.',
     planPatch, updatePlan)
   write('moveActivity', 'change', 'Reschedule one activity by ID, including across weeks. Keeps session links.',
     z.strictObject({ activityId: id, date }), (draft, args) => moveActivity(draft, args.activityId, args.date))
@@ -95,9 +103,9 @@ export function registerTools(server: McpServer, record: FitnessRecord): void {
     view, getSessions)
   write('startSession', 'append', 'Start a session with a unique ID and an offset timestamp. Provide plannedActivityId or a spontaneous activity. Reuse the ID on retry.',
     start, createSession)
-  write('logSet', 'append', 'Append one actual set to an ongoing session. Use a setId unique within the session, reused on retry. Specify kg or kgPerHand, never both. Use the current exercise name after a swap.',
+  write('logSet', 'append', 'Append one actual set to an ongoing session. Use a setId unique within the session, reused on retry. Specify kg or kgPerHand, never both. Use the current exercise name. Inherits exerciseId from the plan or swap. For new movements use searchExercises when available.',
     set, logSet)
-  write('swapExercise', 'change', 'Switch the first unfinished matching exercise, preserving the plan and logged sets. Choose a unique swapId for each switch and reuse it on retry. Without swapId, identical from/to pairs count as retries.',
+  write('swapExercise', 'change', 'Switch the first unfinished matching exercise, preserving the plan and logged sets. Include toExerciseId from searchExercises if the replacement matches. Choose a unique swapId for each switch and reuse it on retry. Without swapId, identical from/to pairs count as retries.',
     swap, swapExercise)
   write('finishSession', 'change', 'Complete a started session, or correct reported results by ID. Omit unknown metrics.',
     finish, finishSession)

@@ -16,7 +16,7 @@ function Prescription({ exercise, showRest }: { exercise: Exercise; showRest: bo
   ].filter(Boolean).join(' · ')
   return <View style={{ gap: 3 }}>
     <View style={styles.spread}>
-      <ExerciseLink name={name}><Text style={[styles.strong, { flexShrink: 1 }]}>{name}</Text></ExerciseLink>
+      <ExerciseLink name={name} exerciseId={exercise.exerciseId}><Text style={[styles.strong, { flexShrink: 1 }]}>{name}</Text></ExerciseLink>
       <Text style={styles.strong}>{sets} × {Array.isArray(reps) ? reps.join('–') : reps} reps</Text>
     </View>
     {!!details && <Text style={styles.detail}>{details}</Text>}

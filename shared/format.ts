@@ -36,7 +36,8 @@ function prescription(exercise: Exercise) {
   const { name, sets, reps, restSec, rir, superset, notes } = exercise
   return join(inline(name), sets + ' × ' + (Array.isArray(reps) ? reps.join('–') : reps) + ' reps',
     restSec !== undefined && 'rest ' + restSec + ' s', rir !== undefined && 'RIR ' + rir,
-    superset && 'superset ' + inline(superset), notes && inline(notes))
+    superset && 'superset ' + inline(superset), exercise.exerciseId && 'exercise ' + id(exercise.exerciseId),
+    notes && inline(notes))
 }
 
 function byDay(plan: Plan) {
@@ -97,7 +98,8 @@ export function formatSession(session: Session): string {
     rpe !== undefined && 'RPE ' + rpe))
   if (plannedActivityId) lines.push('- Planned ' + id(plannedActivityId) + ' · target unavailable')
   for (const exercise of session.exercises ?? []) {
-    lines.push('- ' + join(inline(exercise.name), setResults(exercise.sets), exercise.notes && inline(exercise.notes)))
+    lines.push('- ' + join(inline(exercise.name), setResults(exercise.sets),
+      exercise.exerciseId && 'exercise ' + id(exercise.exerciseId), exercise.notes && inline(exercise.notes)))
   }
   if (notes) lines.push('- ' + inline(notes))
   return lines.join('\n')

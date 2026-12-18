@@ -12,7 +12,7 @@ export type SetTarget = { exercise: number; index: number; id?: string }
 export function LoggedExercises({ session, edit }: { session: Session; edit: (item: SetEntry) => void }) {
   return session.exercises?.map((result, exercise) => (result.sets.length > 0 || result.notes) && <View key={exercise} style={[s.rule, { gap: 4, paddingVertical: 7 }]}>
     <View style={s.row}>
-      <ExerciseLink name={result.name}><Text style={[s.strong, { flexShrink: 1 }]}>{result.name}</Text></ExerciseLink>
+      <ExerciseLink name={result.name} exerciseId={result.exerciseId}><Text style={[s.strong, { flexShrink: 1 }]}>{result.name}</Text></ExerciseLink>
     </View>
     {result.sets.map((set, index) => <Tap key={set.id ?? index} label={'Edit ' + result.name + ', ' + setText(set)}
       style={{ ...s.spread, minHeight: 44 }} onPress={() => edit({ exercise, index, set })}>

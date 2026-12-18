@@ -49,7 +49,7 @@ test('warm-ups stay separate, swaps preserve the plan and all previous sets', ()
     { name: 'Bench press', sets: [{ reps: 5, kg: 20, isWarmup: true }, { reps: 10, kg: 60 }] },
     { name: 'DB press', replaces: 'Bench press', sets: [{ reps: 9, kgPerHand: 20 }] },
   ])
-  expect(previousSets([complete], 'bench PRESS')).toEqual([{ reps: 10, kg: 60 }])
+  expect(previousSets([complete], { name: 'bench PRESS' })).toEqual([{ reps: 10, kg: 60 }])
   expect(activity.exercises?.[0].name).toBe('Bench press')
 })
 
@@ -289,4 +289,31 @@ test('correcting a finished set preserves session time, identity and unrelated d
   const updated = { id: 'set-1', kgPerHand: 25, reps: 9, tempo: 'slow' }
   expect(corrected).toEqual({ ...completed, exercises: [{ name: bench.name, sets: [updated, other] }] })
   expect(completed.exercises?.[0].sets[0]).toBe(logged)
+})
+
+test('logging, swapping and correcting keep each movement ID with its own sets', () => {
+  const plan = { ...activity, exercises: [{ ...bench, exerciseId: 'bench' }, { ...bench, exerciseId: 'other' }] }
+  const list = steps(plan, session)
+  const first = logSet(session, list, list[0], { reps: 10 })
+  const swapped = swap(first, list[0], 'DB press', 'db')
+  const after = steps(plan, swapped)
+  expect(after.map(step => [step.exerciseId, step.done])).toEqual([['db', 1], ['other', 0]])
+  const logged = logSet(swapped, after, after[0], { reps: 9 })
+  const custom = swap(logged, after[1], 'Own variation')
+  const next = steps(plan, custom)
+  expect(next[1].exerciseId).toBeUndefined()
+  const finished = update(logSet(custom, next, next[1], { reps: 8 }), { status: 'completed' })
+  const edited = editSet(plan, finished, { exercise: 1, index: 0 }, { reps: 7 })
+  expect(edited.exercises).toEqual([
+    { name: bench.name, exerciseId: 'bench', sets: [{ reps: 10 }] },
+    { name: 'DB press', exerciseId: 'db', replaces: bench.name, sets: [{ reps: 7 }] },
+    { name: 'Own variation', replaces: bench.name, sets: [{ reps: 8 }] },
+  ])
+})
+
+test('a spontaneous set of the original lift leaves the swapped movement alone', () => {
+  const changed = swap(session, steps(activity, session)[0], 'DB press', 'dumbbell-bench-press')
+  const extra = { name: bench.name, exerciseId: 'barbell-bench-press', sets: [{ reps: 6 }] }
+  const [step] = steps(activity, { ...changed, exercises: [...changed.exercises!, extra] })
+  expect(step).toMatchObject({ name: 'DB press', exerciseId: 'dumbbell-bench-press', done: 0 })
 })

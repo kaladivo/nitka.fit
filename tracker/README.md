@@ -14,7 +14,11 @@ Open **Record → Exercise library** to search by name, muscle or equipment. Sel
 
 Tap an exercise name in a plan or session, or the info icon in a superset. **History** shows sets from completed sessions, including warm-ups. Known aliases such as “Bench press” and “Barbell Bench Press” share history and previous working sets. Custom exercises still have history and a tutorial search. Opening the YouTube link sends the exercise name to YouTube.
 
-Exercise details and history work offline. Videos load on demand from the tracker. The first local build downloads the pinned [Workout Free Videos archive](https://github.com/namnq/workout-free-videos/tree/45796889bedfdbba27faa306313522cc28f074d7) (CC0, about 54 MiB) and verifies each MP4 against the [catalog](src/exercises/catalog.json). The catalog also includes names, muscles and equipment from [Free Exercise DB](https://github.com/yuhonas/free-exercise-db/tree/1970b4a8326c2e2f65d289aca7f9b7420fddf48e) (Unlicense). Its photos are excluded. The [muscle diagrams](https://github.com/soroojshehryar/react-muscle-highlighter) show approximate regions where available.
+Picking a suggestion saves its library ID. To keep your own wording, open the exercise in a workout and choose **Link to library**. **Change link** lets you change or remove it. Only matching entries in that workout and its plan are updated. The ID ties together history and previous working sets even across different labels. Without a recognized ID, the tracker matches exact names and aliases.
+
+Links like `https://app.nitka.fit/?exercise=barbell-bench-press` open the movement and your history after sign-in without changing your record.
+
+Exercise details and history work offline. Videos load on demand from the tracker. The first local build downloads the pinned [Workout Free Videos archive](https://github.com/namnq/workout-free-videos/tree/45796889bedfdbba27faa306313522cc28f074d7) (CC0, about 54 MiB) and verifies each MP4 against the [catalog](../shared/catalog.json). The catalog also includes names, muscles and equipment from [Free Exercise DB](https://github.com/yuhonas/free-exercise-db/tree/1970b4a8326c2e2f65d289aca7f9b7420fddf48e) (Unlicense). Its photos are excluded. The [muscle diagrams](https://github.com/soroojshehryar/react-muscle-highlighter) show approximate regions where available.
 
 ## Continue a workout
 

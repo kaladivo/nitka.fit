@@ -1,9 +1,9 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { Text, View } from 'react-native'
 import type { FitnessRecord, ProfileRequest, ProfileStore, Session } from '../../shared/types'
 import { Action, colors, fonts, Icon, Mark, styles, Tap, useDesktop } from './ui'
 import { type Entry, entries, id, ongoingSessions, schedule, timestamp, upsert, ymd } from './record'
-import { closeConsent, isConsent, open, startOffline } from './platform'
+import { closeConsent, isConsent, open, startOffline, takeExerciseLink } from './platform'
 import type { Update } from './updates'
 import Connections from './Connections'
 import Week from './Week'
@@ -13,6 +13,8 @@ import { SetEditor, type SetTarget } from './live/SetEditor'
 import type { SetEntry } from './live/model'
 import { meditationBells } from './live/bell'
 import { useNavigation } from './navigation'
+import { byId } from '../../shared/exercises'
+import { linkExercise, type ExerciseRef } from './exercises/library'
 import { ExerciseDetails, ShowExercise } from './exercises/Details'
 import Planner from './Planner'
 import Preview from './Preview'
@@ -29,7 +31,7 @@ type Screen = { kind: 'logout' | 'backup' } | { kind: 'connections'; explorer?: 
   | { kind: 'plan'; activityId?: string; date: string; type?: string }
   | { kind: 'record'; page: RecordPage } | { kind: 'settings'; page: SettingsPage }
   | { kind: 'preview' | 'live'; activityId: string; sessionId?: string; page?: LivePage; cancel?: boolean; editing?: SetTarget }
-type Route = { tab: Tab; screen?: Screen; exercise?: string }
+type Route = { tab: Tab; screen?: Screen; exercise?: ExerciseRef }
 
 type AccountState =
   | { page: 'loading' }
@@ -46,6 +48,9 @@ export default function App() {
   const [offlineError, setOfflineError] = useState(false)
   const [update, setUpdate] = useState<Update>()
   const store = 'store' in account ? account.store : undefined
+
+  const pendingExercise = useRef<string | null>(null)
+  useLayoutEffect(() => { pendingExercise.current ??= takeExerciseLink(window) }, [])
 
   async function load(request?: ProfileRequest) {
     if (opening.current) return
@@ -108,7 +113,8 @@ export default function App() {
       case 'welcome':
         return <SignedOut busy={busy} error={account.error} load={load} update={update} />
       case 'tracker':
-        return <Tracker key={account.store.accountId} store={account.store} update={savingPassword ? undefined : update} />
+        return <Tracker key={account.store.accountId} store={account.store}
+          pendingExercise={pendingExercise} update={savingPassword ? undefined : update} />
       default:
         return <View style={[styles.page, { alignItems: 'center', justifyContent: 'center' }]}>
           <Mark size={87} />
@@ -151,13 +157,21 @@ function applyUpdate(update: Update) {
   else update.postMessage('SKIP_WAITING')
 }
 
-function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
+function Tracker({ store, update, pendingExercise }: {
+  store: ProfileStore; update?: Update; pendingExercise: RefObject<string | null>
+}) {
   const desktop = useDesktop()
   const [record, setRecord] = useState(() => store.snapshot())
   const pending = useRef(0)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [{ tab, screen, exercise }, nav] = useNavigation<Route>({ tab: 'Plan' })
+  useLayoutEffect(() => {
+    if (!pendingExercise.current) return
+    const item = byId(pendingExercise.current)
+    pendingExercise.current = null
+    if (item) nav.push({ tab: 'Record', exercise: { name: item.name, exerciseId: item.id } })
+  }, [nav, pendingExercise])
   const setTab = (next: Tab) => { if (next !== tab) nav.push({ tab: next }) }
   const setScreen = (screen: Screen) => nav.push({ tab, screen })
   const [date, select] = useState(() => ymd())
@@ -224,6 +238,17 @@ function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
   function saveSession(session: Session) {
     save({ ...record, sessions: upsert(record.sessions, session) })
   }
+  const workout = screen?.kind === 'preview' || screen?.kind === 'live' ? screen : undefined
+  const current = workout && all.find(entry => workout.sessionId
+    ? entry.session?.id === workout.sessionId : entry.activity.id === workout.activityId)
+  const link = exercise && current && workout.page !== 'add' && typeof workout.page !== 'object' ? (id?: string) => {
+    const { session, activity } = current
+    save(linkExercise(record, exercise, id, {
+      sessionId: session?.id, activityId: session ? session.plannedActivityId : activity.id,
+    }))
+    nav.finish(route => !route.exercise)
+  } : undefined
+
   function content() {
     if (store.deleted || (screen?.kind === 'settings' && screen.page === 'delete')) {
       return <DeleteAccount back={close} remove={remove} deleted={store.deleted} />
@@ -252,7 +277,6 @@ function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
     }
     if (screen?.kind === 'live' || screen?.kind === 'preview') {
       const finish = () => nav.finish(r => r.screen?.kind !== 'live')
-      const current = all.find(entry => screen.sessionId ? entry.session?.id === screen.sessionId : entry.activity.id === screen.activityId)
       if (!current) return <Unavailable back={finish} />
       const { activity, session } = current
       function removeSession() {
@@ -328,10 +352,10 @@ function Tracker({ store, update }: { store: ProfileStore; update?: Update }) {
         <Text style={[styles.hint, styles.grow]} accessibilityRole="alert">{error}</Text>
         <Icon name="x" />
       </Tap>}
-      <ShowExercise.Provider value={name => nav.push({ tab, screen, exercise: name })}>
+      <ShowExercise.Provider value={exercise => nav.push({ tab, screen, exercise })}>
         {content()}
       </ShowExercise.Provider>
-      {exercise && !store.deleted && <ExerciseDetails name={exercise} sessions={record.sessions} close={close} />}
+      {exercise && !store.deleted && <ExerciseDetails exercise={exercise} link={link} sessions={record.sessions} close={close} />}
       {ongoing.length > 0 && <SessionBanner sessions={ongoing} open={item => show(item, 'live')} />}
     </View>
     {!desktop && root && <View accessibilityRole="navigation" style={{ ...styles.row, gap: 0, borderTopColor: colors.line, borderTopWidth: 1 }}>

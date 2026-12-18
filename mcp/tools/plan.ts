@@ -1,11 +1,13 @@
 import { z } from 'zod'
 import { monday } from '../../shared/dates.ts'
+import { byId } from '../../shared/exercises.ts'
 import type { Exercise, FitnessRecord } from '../../shared/types.ts'
 
 const positive = z.int().positive()
 const repRange = z.array(positive).length(2).transform(([min, max]): [number, number] => [min, max])
 const exercise = z.strictObject({
   name: z.string().min(1),
+  exerciseId: z.string().min(1).optional(),
   sets: positive,
   reps: z.union([positive, repRange]),
   restSec: z.int().nonnegative().optional(),
@@ -36,17 +38,23 @@ export const planPatch = z.strictObject({
 })
 
 function mergeExercises(previous: Exercise[], next: Exercise[]) {
-  // v1 exercises have no required ID. Match unchanged names before in-place renames.
   const available = new Set(previous)
-  const matched = next.map(item => {
-    const original = previous.find(old => available.has(old) && old.name === item.name)
+  function take(name: string, exerciseId?: string) {
+    const original = previous.find(old => available.has(old) && old.name === name && (!exerciseId || old.exerciseId === exerciseId))
     if (original) available.delete(original)
     return original
-  })
+  }
+  // Reserve explicit links before matching duplicate names or in-place renames.
+  const linked = next.map(item => item.exerciseId ? take(item.name, item.exerciseId) : undefined)
+  const matched = next.map((item, index) => linked[index] ?? take(item.name))
   return next.map((item, index) => {
+    if (item.exerciseId && item.exerciseId !== matched[index]?.exerciseId && !byId(item.exerciseId)) {
+      throw new Error('Unknown exerciseId. Use searchExercises or omit the ID.')
+    }
     const original = matched[index] ?? (available.has(previous[index]) ? previous[index] : undefined)
     if (!original) return item
     const { restSec, rir, superset, notes, ...retained } = original
+    if (!matched[index]) delete retained.exerciseId
     return { ...retained, ...item }
   })
 }
@@ -66,8 +74,8 @@ export function updatePlan(record: FitnessRecord, patch: z.infer<typeof planPatc
   plan.activities = plan.activities.filter(a => !removeActivityIds.includes(a.id))
   for (const change of activities) {
     const current = plan.activities.find(a => a.id === change.id)
+    if (change.exercises) change.exercises = mergeExercises(current?.exercises ?? [], change.exercises)
     if (current) {
-      if (change.exercises) change.exercises = mergeExercises(current.exercises ?? [], change.exercises)
       Object.assign(current, change)
     } else {
       const { date, activity } = change

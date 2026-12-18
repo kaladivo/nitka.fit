@@ -8,9 +8,10 @@
   "status": "completed",
   "durationSeconds": 840,
   "exercises": [
-    { "name": "Bench press", "sets": [{ "kg": 60, "reps": 10 }] },
+    { "name": "Bench press", "exerciseId": "barbell-bench-press", "sets": [{ "kg": 60, "reps": 10 }] },
     {
       "name": "Dumbbell press",
+      "exerciseId": "dumbbell-bench-press",
       "sets": [
         { "kgPerHand": 20, "reps": 10 },
         { "kgPerHand": 20, "reps": 9 }

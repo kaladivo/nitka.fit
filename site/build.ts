@@ -3,6 +3,9 @@ import { dirname, join, relative } from 'node:path'
 import { createHash } from 'node:crypto'
 import { zipSync, strToU8 } from 'fflate'
 import { docs, home, notice, page, support, version, viewer } from './pages'
+import { exerciseVideos } from '../scripts/exercise-videos.ts'
+import { library } from '../shared/exercises'
+import { catalogGuide, catalogJSON, exerciseIndex, exercisePage } from './exercises'
 
 const source = '../protocol'
 const out = 'dist'
@@ -34,6 +37,16 @@ await write('protocol/' + version + '/README.md', index)
 await write('llms.txt', index)
 await write('index.html', home)
 await write('explore/index.html', viewer)
+await write('exercises/index.html', exerciseIndex)
+await write('exercises/v1/exercises.json', catalogJSON)
+await write('exercises/v1/index.md', catalogGuide)
+await exerciseVideos('.cache/exercises')
+await mkdir(out + '/exercises/videos', { recursive: true })
+for (const item of library) {
+  await write('exercises/' + item.id + '/index.html', exercisePage(item))
+  if (item.video) await copyFile('.cache/exercises/' + item.video + '.mp4', out + '/exercises/videos/' + item.video + '.mp4')
+}
+await copyFile('exercises.css', out + '/exercises.css')
 await write('support/index.html', support)
 for (const slug of ['privacy', 'terms'] as const) {
   const markdown = await readFile('../legal/' + slug + '.md', 'utf8')
@@ -67,10 +80,10 @@ const example = [...files].filter(([path]) => path.startsWith(prefix))
   .map(([path, content]) => ({ path: path.slice(prefix.length), content }))
 await write('example.zip', zipSync(Object.fromEntries(example.map(({path, content}) => [path, strToU8(content)]))))
 const result = await Bun.build({
-  entrypoints: ['viewer.tsx'], target: 'browser', outdir: out, minify: true,
+  entrypoints: ['viewer.tsx', 'search.ts'], target: 'browser', outdir: out, minify: true,
   define: { EXAMPLE_FILES: JSON.stringify(example) }
 })
-if (!result.success) throw new AggregateError(result.logs, 'Viewer bundle failed')
+if (!result.success) throw new AggregateError(result.logs, 'Site bundle failed')
 
 await write('offline.js', `if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {})`)
 const assets = ['/','/explore/','/support/','/privacy/','/terms/','/style.css','/viewer.js','/offline.js','/split.svg','/mark.svg','/example.zip',

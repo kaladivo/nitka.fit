@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { date, RecordBrowser } from './RecordBrowser'
 import { Markdown } from './Markdown'
 import { duration, getFitnessContext } from '../shared/format'
+import { exerciseKey } from '../shared/exercises'
+import { ExerciseName } from './ExerciseName'
 import { readNote } from '../shared/note'
 import type { Activity, FitnessRecord, LoggedSet, Session } from '../shared/types'
 import { isViewerKey, readEvolu } from '../sync/reader.ts'
@@ -20,7 +22,6 @@ type Open = (group: Selection, index?: number) => void
 const kinds = Object.keys(groups) as Group[]
 const first = (data: typeof example) => kinds.find(key => data.counts[key]) ?? 'plans'
 const status = (item: Session) => item.status.replace('_', ' ')
-const exerciseName = (name: string) => name.trim().toLowerCase()
 const title = (text: string) => text[0].toUpperCase() + text.slice(1)
 const shortId = (id: string) => id.length > 14 ? id.slice(0, 8) + '…' : id
 function reference(id: string) {
@@ -33,7 +34,7 @@ function Target({ item }: {item: Activity}) {
     {item.targetMinutes != null && <p>{item.targetMinutes} min target</p>}
     {item.targetKm != null && <p>{item.targetKm} km target</p>}
     {item.exercises?.map(exercise => <p>
-      {exercise.name} · {exercise.sets} × {Array.isArray(exercise.reps) ? exercise.reps.join('–') : exercise.reps} reps
+      <ExerciseName {...exercise} /> · {exercise.sets} × {Array.isArray(exercise.reps) ? exercise.reps.join('–') : exercise.reps} reps
       {exercise.restSec != null && ' · ' + exercise.restSec + ' s rest'}
       {exercise.rir != null && ' · RIR ' + exercise.rir}
       {exercise.superset && ' · Superset ' + exercise.superset}
@@ -51,7 +52,7 @@ function load(set: LoggedSet) {
 function SessionDetail({record, session, open}: {record: FitnessRecord; session: Session; open: Open}) {
   const plan = record.plans.find(p => p.activities.some(a => a.id === session.plannedActivityId))
   const activity = plan?.activities.find(a => a.id === session.plannedActivityId)
-  const prescribed = new Set(activity?.exercises?.map(exercise => exerciseName(exercise.name)))
+  const prescribed = new Set(activity?.exercises?.map(exerciseKey))
   const day = session.startedAt?.slice(0, 10) ?? activity?.date
   const seconds = session.status === 'completed' ? session.durationSeconds : undefined
   return <>
@@ -69,8 +70,8 @@ function SessionDetail({record, session, open}: {record: FitnessRecord; session:
       {session.rpe != null && <p>Effort · {session.rpe} / 10</p>}
       {session.exercises?.map(exercise => <div class="exercise">
         <strong>
-          {exercise.name}
-          {prescribed.size > 0 && !prescribed.has(exerciseName(exercise.name)) &&
+          <ExerciseName {...exercise} />
+          {prescribed.size > 0 && !prescribed.has(exerciseKey(exercise)) &&
             <span class="signal">Not in plan</span>}
         </strong>
         <div>{exercise.sets.map(set => <p>

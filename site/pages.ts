@@ -8,9 +8,9 @@ const app = 'https://app.nitka.fit'
 const origin = 'https://nitka.fit'
 const iconVersion = 2
 const imageAlt = 'Nitka Protocol logo with three chalk strokes and vermilion dimensions on a graphite grid.'
-const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
-const arrow = '<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 10h15m-6-6 6 6-6 6"/></svg>'
-const external = arrow.replace('<svg ', '<svg class="external" ')
+export const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
+export const arrow = '<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 10h15m-6-6 6 6-6 6"/></svg>'
+export const external = arrow.replace('<svg ', '<svg class="external" ')
 const records = [
   ['Profile', 'profile'], ['Goals', 'goals'], ['Notes', 'notes'],
   ['Plans', 'plans'], ['Sessions', 'sessions'], ['Measurements', 'measurements'],
@@ -18,10 +18,10 @@ const records = [
 
 export function page(title: string, content: string, path: string, description = 'Read the Nitka specification, JSON schemas and examples for a portable fitness record.') {
   const links = [
-    [spec, 'Specification'], ['/explore/', 'Record viewer'], ['/#agents', 'For agents'],
-    ['https://github.com/kaladivo/nitka.fit', 'GitHub'],
+    [spec, 'Specification'], ['/explore/', '<span><span class="record-prefix">Record </span>viewer</span>'],
+    ['/exercises/', 'Exercises'], ['/#agents', 'For agents'],
   ]
-  const current = path.startsWith(spec) || path === '/protocol/' ? spec : path
+  const current = path.startsWith(spec) || path === '/protocol/' ? spec : path.startsWith('/exercises/') ? '/exercises/' : path
   const name = escape(path === '/' ? title : title + ' · Nitka Protocol')
   const url = escape(origin + path)
   return `<!doctype html>
@@ -55,6 +55,7 @@ export function page(title: string, content: string, path: string, description =
   <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=${iconVersion}" sizes="180x180">
   <link rel="preload" href="/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/style.css">
+  ${current === '/exercises/' ? '<link rel="stylesheet" href="/exercises.css">' : ''}
   <script defer src="/offline.js"></script>
 </head>
 <body>
@@ -67,6 +68,7 @@ export function page(title: string, content: string, path: string, description =
   <main class="frame" id="main">${content}</main>
   <footer class="frame">
     <span>Nitka Protocol <span class="mono signal">${version}</span></span>
+    <a href="https://github.com/kaladivo/nitka.fit">GitHub</a>
     <a href="/protocol/README.md">Source Markdown</a>
     <a href="${agent}">Agent index</a>
     <a href="/example.zip" download>Example ZIP</a>
@@ -129,7 +131,7 @@ export const home = page('Nitka Protocol', `
   <section class="feature" id="agents">
     <h2>For agents</h2>
     <div>
-      <p>Start with the <a href="${agent}">Markdown index</a>. It links to the specification, JSON Schemas and example files. Share it with an assistant to explain how your record works.</p>
+      <p>Start with the <a href="${agent}">Markdown index</a>. It links to the specification, JSON Schemas and example files. Use the <a href="/exercises/v1/index.md">exercise catalog</a> to find stable IDs for planned movements.</p>
       <p>To work with a live record, add the Nitka MCP server in your assistant and approve the connection in the <a href="${app}/connect">tracker</a>. A connected assistant can read and change your entire fitness record.</p>
       <code class="endpoint">https://mcp.nitka.fit/mcp</code>
       <a class="inline" href="/explore/#context">See what an assistant reads ${arrow}</a>
@@ -208,7 +210,9 @@ export function docs(files: Map<string, string>) {
     'Read the specification first. Use the bundled schemas for validation. All examples are fictional.',
     ...linkGroups.flatMap(({label, entries}) => [
       '## ' + label, entries.map(([file, title]) => `- [${title}](${origin}${raw(file)})`).join('\n')
-    ])
+    ]),
+    '## Exercise catalog',
+    `- [Lookup guide](${origin}/exercises/v1/index.md)\n- [Exercise list](${origin}/exercises/v1/exercises.json)`,
   ].join('\n\n') + '\n'
   const pages = new Map<string, string>()
   for (const [file, text] of files) {
