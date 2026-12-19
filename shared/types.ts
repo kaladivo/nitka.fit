@@ -80,6 +80,7 @@ export interface Connection {
 export type ProfileRequest = { type: 'create'; notices: string } | { type: 'login'; secret: string }
 export interface ProfileStore {
   snapshot(): FitnessRecord
+  requestSync?(): void
   subscribe(callback: () => void): () => void
   save(record: FitnessRecord, previous?: FitnessRecord): Promise<void>
   readonly accountId: string

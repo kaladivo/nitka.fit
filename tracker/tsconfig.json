@@ -1,4 +1,4 @@
 {
   "extends": "expo/tsconfig.base",
-  "compilerOptions": { "strict": true, "types": ["react", "bun"] }
+  "compilerOptions": { "strict": true, "allowImportingTsExtensions": true, "types": ["react", "bun"] }
 }

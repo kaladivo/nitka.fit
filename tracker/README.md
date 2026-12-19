@@ -2,11 +2,29 @@
 
 [Open the tracker](https://app.nitka.fit/) to plan your week and log workouts. For local development, follow the [build instructions](../README.md#run-locally).
 
+## Build for iPhone
+
+On a Mac with Xcode and CocoaPods, install the packages from the repository root.
+
+```sh
+(cd shared && bun install --frozen-lockfile)
+(cd sync && bun install --frozen-lockfile)
+cd tracker
+bun install --frozen-lockfile
+bun run ios --device --configuration Release
+```
+
+Select your iPhone and development team when prompted. Use `bun run ios` for the simulator. The Release build embeds JavaScript and works without Metro. Expo Go lacks Evolu’s native SQLite and Keychain modules. Expo generates the Xcode project in `ios/`. Regenerate it with `bunx expo prebuild -p ios --clean` after changing native plugins or entitlements. This replaces local Xcode edits.
+
+The app handles `nitka://exercise/barbell-bench-press` and `nitka://workout`. The latter returns to the running workout, or the most recent paused workout. After a relaunch, tap the session banner to continue. Only saved changes survive termination.
+
+Local notification APIs are linked without requesting permission or registering for push. Ask for permission from the feature that needs it. Extension builds can set `NITKA_APP_GROUP=1` during prebuild with a signing profile for `group.fit.nitka.tracker`. The app publishes the [active timer](src/workoutSnapshot.ts) as `Library/Caches/workout.json` in that group. Treat a missing file as no current workout. The extension has no access to the Evolu database or Keychain.
+
 ## Start a workout
 
 Choose **Create account**, review the terms and privacy notice, then choose **Agree and create account**. Save your recovery secret in a password manager. You can also copy it from **Settings → Recovery secret**. Keep it private. Nitka can’t reset it.
 
-In **Plan**, choose **Add activity**, pick a date and enter your targets. Open the activity to start logging. To install Nitka on your home screen, follow **Settings → Install Nitka**.
+In **Plan**, choose **Add activity**, pick a date and enter your targets. Open the activity to start logging. On the web, to install Nitka on your home screen, follow **Settings → Install Nitka**.
 
 ## Exercise library
 
@@ -24,13 +42,15 @@ Exercise details and history work offline. Videos load on demand from the tracke
 
 Allow both devices to sync, then tap the in-progress activity in Plan. Logged sets, pauses, elapsed time and rests are saved with the session. A running timer counts time while the app is closed. GPS needs the app in the foreground and permission on that device. Unsaved fields stay on the current screen.
 
-Nitka checks for updates at launch, when the app returns to the foreground or reconnects, and every 30 minutes while visible. Pending updates apply on Plan once local changes are saved, even with a workout in progress.
+The web app checks for updates at launch, when the app returns to the foreground or reconnects, and every 30 minutes while visible. Pending updates apply on Plan once local changes are saved, even with a workout in progress.
 
 ## Connect an assistant
 
 For ChatGPT, [download the Nitka plugin](https://app.nitka.fit/nitka-plugin.zip) and select **Plugins → Add ZIP file** on the web when available. For manual setup or Claude, add `https://mcp.nitka.fit/mcp` as a remote MCP connector with OAuth.
 
-Approve access in the browser profile that holds your Nitka record. An installed PWA may use different storage from the browser that opens an approval link. Check the profile before approving. You can also use Nitka without connecting an assistant.
+On iPhone, start sign-in from your own ChatGPT or Claude account. On app.nitka.fit, choose **Open Nitka on iPhone** and enter the eight-digit code shown in that browser. Check the assistant and account before allowing access. Return to the same browser tab and tap **Finish sign-in** within two minutes. Never enter a code sent to you by someone else. Desktop loopback requests stay on the computer.
+
+On the web, approve access in the browser profile that holds your Nitka record. An installed PWA may use different storage from the browser that opens an approval link. Check the profile before approving. You can also use Nitka without connecting an assistant.
 
 Each approved client can read **and edit the entire fitness record**. Its token remains usable until revoked. Disconnect it from Settings → Connections. Revoking a token cannot retrieve information already shared. See [the trust model](../VISION.md#assistant-connections).
 
@@ -44,6 +64,6 @@ Keep the key private. Anyone who copies it can read past and future synced fitne
 
 Choose **Log in** on another device and autofill or paste your recovery secret. If you saved a 24-word phrase in an earlier version, it still works. Wait for your record to sync before making changes.
 
-**Settings → Log out** removes this account from the current browser after checking that saved changes have synced. Save your secret first. Other devices and assistant connections stay signed in.
+**Settings → Log out** removes this account from this device after checking that saved changes have synced. Save your secret first. Other devices and assistant connections stay signed in.
 
 **Settings → Delete account** disconnects known assistants and clears the current record across devices. Both relays need to be online. Choose **Finish deletion** on other devices. Earlier versions may remain readable with a viewer key while the relays retain them. See [account deletion](../sync/README.md#account-deletion).

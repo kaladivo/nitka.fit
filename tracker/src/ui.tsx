@@ -1,8 +1,9 @@
+import { SafeAreaView } from 'react-native-safe-area-context'
 import createIconSet from '@expo/vector-icons/createIconSet'
 import glyphs from '@expo/vector-icons/build/vendor/react-native-vector-icons/glyphmaps/Feather.json'
 import type { ComponentProps, ReactNode } from 'react'
 import {
-  Image, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View,
+  Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View,
   type TextInputProps, type ViewStyle,
 } from 'react-native'
 
@@ -124,4 +125,15 @@ export function Page({ onBack, title, label, action, children, footer, desktopWi
       {footer}
     </View>}
   </View>
+}
+
+export function Dialog({ label, close, children }: { label: string; close: () => void; children: ReactNode }) {
+  const content = <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: 10 }}>{children}</View>
+  return <Modal transparent accessibilityLabel={label} onRequestClose={close}>
+    <View style={{ flex: 1, backgroundColor: 'rgba(14,17,15,.5)' }}>
+      {Platform.OS === 'ios' ? <SafeAreaView style={styles.grow}>
+        <KeyboardAvoidingView behavior="padding" style={styles.grow}>{content}</KeyboardAvoidingView>
+      </SafeAreaView> : content}
+    </View>
+  </Modal>
 }

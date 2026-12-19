@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ComponentRef } from 'react'
-import { StyleSheet, Text, TextInput, View } from 'react-native'
+import { Platform, StyleSheet, Text, TextInput, View } from 'react-native'
 import type { LoggedSet } from '../../../shared/types'
 import { setText } from '../record'
 import { Action, colors, fonts, Icon, styles as s, Tap } from '../ui'
@@ -114,7 +114,7 @@ export function SetTable({ step, session, previous, recent, current, pending, ch
   const activeRow = useRef<ComponentRef<typeof View>>(null)
   useLayoutEffect(() => {
     const row = activeRow.current
-    if (!(row instanceof HTMLElement)) return
+    if (Platform.OS !== 'web' || !(row instanceof HTMLElement)) return
     // Keep the exercise heading in view on rotation when space permits.
     const exercise = row.closest('[role="group"]')
     if (exercise) {

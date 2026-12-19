@@ -1,3 +1,4 @@
+import { pluginUrl, saveZip } from './saveZip'
 import { strToU8, zipSync } from 'fflate'
 import type { FitnessRecord } from '../../shared/types'
 import { version } from '../../skill/plugin.json'
@@ -37,22 +38,13 @@ export function archive(record: FitnessRecord) {
 }
 
 export function download(record: FitnessRecord) {
-  saveZip('nitka-' + ymd() + '.zip', new Blob([new Uint8Array(archive(record))], { type: 'application/zip' }))
+  return saveZip('nitka-' + ymd() + '.zip', archive(record))
 }
 
 export async function downloadPlugin(id?: string) {
-  const response = await fetch('/nitka-plugin.zip')
+  const response = await fetch(pluginUrl)
   if (!response.ok || response.headers.get('content-type')?.includes('text/html')) throw new Error('Plugin unavailable')
-  if (id === undefined) return saveZip(`nitka-plugin-${version}.zip`, await response.blob())
-  const zip = linkedPlugin(new Uint8Array(await response.arrayBuffer()), id)
-  saveZip('nitka-linked-plugin.zip', new Blob([new Uint8Array(zip)], { type: 'application/zip' }))
-}
-
-function saveZip(name: string, file: Blob) {
-  const url = URL.createObjectURL(file)
-  const link = document.createElement('a')
-  link.download = name
-  link.href = url
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 30_000)
+  const zip = new Uint8Array(await response.arrayBuffer())
+  if (id === undefined) return saveZip(`nitka-plugin-${version}.zip`, zip)
+  return saveZip('nitka-linked-plugin.zip', linkedPlugin(zip, id))
 }

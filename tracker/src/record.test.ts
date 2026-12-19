@@ -4,6 +4,7 @@ import { strFromU8, unzipSync } from 'fflate'
 import { emptyRecord, type Activity } from '../../shared/types'
 import { parseFiles, validateRecord } from '../../shared/validate'
 import { archive } from './export'
+import { workoutSnapshot } from './workoutSnapshot'
 import { actual, entries, ongoingSessions, schedule, timestamp, upsert } from './record'
 
 const item: Activity = { id: 'a', activity: 'meditation', date: '2026-12-27', targetMinutes: 20 }
@@ -89,4 +90,22 @@ test('the banner includes only open sessions across weeks and prioritizes runnin
   expect(ongoingSessions(entries(record)).map(x => x.session.id)).toEqual(['new', 'old', 'paused'])
   record.sessions = [{ ...paused, status: 'completed' }]
   expect(ongoingSessions(entries(record))).toEqual([])
+})
+
+test('extension snapshot follows the active timer and leaves out workout contents', () => {
+  const record = emptyRecord()
+  const startedAt = '2026-12-19T10:00:00+01:00'
+  const session = {
+    version: 1, id: 'a', activity: 'strength', notes: 'private', status: 'in_progress', startedAt,
+    durationSeconds: 30, nitkaLive: { since: null, remainderMs: 111, restEnd: 100, added: [] },
+  } as const
+  record.sessions.push(session)
+  expect(JSON.parse(JSON.stringify(workoutSnapshot(record)))).toEqual({
+    version: 1, id: 'a', startedAt, durationSeconds: 30, since: null, remainderMs: 111, restEnd: 100,
+  })
+  const running = { ...session, id: 'b', nitkaLive: { since: 20 } }
+  record.sessions.push(running)
+  expect(workoutSnapshot(record)?.id).toBe('b')
+  for (const entry of record.sessions) entry.status = 'completed'
+  expect(workoutSnapshot(record)).toBeNull()
 })
