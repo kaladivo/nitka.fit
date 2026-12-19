@@ -8,12 +8,14 @@ const privacy = readFileSync('../legal/privacy.md', 'utf8')
 const revision = createHash('sha256').update(JSON.stringify([terms, privacy])).digest('hex')
 writeFileSync('src/notices.json', JSON.stringify({ terms, privacy, revision }))
 
+// Vercel excludes Expo's default assets/node_modules path from static deployments.
+copyFileSync('node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/Feather.ttf', 'src/Feather.ttf')
+if (process.argv.includes('--native')) process.exit(0)
+
 execFileSync('python3', ['../skill/build.py'], { stdio: 'inherit' })
 copyFileSync('../skill/dist/nitka-plugin.zip', 'public/nitka-plugin.zip')
 rmSync('public/sync', { recursive: true, force: true })
 cpSync('../sync/dist', 'public/sync', { recursive: true })
-// Vercel excludes Expo's default assets/node_modules path from static deployments.
-copyFileSync('node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/Feather.ttf', 'src/Feather.ttf')
 const fonts = {
   'inter': '@fontsource-variable/inter/files/inter-latin-wght-normal',
   'dm-mono': '@fontsource/dm-mono/files/dm-mono-latin-400-normal',

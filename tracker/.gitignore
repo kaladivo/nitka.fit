@@ -8,3 +8,5 @@ src/Feather.ttf
 src/notices.json
 public/exercises/
 public/muscle-map-license.txt
+/ios/
+/android/

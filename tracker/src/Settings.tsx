@@ -90,6 +90,7 @@ export default function Settings({ record, connect, backup, logout, page, setPag
 }) {
   const desktop = useDesktop()
   const [error, setError] = useState('')
+  const [exporting, setExporting] = useState(false)
   function close() { setPage(undefined); setError('') }
   if (page === 'install') return <Page title="Install Nitka" onBack={close}>
     <Text style={styles.strong}>iPhone or iPad</Text>
@@ -102,9 +103,11 @@ export default function Settings({ record, connect, backup, logout, page, setPag
     <Text style={styles.body}>Download all six parts of your fitness record as Markdown and JSON in a ZIP file. Your recovery secret and connection credentials stay out of the export.</Text>
     <Text style={styles.detail}>The ZIP is unencrypted. Keep it private.</Text>
     {!!error && <Text style={styles.hint}>{error}</Text>}
-    <Action title="Download ZIP" icon="download" onPress={() => {
+    <Action title="Download ZIP" disabled={exporting} icon="download" onPress={async () => {
+      setExporting(true)
       setError('')
-      try { download(record) } catch { setError('Unable to build the export. Wait for sync to finish and try again.') }
+      try { await download(record) } catch { setError('Unable to build the export. Wait for sync to finish and try again.') }
+      finally { setExporting(false) }
     }} />
   </Page>
   return <ScrollView contentContainerStyle={[styles.page, desktop && styles.desktopPage]}>
@@ -121,7 +124,7 @@ export default function Settings({ record, connect, backup, logout, page, setPag
       <View style={desktop ? styles.aside : { gap: 20 }}>
         <View>
           <Text style={styles.label}>App</Text>
-          <Row title="Install Nitka" icon="smartphone" onPress={() => setPage('install')} />
+          {Platform.OS === 'web' && <Row title="Install Nitka" icon="smartphone" onPress={() => setPage('install')} />}
           <Row title="Terms of service" icon="file-text" onPress={() => setPage('terms')} />
           <Row title="Privacy policy" icon="lock" onPress={() => setPage('privacy')} />
           <Row title="Nitka Protocol" icon="external-link" onPress={() => Linking.openURL('https://nitka.fit')} />

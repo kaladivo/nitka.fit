@@ -1,4 +1,5 @@
 import type { ProfileRequest, ProfileStore } from '../../shared/types'
+import type { AppLink } from './links'
 import { watchUpdates, type Update } from './updates'
 
 declare global {
@@ -32,3 +33,11 @@ export function takeExerciseLink({ location, history }: {
   history.replaceState(history.state, '', url)
   return id
 }
+
+export function watchLinks(receive: (link: AppLink) => void) {
+  const id = takeExerciseLink(window)
+  if (id) receive({ kind: 'exercise', id })
+  return () => {}
+}
+
+export const copyText = (text: string) => navigator.clipboard.writeText(text)

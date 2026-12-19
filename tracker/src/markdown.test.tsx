@@ -29,3 +29,10 @@ test('Markdown renders headings, lists, quotes and tables while keeping user HTM
   expect(html).toContain('href="https://nitka.fit"')
   expect(html).not.toMatch(/style=|<script|javascript:|<img|example.com/)
 })
+
+test('footnotes preserve the same raw HTML restrictions as the document', () => {
+  const { content } = documentView('See note[^1].\n\n[^1]: <div style="position:fixed">plain text</div>', 'Note')
+  const html = renderToStaticMarkup(content)
+  expect(html).toContain('plain text')
+  expect(html).not.toContain('<div style=')
+})

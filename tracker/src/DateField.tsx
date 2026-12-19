@@ -1,8 +1,7 @@
-import { Platform, Text, View } from 'react-native'
-import { colors, Field, styles } from './ui'
+import { Text, View } from 'react-native'
+import { colors, styles } from './ui'
 
 export default function DateField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  if (Platform.OS !== 'web') return <Field label="Date" value={value} onChangeText={onChange} placeholder="YYYY-MM-DD" />
   return <View style={{ gap: 6 }}>
     <Text style={styles.label}>Date</Text>
     <input aria-label="Date" type="date" value={value} onChange={event => onChange(event.currentTarget.value)}

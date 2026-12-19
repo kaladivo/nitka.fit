@@ -1,9 +1,11 @@
-import { createContext, useContext, useRef, useState, type ReactNode } from 'react'
-import { Modal, ScrollView, Text, View } from 'react-native'
-import Body, { type Slug } from 'react-muscle-highlighter'
+import { createContext, useContext, useState, type ReactNode } from 'react'
+import { ScrollView, Text, View } from 'react-native'
+import Body, { type Slug } from './Body'
+import Demo from './Demo'
+import ExternalLink from '../ExternalLink'
 import type { Session } from '../../../shared/types'
 import { dateText, setText } from '../record'
-import { Action, colors, Field, Icon, Row, styles as s, Tap } from '../ui'
+import { Action, colors, Dialog, Field, Icon, Row, styles as s, Tap } from '../ui'
 import { resolveExercise, search, type Movement } from '../../../shared/exercises'
 import { exerciseHistory, type ExerciseRef } from './library'
 
@@ -47,26 +49,6 @@ function Muscles({ primary, secondary }: Movement) {
       {(['front', 'back'] as const).map(side => <Body key={side} side={side} data={data} scale={0.35}
         defaultFill="#C4C8C1" border="none" />)}
     </View>}
-  </View>
-}
-
-function Demo({ video, name }: Movement) {
-  const [unavailable, setUnavailable] = useState(false)
-  const clip = useRef<HTMLVideoElement>(null)
-  const [paused, setPaused] = useState(true)
-  if (unavailable) return <Text style={s.detail}>Demo unavailable. Reopen when online to try again.</Text>
-  return <View style={{ borderRadius: 12, overflow: 'hidden', backgroundColor: colors.ink }}>
-    <video ref={clip} src={'/exercises/' + video + '.mp4'} aria-label={name + ' demonstration'} playsInline muted loop
-      style={{ width: '100%', aspectRatio: '16/9', display: 'block' }}
-      autoPlay={!window.matchMedia('(prefers-reduced-motion: reduce)').matches}
-      onError={() => setUnavailable(true)} onPlay={() => setPaused(false)} onPause={() => setPaused(true)} />
-    <Tap label={paused ? 'Play demo' : 'Pause demo'} onPress={() => {
-      if (paused) void clip.current?.play().catch(() => setPaused(true))
-      else clip.current?.pause()
-    }} style={{ ...s.touch, position: 'absolute', right: 10, bottom: 10, width: 44, borderRadius: 22,
-      backgroundColor: 'rgba(0,0,0,.62)' }}>
-      <Icon name={paused ? 'play' : 'pause'} size={18} color={colors.paper} />
-    </Tap>
   </View>
 }
 
@@ -125,57 +107,54 @@ export function ExerciseDetails({ exercise, sessions, close, link }: {
   const [tab, setTab] = useState(item ? 'Overview' : 'History')
   const tabs = item ? ['Overview', 'History'] : ['History']
   if (link) tabs.push('Link')
-  return <Modal transparent accessibilityLabel={title} onRequestClose={close}>
-    <View style={{ flex: 1, backgroundColor: 'rgba(14,17,15,.5)', justifyContent: 'center', paddingHorizontal: 10 }}>
-      <View style={{ width: '100%', maxWidth: 500, maxHeight: '92%', alignSelf: 'center', backgroundColor: colors.bg,
-        borderRadius: 20, paddingTop: 16, overflow: 'hidden' }}>
-        <View style={{ paddingHorizontal: 20 }}>
-          <View style={[s.spread, { alignItems: 'flex-start' }]}>
-            <View style={[s.grow, { gap: 4 }]}>
-              <Text style={s.label}>{item ? item.equipment.join(' · ') || 'Exercise' : 'Custom exercise'}</Text>
-              <Text accessibilityRole="header" numberOfLines={3} style={[s.title, { fontSize: 31, lineHeight: 33 }]}>{title}</Text>
-            </View>
-            <Tap label="Close exercise details" onPress={close} style={{ ...s.touch, width: 44, borderRadius: 22, backgroundColor: '#E4E6DF' }}>
-              <Icon name="x" />
-            </Tap>
+  return <Dialog label={title} close={close}>
+    <View style={{ width: '100%', maxWidth: 500, maxHeight: '92%', alignSelf: 'center', backgroundColor: colors.bg,
+      borderRadius: 20, paddingTop: 16, overflow: 'hidden' }}>
+      <View style={{ paddingHorizontal: 20 }}>
+        <View style={[s.spread, { alignItems: 'flex-start' }]}>
+          <View style={[s.grow, { gap: 4 }]}>
+            <Text style={s.label}>{item ? item.equipment.join(' · ') || 'Exercise' : 'Custom exercise'}</Text>
+            <Text accessibilityRole="header" numberOfLines={3} style={[s.title, { fontSize: 31, lineHeight: 33 }]}>{title}</Text>
           </View>
-          <View style={[s.row, s.rule, { gap: 18, marginTop: 8, flexWrap: 'wrap' }]}>
-            {tabs.map(label => {
-              const selected = tab === label
-              const title = label === 'Link' ? exerciseId ? 'Change link' : 'Link to library' : label
-              return <Tap key={label} selected={selected} label={title} onPress={() => setTab(label)}
-                style={{ ...s.touch, borderBottomWidth: 3, borderColor: selected ? colors.accent : 'transparent' }}>
-                <Text style={[s.strong, !selected && { color: colors.muted }]}>
-                  {title}{label === 'History' && entries.length ? ' · ' + entries.length : ''}
-                </Text>
-              </Tap>
-            })}
-          </View>
+          <Tap label="Close exercise details" onPress={close} style={{ ...s.touch, width: 44, borderRadius: 22, backgroundColor: '#E4E6DF' }}>
+            <Icon name="x" />
+          </Tap>
         </View>
-        <ScrollView key={tab} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 16 }}>
-          {tab === 'Link' && link && <LinkExercise exercise={exercise} link={link} />}
-          {tab === 'History' && <History entries={entries} />}
-          {tab === 'Overview' && item && <>
-            {item.video && <Demo {...item} />}
-            <Muscles {...item} />
-            {item.cues && <View style={{ gap: 8 }}>
-              <Text style={s.label}>Technique</Text>
-              {item.cues.map((cue, i) => <View key={cue} style={[s.row, { alignItems: 'baseline' }]}>
-                <Text style={s.label}>0{i + 1}</Text>
-                <Text style={[s.body, s.grow, { fontSize: 15, lineHeight: 21 }]}>{cue}</Text>
-              </View>)}
-            </View>}
-          </>}
-        </ScrollView>
-        {tab !== 'Link' && <a href={'https://www.youtube.com/results?search_query=' + encodeURIComponent(title + ' proper form tutorial')}
-          target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'none' }}>
-          <View style={[s.row, { justifyContent: 'center', borderTopWidth: 1, borderColor: colors.line, minHeight: 58 }]}>
-            <Icon name="youtube" size={21} />
-            <Text style={s.strong}>Search YouTube tutorials</Text>
-            <Icon name="external-link" size={16} color={colors.muted} />
-          </View>
-        </a>}
+        <View style={[s.row, s.rule, { gap: 18, marginTop: 8, flexWrap: 'wrap' }]}>
+          {tabs.map(label => {
+            const selected = tab === label
+            const title = label === 'Link' ? exerciseId ? 'Change link' : 'Link to library' : label
+            return <Tap key={label} selected={selected} label={title} onPress={() => setTab(label)}
+              style={{ ...s.touch, borderBottomWidth: 3, borderColor: selected ? colors.accent : 'transparent' }}>
+              <Text style={[s.strong, !selected && { color: colors.muted }]}>
+                {title}{label === 'History' && entries.length ? ' · ' + entries.length : ''}
+              </Text>
+            </Tap>
+          })}
+        </View>
       </View>
+      <ScrollView key={tab} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 16 }}>
+        {tab === 'Link' && link && <LinkExercise exercise={exercise} link={link} />}
+        {tab === 'History' && <History entries={entries} />}
+        {tab === 'Overview' && item && <>
+          {item.video && <Demo {...item} />}
+          <Muscles {...item} />
+          {item.cues && <View style={{ gap: 8 }}>
+            <Text style={s.label}>Technique</Text>
+            {item.cues.map((cue, i) => <View key={cue} style={[s.row, { alignItems: 'baseline' }]}>
+              <Text style={s.label}>0{i + 1}</Text>
+              <Text style={[s.body, s.grow, { fontSize: 15, lineHeight: 21 }]}>{cue}</Text>
+            </View>)}
+          </View>}
+        </>}
+      </ScrollView>
+      {tab !== 'Link' && <ExternalLink href={'https://www.youtube.com/results?search_query=' + encodeURIComponent(title + ' proper form tutorial')}>
+        <View style={[s.row, { justifyContent: 'center', borderTopWidth: 1, borderColor: colors.line, minHeight: 58 }]}>
+          <Icon name="youtube" size={21} />
+          <Text style={s.strong}>Search YouTube tutorials</Text>
+          <Icon name="external-link" size={16} color={colors.muted} />
+        </View>
+      </ExternalLink>}
     </View>
-  </Modal>
+  </Dialog>
 }
