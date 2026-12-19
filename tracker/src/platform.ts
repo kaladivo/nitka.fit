@@ -8,9 +8,18 @@ import { watchUpdates, type Update } from './updates'
 export const healthDevice: HealthDevice | undefined = undefined
 export const feedback: Feedback & ReminderDevice | undefined = undefined
 
+export type ProfileDeletion = {
+  accountId: string
+  signedIn: boolean
+  remove: ProfileStore['deleteAccount']
+}
+
 declare global {
   interface Window {
-    loadNitka(): Promise<{ openProfile: (request?: ProfileRequest) => Promise<ProfileStore | null> }>
+    loadNitka(): Promise<{
+      openProfile: (request?: ProfileRequest) => Promise<ProfileStore | null>
+      prepareDeletion: (secret?: string) => Promise<ProfileDeletion | null>
+    }>
   }
 }
 

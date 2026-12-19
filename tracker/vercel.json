@@ -1,5 +1,7 @@
 {
   "rewrites": [
+    { "source": "/delete-profile/", "destination": "/approve.html" },
+    { "source": "/delete-profile", "destination": "/approve.html" },
     { "source": "/approve", "destination": "/approve.html" },
     { "source": "/approve.js", "destination": "/tracker.js" },
     { "source": "/sync/approve.js", "destination": "/sync/index.js" },
@@ -19,6 +21,13 @@
     {
       "source": "/share.png",
       "headers": [{ "key": "Cross-Origin-Resource-Policy", "value": "cross-origin" }]
+    },
+    {
+      "source": "/(delete-profile/?)",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-store" },
+        { "key": "X-Robots-Tag", "value": "noindex" }
+      ]
     },
     {
       "source": "/(approve|approve\\.js|sync/approve\\.js)",
