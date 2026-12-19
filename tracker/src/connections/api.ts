@@ -73,6 +73,7 @@ export async function decide(store: ProfileStore, consent: Consent, allow: boole
       await revoke(connection).catch(() => {})
       throw new LinkingError('Couldn’t save the connection on this device. Reopen Nitka and start sign-in again.')
     }
+    if (pairing) await request('confirm', { request: consent.request, revokeKey: connection.revokeKey }, pairing)
   }
   return redirect ?? ''
 }

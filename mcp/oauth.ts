@@ -29,6 +29,7 @@ const consent = z.discriminatedUnion('allow', [
   z.strictObject({ request: key, allow: z.literal(false) }),
   z.strictObject({ request: key, allow: z.literal(true), secret: ownerSecret }),
 ])
+const confirmation = z.strictObject({ request: key, revokeKey: key })
 const management = z.strictObject({ id: key, revokeKey: key })
 
 type Approval = { client: string; redirect: string; challenge: string; name: string; state: string | null; pin?: string; failures: number }
@@ -96,7 +97,7 @@ export function oauth(vault: Vault, drain: (id: string) => Promise<void>) {
   vault.rememberPublicClient(chatGPTPublicClientId, chatGPTCallback)
   const app = new Hono()
   const approvals = new Pending<Approval>()
-  const callbacks = new Pending<{ name: string; redirect: string }>()
+  const callbacks = new Pending<{ name: string; redirect: string; waitingFor?: string }>()
   const grants = new Pending<Grant>()
   const attempts = new Map<string, number>()
   let minute = 0
@@ -213,7 +214,9 @@ export function oauth(vault: Vault, drain: (id: string) => Promise<void>) {
   app.get('/connections/consent', c => {
     const request = consentId(c)
     const result = callbacks.get(request)
-    if (result && c.req.header('Origin') === tracker) return c.json({ request, ...result })
+    if (result && !result.waitingFor && c.req.header('Origin') === tracker) {
+      return c.json({ request, name: result.name, redirect: result.redirect })
+    }
     const approval = approvals.get(request)
     if (!approval) return c.json({ error: 'expired' }, 410)
     return c.json({ request, name: approval.name, pin: c.req.header('Origin') ? approval.pin : undefined })
@@ -234,7 +237,7 @@ export function oauth(vault: Vault, drain: (id: string) => Promise<void>) {
         return c.json({ redirect: target, connection })
       }
       // Only the browser that started OAuth can resume its callback.
-      if (!callbacks.put(request, { name, redirect: target }, 120)) {
+      if (!callbacks.put(request, { name, redirect: target, waitingFor: connection?.id }, 120)) {
         if (connection) grants.delete(connection.id)
         return c.json({ error: 'temporarily_unavailable' }, 503)
       }
@@ -249,6 +252,18 @@ export function oauth(vault: Vault, drain: (id: string) => Promise<void>) {
     const grant = { client, challenge, redirect, revokeHash: hash(revokeKey), sealed: seal(decision.secret, code, id) }
     if (!grants.put(id, grant, 120)) return c.json({ error: 'temporarily_unavailable' }, 503)
     return finish(callback(redirect, state, { code }), { id, name, revokeKey, createdAt: new Date().toISOString() })
+  })
+
+  // A dropped approval response must never leave the browser with a grant the phone can't revoke.
+  app.post('/connections/confirm', async c => {
+    const parsed = confirmation.safeParse(await c.req.json<unknown>())
+    if (!parsed.success) return c.json({ error: 'invalid_request' }, 400)
+    const result = callbacks.get(parsed.data.request)
+    if (!result?.waitingFor || !matches(parsed.data.revokeKey, grants.get(result.waitingFor)?.revokeHash)) {
+      return c.json({ error: 'expired' }, 410)
+    }
+    delete result.waitingFor
+    return c.json({ returnToBrowser: true })
   })
 
   app.post('/connections/:action', async c => {

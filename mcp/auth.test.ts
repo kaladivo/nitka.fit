@@ -592,3 +592,20 @@ test('iPhone pairing limits guesses, excludes loopback and cannot use browser co
   assert.equal(local.consent.pin, undefined)
   await assert.rejects(getConsent({ request: local.consent.request, pin: '00000000' }))
 })
+
+test('a lost iPhone approval response leaves the browser without a usable callback', async t => {
+  const f = await fixture(t)
+  const { consent: { request, pin } } = await f.begin('Claude')
+  const headers = { 'Content-Type': 'application/json', 'X-Nitka-Client': 'ios', Authorization: 'Nitka ' + request + '.' + pin }
+  const response = await f.request('/connections/consent', {
+    method: 'POST', headers, body: JSON.stringify({ request, allow: true, secret: f.store.secret }),
+  })
+  assert.equal(response.status, 200)
+  await response.body?.cancel()
+  await assert.rejects(getConsent(), /expired/)
+  const retry = await f.request('/connections/confirm', {
+    method: 'POST', headers, body: JSON.stringify({ request, revokeKey: randomKey() }),
+  })
+  assert.equal(retry.status, 410)
+  await assert.rejects(getConsent(), /expired/)
+})

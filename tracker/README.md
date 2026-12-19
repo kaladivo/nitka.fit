@@ -48,7 +48,7 @@ The web app checks for updates at launch, when the app returns to the foreground
 
 For ChatGPT, [download the Nitka plugin](https://app.nitka.fit/nitka-plugin.zip) and select **Plugins → Add ZIP file** on the web when available. For manual setup or Claude, add `https://mcp.nitka.fit/mcp` as a remote MCP connector with OAuth.
 
-On iPhone, start sign-in from your own ChatGPT or Claude account. On app.nitka.fit, choose **Open Nitka on iPhone** and enter the eight-digit code shown in that browser. Check the assistant and account before allowing access. Return to the same browser tab and tap **Finish sign-in** within two minutes. Never enter a code sent to you by someone else. Desktop loopback requests stay on the computer.
+On iPhone, start sign-in from your own ChatGPT or Claude account. On app.nitka.fit, expand **Have the Nitka iPhone app?**, choose **Open Nitka on iPhone** and enter the eight-digit code shown in that browser. Check the assistant and account before allowing access. Return to the same browser tab and tap **Finish sign-in** within two minutes. Never enter a code sent to you by someone else. Desktop loopback requests stay on the computer.
 
 On the web, approve access in the browser profile that holds your Nitka record. An installed PWA may use different storage from the browser that opens an approval link. Check the profile before approving. You can also use Nitka without connecting an assistant.
 

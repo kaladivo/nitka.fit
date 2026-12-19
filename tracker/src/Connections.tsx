@@ -99,6 +99,7 @@ function Explorer({ viewerKey, back }: { viewerKey: string; back: () => void }) 
 
 export function OpenOnPhone({ consent }: { consent?: Consent }) {
   const [request, setRequest] = useState(consent)
+  const [expanded, setExpanded] = useState(false)
   const [opened, setOpened] = useState(false)
   const [error, setError] = useState('')
   const iphone = /iPhone/.test(navigator.userAgent)
@@ -119,7 +120,9 @@ export function OpenOnPhone({ consent }: { consent?: Consent }) {
 
   if (!iphone || !request || (!request.pin && !request.redirect)) return null
   return <View style={{ gap: 8 }}>
-    {request.pin && <>
+    {request.redirect && <Text style={styles.strong}>Return to {request.name} to finish this request.</Text>}
+    {request.pin && <Row title="Have the Nitka iPhone app?" expanded={expanded} onPress={() => setExpanded(!expanded)} />}
+    {request.pin && expanded && <>
       <Text style={styles.detail}>Use this code only in Nitka on this iPhone to review the {request.name} request. Never share it.</Text>
       <Text style={styles.heading}>{request.pin}</Text>
       <Action title="Open Nitka on iPhone" tone="outline" onPress={() => {
@@ -127,7 +130,7 @@ export function OpenOnPhone({ consent }: { consent?: Consent }) {
         window.location.href = 'nitka://approve/' + request.request
       }} />
     </>}
-    {(opened || !!request.redirect) && <Action title="Finish sign-in" onPress={finish} />}
+    {((expanded && opened) || !!request.redirect) && <Action title="Finish sign-in" onPress={finish} />}
     {!!error && <Text style={styles.hint}>{error}</Text>}
   </View>
 }
@@ -189,7 +192,7 @@ function Approval({ store, onClose, nativeApproval }: Props) {
   if (consent?.redirect) return <OpenOnPhone consent={consent} />
   if (nativeApproval && !pairing) return <>
     <Text style={styles.title}>Check request</Text>
-    <Text style={styles.body}>Enter the code from app.nitka.fit in the browser where you started sign-in. Never use a code sent by someone else.</Text>
+    <Text style={styles.body}>Enter the code from app.nitka.fit only if you started sign-in in your own browser. Never use a link or code sent by someone else.</Text>
     <Field label="8-digit code" inputMode="numeric" value={pin} onChangeText={value => setPin(value.replace(/\D/g, '').slice(0, 8))} />
     {!!error && <Text style={styles.hint}>{error}</Text>}
     <Action title="Review access" disabled={busy || !/^\d{8}$/.test(pin)} onPress={verify} />
