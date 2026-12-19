@@ -4,9 +4,11 @@ import {
   Millis, NonNegativeInt, OwnerSecret, RelayUrl, createAppOwner, createIdFromString,
   createOwnerSecret, createRandomBytes, createSharedOwner, createSlip21, createStore,
   ok, ownerSecretToMnemonic, testAppOwner, testCreateLockManager, testName, testOwnerSecret, uint8ArrayToBase64Url,
-  type OwnerId, type SyncState,
+  type AppOwnerEvolu, type OwnerId, type SyncState,
 } from '@evolu/common'
 import { confirmSync, logoutIfCurrent, onOwnerRemoved, whileCurrent } from '../logout.ts'
+import { membershipId, profileData, schema } from '../profileData.ts'
+import type { Row } from '../rows.ts'
 import { parseRecoverySecret, recoverySecret } from '../recovery.ts'
 import { parseViewerKey, viewerKey } from '../viewerKey.ts'
 
@@ -86,25 +88,27 @@ test('logout needs a fresh relay confirmation for both private connections and w
   assert.equal(await confirm(() => [snapshot(ids, 1)]), true)
 })
 
+function pair(a: number, b: number): SyncState {
+  const ids = [master.id, fitness.id]
+  const first = snapshot(ids, a)
+  const second = snapshot(ids, b, undefined, 'second')
+  return {
+    transports: [...first.transports, ...second.transports],
+    tenants: [{
+      type: 'Active', name: testName,
+      owners: ids.map(ownerId => ({
+        type: 'Writable', ownerId, routes: [a, b].map((time, index) => ({
+          type: 'Complete', transportId: [first, second][index].transports[0].id,
+          completeAt: Millis.orThrow(time), lastSentAt: Millis.orThrow(time), lastReceivedAt: Millis.orThrow(time),
+        })),
+      })),
+    }],
+  }
+}
+
 test('deletion pulls both owners even on a fresh device and waits for both relays', async () => {
   const owners = [master, fitness]
   const ids = owners.map(owner => owner.id)
-  function pair(a: number, b: number): SyncState {
-    const first = snapshot(ids, a)
-    const second = snapshot(ids, b, undefined, 'second')
-    return {
-      transports: [...first.transports, ...second.transports],
-      tenants: [{
-        type: 'Active', name: testName,
-        owners: ids.map(ownerId => ({
-          type: 'Writable', ownerId, routes: [a, b].map((time, index) => ({
-            type: 'Complete', transportId: [first, second][index].transports[0].id,
-            completeAt: Millis.orThrow(time), lastSentAt: Millis.orThrow(time), lastReceivedAt: Millis.orThrow(time),
-          })),
-        })),
-      }],
-    }
-  }
   for (const second of [1, 2]) {
     const state = createStore<SyncState | null>(pair(1, 1))
     const requested: OwnerId[] = []
@@ -119,6 +123,39 @@ test('deletion pulls both owners even on a fresh device and waits for both relay
     assert.deepEqual(requested, ids)
     assert.equal(result, second === 2)
   }
+})
+
+test('recovery deletion needs a synced profile and revokes assistants before writing', async () => {
+  let round = 1
+  const state = createStore<SyncState | null>(pair(round, round))
+  const rows = new Map<string, Row[]>()
+  const writes: string[] = []
+  const db = {
+    name: testName, appOwner: master, devicePersistence: Promise.resolve('NotPersisted'),
+    useOwner: () => () => {},
+    requestSync() { round++; state.set(pair(round, round)) },
+    loadQuery: async (query: string) => rows.get(query) ?? [],
+    getMutationSize: () => 1,
+    upsert(table: keyof typeof schema, row: Row, { onSuccess }: { onSuccess: () => void }) {
+      writes.push(table)
+      rows.set(queries[table], [row])
+      onSuccess()
+      return { id: row.id }
+    },
+  } as unknown as AppOwnerEvolu<typeof schema>
+  const profile = profileData(db, state)
+  const queries = { fitness: profile.data, connection: profile.privateData, membership: profile.membership }
+  await assert.rejects(profile.clearAccount(() => assert.fail()), /No synced profile/)
+  rows.set(profile.data, [{ id: createIdFromString('workout'), payload: 'workout' }])
+  rows.set(profile.privateData, [{ id: createIdFromString('assistant'), payload: '{"id":"assistant"}' }])
+  await assert.rejects(profile.clearAccount(async () => { throw new Error() }), /disconnect/)
+  assert.deepEqual(writes, [])
+  await profile.clearAccount(async link => {
+    assert.equal(link.id, 'assistant')
+    assert.deepEqual(writes, [])
+  })
+  assert.deepEqual(writes, ['fitness', 'connection', 'membership'])
+  assert.deepEqual(rows.get(profile.membership), [{ id: membershipId, payload: 'deleted' }])
 })
 
 test('removing an owner releases a pending lock and skips queued work on the disposed database', { timeout: 1000 }, async () => {

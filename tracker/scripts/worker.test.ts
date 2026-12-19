@@ -84,8 +84,9 @@ test('the entry follows the active cache and ignores staging builds', async () =
   expect(caches.keys()).toEqual(['unrelated', key('b')])
 })
 
-test('approval loads fresh code even with an older offline tracker controlling the tab', async () => {
+test('approval and profile deletion load fresh code even with an older offline tracker controlling the tab', async () => {
   const worker = browser().install('a')
+  expect(await worker.read('/delete-profile')).toBeUndefined()
   expect(await worker.read('/approve')).toBeUndefined()
   expect(await worker.read('/approve.js', 'GET', 'no-cors')).toBeUndefined()
   expect(await worker.read('/sync/approve.js', 'GET', 'cors')).toBeUndefined()
