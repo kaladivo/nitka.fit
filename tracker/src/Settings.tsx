@@ -50,7 +50,7 @@ export function DeleteAccount({ back, remove, deleted, account }: {
       : 'This disconnects known assistants, clears your synced fitness record including any active workout, and removes this account from this device.'}</Text>
     {!deleted && <>
       <Text style={styles.body}>Stop editing on other devices first. To keep a copy, use Settings → Export record in the tracker.</Text>
-      <Text style={styles.detail}>Anyone with your viewer key can still read older versions while relays keep them. Other devices may upload them again. Finish deletion on each device and remove saved secrets, exports and chats separately.</Text>
+      {!account && <Text style={styles.detail}>Anyone with your viewer key can still read older versions while relays keep them. Other devices may upload them again. Finish deletion on each device and remove saved secrets, exports and chats separately.</Text>}
       <Confirmation label="I understand I can’t undo this" checked={confirmed} change={setConfirmed} disabled={busy} />
     </>}
     {!!error && <Text style={styles.hint} accessibilityRole="alert">{error}</Text>}
