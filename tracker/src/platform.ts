@@ -1,9 +1,18 @@
 import type { ProfileRequest, ProfileStore } from '../../shared/types'
 import { watchUpdates, type Update } from './updates'
 
+export type ProfileDeletion = {
+  accountId: string
+  signedIn: boolean
+  remove: ProfileStore['deleteAccount']
+}
+
 declare global {
   interface Window {
-    loadNitka(): Promise<{ openProfile: (request?: ProfileRequest) => Promise<ProfileStore | null> }>
+    loadNitka(): Promise<{
+      openProfile: (request?: ProfileRequest) => Promise<ProfileStore | null>
+      prepareDeletion: (secret?: string) => Promise<ProfileDeletion | null>
+    }>
   }
 }
 

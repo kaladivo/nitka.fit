@@ -19,6 +19,7 @@ test('all generated pages link to the current source, worked examples and existi
     const html = readFileSync(join(output, page), 'utf8')
     expect(html).toContain('href="https://github.com/kaladivo/nitka.fit"')
     expect(html).toContain('href="/support/"')
+    expect(html).not.toContain('/delete-profile')
     expect(html).toContain('href="/privacy/"')
     expect(html).toContain('href="/terms/"')
     const policy = page === 'explore/index.html' ? 'wss://evolu.linky.fit wss://evolu.eu.freedomrelay.dev' : "'none'"

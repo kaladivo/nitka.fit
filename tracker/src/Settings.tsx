@@ -20,8 +20,9 @@ function Confirmation({ label, checked, change, disabled }: {
     </Pressable>
 }
 
-export function DeleteAccount({ back, remove, deleted }: {
+export function DeleteAccount({ back, remove, deleted, account }: {
   back: () => void; remove: () => Promise<void>; deleted: boolean
+  account?: { accountId: string; signedIn: boolean }
 }) {
   const [confirmed, setConfirmed] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -38,13 +39,18 @@ export function DeleteAccount({ back, remove, deleted }: {
       setBusy(false)
     }
   }
-  return <Page title={deleted ? 'Finish deletion' : 'Delete account?'} label="Settings" onBack={busy || deleted ? undefined : back}>
+  return <Page title={deleted ? 'Finish deletion' : 'Delete account?'} label={account ? 'Nitka' : 'Settings'}
+    onBack={busy || deleted ? undefined : back}>
+    {account && <View style={{ gap: 5 }}>
+      <Text style={styles.label}>{account.signedIn ? 'Signed in as' : 'Account ID'}</Text>
+      <Text style={styles.strong} selectable>{account.accountId}</Text>
+    </View>}
     <Text style={styles.body}>{deleted
       ? 'This account has been marked for deletion. Finish syncing to remove it from this device.'
       : 'This disconnects known assistants, clears your synced fitness record including any active workout, and removes this account from this device.'}</Text>
     {!deleted && <>
-      <Text style={styles.body}>Stop editing on other devices first. To keep a copy, go back to Settings → Export record.</Text>
-      <Text style={styles.detail}>Anyone with your viewer key can still read older versions while relays keep them. Other devices may upload them again. Finish deletion on each device and remove saved secrets, exports and chats separately.</Text>
+      <Text style={styles.body}>Stop editing on other devices first. To keep a copy, use Settings → Export record in the tracker.</Text>
+      {!account && <Text style={styles.detail}>Anyone with your viewer key can still read older versions while relays keep them. Other devices may upload them again. Finish deletion on each device and remove saved secrets, exports and chats separately.</Text>}
       <Confirmation label="I understand I can’t undo this" checked={confirmed} change={setConfirmed} disabled={busy} />
     </>}
     {!!error && <Text style={styles.hint} accessibilityRole="alert">{error}</Text>}

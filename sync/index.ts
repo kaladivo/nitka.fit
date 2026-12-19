@@ -1,30 +1,99 @@
 import {
-  AppName, OwnerSecret, String as Text, createEvoluApp, createIdFromString, createOwnerSecret,
-  createQueryBuilder, createSharedOwner, createSlip21, getOrThrow, id,
-  maxMutationSize, mnemonicToOwnerSecret, ownerSecretToOwnerId, uint8ArrayToBase64Url, type Owner,
+  AppName, OwnerSecret, String as Text, createAppOwner, createEvolu, createEvoluApp,
+  createIdFromString, createOwnerSecret, createQueryBuilder, getOrThrow, id, mnemonicToOwnerSecret,
+  ownerSecretToOwnerId, uint8ArrayToBase64Url, type Owner,
 } from '@evolu/common'
 import { createEvoluDeps, createRun } from '@evolu/web'
 import type { Connection, ProfileRequest, ProfileStore } from '../shared/types.ts'
+import { membershipId, profileData, ProfileError, schema } from './profile.ts'
 import { confirmSync, logoutIfCurrent, onOwnerRemoved, whileCurrent } from './logout.ts'
 import { parseRecoverySecret, recoverySecret } from './recovery.ts'
 import { viewerKey } from './viewerKey.ts'
 import { changes, connectionRows, readRecord, recordRows, relays, type Row } from './rows.ts'
 
-const table = { id: id('NitkaRow'), payload: Text }
-const schema = { fitness: table, connection: table, membership: table }
-const membershipId = createIdFromString<'NitkaRow'>('account')
-const query = createQueryBuilder(schema)
 const run = createRun(createEvoluDeps())
 
 const device = { schema: { _account: { id: id('Account'), selected: Text } } }
-const accountId = createIdFromString<'Account'>('current')
+const selectionId = createIdFromString<'Account'>('current')
 const account = createQueryBuilder(device.schema)(q =>
-  q.selectFrom('_account').select('selected').where('id', '=', accountId))
-class ProfileError extends Error {}
+  q.selectFrom('_account').select('selected').where('id', '=', selectionId))
 
 // Keep other tabs from writing between sync confirmation and local removal.
 function exclusive<T>(task: () => Promise<T>) {
   return run.deps.lockManager.request('nitka.profile', task)
+}
+
+const appName = AppName.orThrow('Nitka')
+function openApp() {
+  return run.orThrow(createEvoluApp(schema, {
+    appName,
+    createFirstAppOwner: false,
+    startAppOwnerId: null,
+    device,
+    auth: { type: 'InstantStart' },
+    transports: relays,
+  }))
+}
+
+type App = Awaited<ReturnType<typeof openApp>>
+
+async function selectAccount(app: App, secretToAdd?: OwnerSecret) {
+  // Pin the latest legacy owner once. Removing it must never reopen an older one.
+  const [row] = await app.device.loadQuery(account, { cache: false })
+  const owners = app.appOwners.get()
+  const active = row ? owners.find(owner => owner.id === row.selected) : owners[0]
+  if (secretToAdd && active) throw new ProfileError('Already logged in on this device. Reload Nitka to continue.')
+  const selected = secretToAdd ? ownerSecretToOwnerId(secretToAdd) : active?.id
+  if (selected && row?.selected !== selected) {
+    await new Promise<void>((onSuccess, onError) => {
+      app.device.upsert('_account', { id: selectionId, selected }, { onSuccess, onError })
+    })
+  }
+  return selected
+}
+
+async function currentAccountId() {
+  if (await run.deps.getDevicePersistence() === 'NotPersisted') return null
+  await using app = await openApp()
+  return await selectAccount(app)
+}
+
+export async function prepareDeletion(input?: string) {
+  const secret = parseRecoverySecret(input)
+  if (input !== undefined && !secret) throw new ProfileError('Check your recovery secret and try again.')
+  const appOwner = secret && createAppOwner(secret)
+  const accountId = appOwner?.id ?? await exclusive(currentAccountId)
+  if (!accountId) return null
+
+  const remove = async (revoke: (link: Connection) => Promise<void>) => {
+    try {
+      await exclusive(async () => {
+        await using app = await openApp()
+        if (appOwner && !app.appOwners.get().some(owner => owner.id === accountId)) {
+          // A recovery attempt must never leave a new login on this device.
+          await using db = await run.ok(createEvolu(schema, { appName, appOwner, transports: relays, memoryOnly: true }))
+          await profileData(db, run.deps.syncState).clearAccount(revoke)
+          return
+        }
+
+        if (!appOwner && await selectAccount(app) !== accountId) {
+          throw new ProfileError('Your login changed. Reload this page to review the current account.')
+        }
+        app.open(accountId)
+        const current = app.current.get()
+        if (current?.appOwner.id !== accountId) throw new ProfileError('Couldn’t open this account. Try again.')
+        await whileCurrent(app.current, current, async () => {
+          const profile = profileData(await current.evolu, run.deps.syncState)
+          await profile.clearAccount(revoke)
+        })
+        getOrThrow(await app.remove(accountId))
+      })
+    } catch (error) {
+      if (error instanceof ProfileError) throw error
+      throw new Error('Couldn’t finish deleting the account. Please try again.')
+    }
+  }
+  return { accountId, signedIn: !appOwner, remove }
 }
 
 export async function openProfile(request?: ProfileRequest): Promise<ProfileStore | null> {
@@ -43,45 +112,19 @@ async function open(secretToAdd?: OwnerSecret, notices?: string): Promise<Profil
   if (await run.deps.getDevicePersistence() === 'NotPersisted') {
     throw new ProfileError('Storage unavailable. Open Nitka outside private browsing to keep your workouts.')
   }
-  const app = await run.orThrow(createEvoluApp(schema, {
-    appName: AppName.orThrow('Nitka'),
-    createFirstAppOwner: false,
-    startAppOwnerId: null,
-    device,
-    auth: { type: 'InstantStart' },
-    transports: relays,
-  }))
+  const app = await openApp()
   try {
-    // Pin the latest legacy owner once. Removing it must never reopen an older one.
-    const [row] = await app.device.loadQuery(account, { cache: false })
-    const owners = app.appOwners.get()
-    const active = row ? owners.find(owner => owner.id === row.selected) : owners[0]
-    if (secretToAdd && active) throw new ProfileError('Already logged in on this device. Reload Nitka to continue.')
-    const selected = secretToAdd ? ownerSecretToOwnerId(secretToAdd) : active?.id
-    if (selected && row?.selected !== selected) {
-      await new Promise<void>((onSuccess, onError) => {
-        app.device.upsert('_account', { id: accountId, selected }, { onSuccess, onError })
-      })
-    }
+    const selected = await selectAccount(app, secretToAdd)
     if (secretToAdd) getOrThrow(await app.add(secretToAdd))
-    else if (active) app.open(active.id)
+    else if (selected) app.open(selected)
     const current = app.current.get()
     if (!current) {
       await app[Symbol.asyncDispose]()
       return null
     }
     const db = await current.evolu
-    const master = db.appOwner
-    const secret = OwnerSecret.orThrow(createSlip21(master.encryptionKey, ['Nitka', 'fitness', 1]))
-    const fitness = createSharedOwner(secret)
-    const release = db.useOwner(fitness)
-    const data = query(q => q.selectFrom('fitness').select(['id', 'payload'])
-      .where('ownerId', '=', fitness.id).orderBy('id'))
-    const privateData = query(q => q.selectFrom('connection').select(['id', 'payload'])
-      .where('ownerId', '=', master.id).orderBy('id'))
-
-    const membership = query(q => q.selectFrom('membership').select(['id', 'payload'])
-      .where('ownerId', '=', master.id).where('id', '=', membershipId))
+    const { master, fitness, secret, release, data, privateData, membership, commit, clearAccount } =
+      profileData(db, run.deps.syncState)
     let deleted = false
     const listeners = new Set<() => void>()
     const notify = () => listeners.forEach(callback => callback())
@@ -106,14 +149,6 @@ async function open(secretToAdd?: OwnerSecret, notices?: string): Promise<Profil
       pending = done.catch(() => {})
       return done
     }
-    async function commit(target: keyof typeof schema, owner: Owner, rows: Row[]) {
-      if (rows.some(row => db.getMutationSize(target, row) > maxMutationSize)) {
-        throw new Error('One of these documents is too large to sync.')
-      }
-      await Promise.all(rows.map(row => new Promise<void>((onSuccess, onError) => {
-        db.upsert(target, row, { owner, onSuccess, onError })
-      })))
-    }
     const write = (target: keyof typeof schema, owner: Owner, rows: Row[]) =>
       enqueue(() => whileCurrent(app.current, current, async () => {
         if (deleted) throw new Error('Account deleted.')
@@ -122,31 +157,6 @@ async function open(secretToAdd?: OwnerSecret, notices?: string): Promise<Profil
     if (notices) {
       const payload = JSON.stringify({ notices, acceptedAt: new Date().toISOString() })
       await commit('membership', master, [{ id: membershipId, payload }])
-    }
-
-    async function clearAccount(revoke: (link: Connection) => Promise<void>) {
-      const reconcile = () => confirmSync(db, run.deps.syncState, [master, fitness], 12_000, relays.length)
-      if (!await reconcile()) throw new ProfileError('Both sync relays must be online before you can delete your account. Try again later.')
-      const links = await db.loadQuery(privateData, { cache: false })
-      try {
-        await Promise.all(links.flatMap(row => row.payload ? [revoke(JSON.parse(row.payload))] : []))
-      } catch {
-        throw new ProfileError('Couldn’t disconnect every assistant. Some may already be disconnected. Retry deletion.')
-      }
-      const clear = (rows: readonly { id: Row['id']; payload: string | null }[]) =>
-        rows.filter(row => row.payload).map(({ id }) => ({ id, payload: '' }))
-      const records = await db.loadQuery(data, { cache: false })
-      await Promise.all([commit('fitness', fitness, clear(records)), commit('connection', master, clear(links))])
-      async function verifyClear() {
-        if (!await reconcile()) throw new ProfileError('Couldn’t confirm deletion on both relays. Retry to finish.')
-        const results = await Promise.all([data, privateData].map(q => db.loadQuery(q, { cache: false })))
-        if (results.some(rows => rows.some(row => row.payload))) {
-          throw new ProfileError('Deletion is incomplete. Stop editing on other devices and try again.')
-        }
-      }
-      await verifyClear()
-      await commit('membership', master, [{ id: membershipId, payload: 'deleted' }])
-      await verifyClear()
     }
 
     function remove(prepare: () => Promise<void>, failure: string) {
