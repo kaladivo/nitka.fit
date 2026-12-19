@@ -114,9 +114,10 @@ async function openStore(run: Run<EvoluDeps>, auth: EvoluAppAuth, secretToAdd?: 
         db.upsert(target, row, { owner, onSuccess, onError })
       })))
     }
-    const write = (target: keyof typeof schema, owner: Owner, rows: Row[]) =>
+    const write = (target: keyof typeof schema, owner: Owner, rows: Row[], guard?: () => boolean) =>
       enqueue(() => whileCurrent(app.current, current, async () => {
         if (deleted) throw new Error('Account deleted.')
+        if (guard && !guard()) throw new Error('Workout changed.')
         await commit(target, owner, rows)
       }))
     if (notices) {
@@ -170,14 +171,17 @@ async function openStore(run: Run<EvoluDeps>, auth: EvoluAppAuth, secretToAdd?: 
         db.requestSync(master.id)
         db.requestSync(fitness.id)
       },
+      async refreshWorkout() {
+        await confirmSync(db, run.deps.syncState, [fitness], 1500, relays.length)
+      },
       get connections() { return connections() },
       subscribe(callback) {
         listeners.add(callback)
         return () => listeners.delete(callback)
       },
-      save(record, previous = snapshot()) {
+      save(record, previous = snapshot(), guard) {
         const rows = changes(recordRows(previous), recordRows(record))
-        return write('fitness', fitness, rows)
+        return write('fitness', fitness, rows, guard && (() => guard(snapshot())))
       },
       setConnections(list, previous = connections()) {
         const rows = changes(connectionRows(previous), connectionRows(list))

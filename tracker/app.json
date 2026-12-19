@@ -7,12 +7,15 @@
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "icon": "./public/icon-512.png",
+    "experiments": { "inlineModules": { "watchedDirectories": ["live-activity/app"] } },
     "ios": {
+      "infoPlist": { "NSSupportsLiveActivities": true },
       "bundleIdentifier": "fit.nitka.tracker",
       "icon": "../assets/brand/split-app-icon.png",
       "supportsTablet": false
     },
     "plugins": [
+      "./live-activity/plugin",
       ["expo-splash-screen", { "backgroundColor": "#F3F3EF", "image": "../assets/brand/split-app-icon.png", "imageWidth": 96 }],
       ["expo-notifications", { "enableRemoteNotifications": false }],
       ["expo-font", { "ios": { "fonts": [

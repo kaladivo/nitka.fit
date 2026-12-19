@@ -14,7 +14,7 @@ bun install --frozen-lockfile
 bun run ios --device --configuration Release
 ```
 
-Select your iPhone and development team when prompted. Use `bun run ios` for the simulator. The Release build embeds JavaScript and works without Metro. Expo Go lacks Evolu’s native SQLite and Keychain modules. Expo generates the Xcode project in `ios/`. Regenerate it with `bunx expo prebuild -p ios --clean` after changing native plugins or entitlements. This replaces local Xcode edits.
+Select your iPhone and development team when prompted. The Live Activity prebuild plugin uses the Ruby `xcodeproj` gem bundled with CocoaPods. Check that `ruby -rxcodeproj -e 'puts Xcodeproj::VERSION'` works. Use the same team for Nitka and NitkaLive in Xcode. Use `bun run ios` for the simulator. The Release build embeds JavaScript and works without Metro. Expo Go lacks Evolu’s native SQLite and Keychain modules. Expo generates the Xcode project in `ios/`. Regenerate it with `bunx expo prebuild -p ios --clean` after changing native plugins or entitlements. This replaces local Xcode edits.
 
 The app handles `nitka://exercise/barbell-bench-press` and `nitka://workout`. The latter returns to the running workout, or the most recent paused workout. After a relaunch, tap the session banner to continue. Only saved changes survive termination.
 
@@ -43,6 +43,22 @@ Exercise details and history work offline. Videos load on demand from the tracke
 Allow both devices to sync, then tap the in-progress activity in Plan. Logged sets, pauses, elapsed time and rests are saved with the session. A running timer counts time while the app is closed. GPS needs the app in the foreground and permission on that device. Unsaved fields stay on the current screen.
 
 The web app checks for updates at launch, when the app returns to the foreground or reconnects, and every 30 minutes while visible. Pending updates apply on Plan once local changes are saved, even with a workout in progress.
+
+## Control a workout from your iPhone
+
+On iOS 18 or later, start a workout in Nitka. Use the Lock Screen or hold the Dynamic Island for controls. iOS also adapts the card for StandBy and can show a read-only glance in the Smart Stack on a paired Apple Watch. The Live Activity works without the optional App Group. You can continue using the app if Live Activities are disabled.
+
+<img src="docs/live/expanded.png" width="190" alt="Expanded Dynamic Island showing a dumbbell press with per-hand weight"> <img src="docs/live/rest.png" width="190" alt="Rest countdown with Undo, add 15 seconds and Skip rest"> <img src="docs/live/run-resumed.png" width="190" alt="Run with elapsed time and last saved distance"> <img src="docs/live/meditation.png" width="190" alt="Meditation countdown">
+
+- **Strength** — Log saves the values on the button immediately after authentication. Undo removes the last quick set. Supersets rotate after each set and rest between rounds. Pause freezes rest. Tap the card to edit values, swap exercises or add sets in Nitka.
+- **Run** — The clock continues in the background. Distance shows the last saved reading. The iPhone app does not collect background GPS.
+- **Meditation** — At the goal, the countdown changes to elapsed time. The card is silent. Finish opens the paused session for review. Only **Complete session** saves it as completed.
+
+### If the workout changed
+
+iPhone saves button taps in a protected local file before updating the display. On return, Nitka briefly requests a sync and checks the workout and plan again before saving. If another edit is visible, **Keep both** saves the phone version as a separate completed session. **Use synced version** discards the pending phone changes. Allow your devices to sync before switching between them. Offline edits that arrive later are still subject to the sync engine’s last-write-wins behavior.
+
+<img src="docs/live/conflict.png" width="190" alt="Workout changed prompt"> <img src="docs/live/recovered.png" width="190" alt="Separate completed session recovered from the Live Activity">
 
 ## Connect an assistant
 
