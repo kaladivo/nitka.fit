@@ -23,9 +23,7 @@ export default function DeleteProfile() {
     setBusy(true)
     setError('')
     try {
-      const sync = await window.loadNitka().catch(() => {
-        throw new Error('Couldn’t load Nitka. Reconnect and try again.')
-      })
+      const sync = await window.loadNitka()
       setReview(await sync.prepareDeletion(secret))
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Check your recovery secret and try again.')
