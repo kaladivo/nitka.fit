@@ -84,21 +84,22 @@ const submitStyle = {
   minHeight: 57, cursor: 'pointer', backgroundColor: colors.accent,
 }
 
-function LoginForm({ login, busy }: { login: (secret: string) => void; busy: boolean }) {
+export function RecoveryForm({ submit, busy, title }: {
+  submit: (secret: string) => void; busy: boolean; title: string
+}) {
   const [secret, setSecret] = useState('')
-  const title = busy ? 'Logging in…' : 'Log in'
   const hint = <Text style={styles.detail}>You can also use your original 24-word recovery phrase.</Text>
   if (Platform.OS !== 'web') return <View style={{ gap: 14 }}>
     <Field label="Recovery secret" secureTextEntry autoComplete="password" autoCapitalize="none"
       autoCorrect={false} spellCheck={false} editable={!busy} value={secret} onChangeText={setSecret}
-      returnKeyType="go" onSubmitEditing={() => login(secret)} />
+      returnKeyType="go" onSubmitEditing={() => submit(secret)} />
     {hint}
-    <Action title={title} onPress={() => login(secret)} disabled={busy} />
+    <Action title={title} onPress={() => submit(secret)} disabled={busy} />
   </View>
   return <form method="post" autoComplete="on" style={{ display: 'grid', gap: 14 }} onSubmit={event => {
     event.preventDefault()
     const password = event.currentTarget.elements.namedItem('password')
-    if (password instanceof HTMLInputElement) login(password.value)
+    if (password instanceof HTMLInputElement) submit(password.value)
   }}>
     <input type="text" name="username" autoComplete="username" hidden />
     <label htmlFor="password" style={{ display: 'grid', gap: 6 }}>
@@ -142,7 +143,7 @@ export function Login({ submit, back }: { submit: (secret: string) => Promise<vo
     <View style={[{ gap: 20 }, desktop && { maxWidth: 420 }]}>
       <Text accessibilityRole="header" style={[styles.title, desktop && { fontSize: 82, lineHeight: 82 }]}>Log in</Text>
       <Text style={styles.body}>Use your password manager or copy your secret from Settings on another device.</Text>
-      <LoginForm busy={busy} login={login} />
+      <RecoveryForm busy={busy} submit={login} title={busy ? 'Logging in…' : 'Log in'} />
       {!!error && <Text style={styles.hint} accessibilityRole="alert">{error}</Text>}
     </View>
   </Entry>
