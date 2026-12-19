@@ -81,8 +81,9 @@ export type ProfileRequest = { type: 'create'; notices: string } | { type: 'logi
 export interface ProfileStore {
   snapshot(): FitnessRecord
   requestSync?(): void
+  refreshWorkout?(): Promise<void>
   subscribe(callback: () => void): () => void
-  save(record: FitnessRecord, previous?: FitnessRecord): Promise<void>
+  save(record: FitnessRecord, previous?: FitnessRecord, guard?: (current: FitnessRecord) => boolean): Promise<void>
   readonly accountId: string
   readonly recoverySecret: string
   readonly secret: string

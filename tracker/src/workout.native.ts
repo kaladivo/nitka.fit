@@ -1,8 +1,19 @@
 import { Directory, File, Paths } from 'expo-file-system'
 import type { ProfileStore } from '../../shared/types'
 import { workoutSnapshot } from './workoutSnapshot'
+import { watchActivity } from './live/bridge.native'
+export { workoutDestination } from './live/bridge.native'
 
-export function watchWorkout(store: ProfileStore | null) {
+export async function watchWorkout(store: ProfileStore | null) {
+  const stop = await watchActivity(store)
+  const stopGroup = watchGroup(store)
+  return () => {
+    stop?.()
+    stopGroup?.()
+  }
+}
+
+function watchGroup(store: ProfileStore | null) {
   const group = Paths.appleSharedContainers['group.fit.nitka.tracker']
   if (!group) return
   const directory = new Directory(group, 'Library', 'Caches')

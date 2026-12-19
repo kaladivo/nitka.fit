@@ -7,6 +7,7 @@ type LiveState = TimerState & {
   restStart?: number
   restEnd?: number
   added?: Exercise[]
+  quickSet?: { id: string; slot: string }
   selected?: { slot: string; done?: number; extraAt?: number }
 }
 
@@ -206,10 +207,10 @@ export function logSet(session: LiveSession, list: Step[], step: Step, set: Logg
   const restStart = seconds(session, now)
   const selected = set.isWarmup || (session.nitkaLive?.selected && nextStep(list, session)?.slot === step.slot)
     ? selectionAfterSet(list, step, set) : undefined
-  return update(session, { exercises }, { restStart, restEnd: restStart + rest, selected }, now)
+  return update(session, { exercises }, { restStart, restEnd: restStart + rest, selected, quickSet: undefined }, now)
 }
 
-export function editSet(activity: Activity, session: LiveSession, item: { exercise: number; index: number }, values?: LoggedSet) {
+export function editSet(activity: Activity, session: LiveSession, item: { exercise: number; index: number }, values?: LoggedSet, now = Date.now()) {
   const exercises = [...session.exercises ?? []]
   const exercise = exercises[item.exercise]
   const sets = [...exercise.sets]
@@ -220,7 +221,7 @@ export function editSet(activity: Activity, session: LiveSession, item: { exerci
   exercises[item.exercise] = { ...exercise, sets }
   if (session.status === 'completed') return { ...session, exercises }
   const removedLast = !values && item.exercise === exercises.length - 1 && item.index === sets.length
-  const next = update(session, { exercises }, removedLast ? { restEnd: 0 } : {})
+  const next = update(session, { exercises }, { quickSet: undefined, restEnd: removedLast ? 0 : session.nitkaLive?.restEnd }, now)
   const selected = next.nitkaLive?.selected
   if (!selected) return next
   const chosen = steps(activity, next).find(step => step.slot === selected.slot)
@@ -237,6 +238,12 @@ export function previousSets(sessions: Session[], target: ExerciseRef) {
 
 export function setsFor(session: Session, target: ExerciseRef) {
   return exerciseSets(session, target).filter(working)
+}
+
+export function suggestedSet(step: Step, previous: LoggedSet[], recent: LoggedSet[], index = step.done): LoggedSet {
+  const reference = previous[recent.length + index - step.done] ?? recent.at(-1) ?? previous.at(-1)
+  const target = Array.isArray(step.reps) ? step.reps[0] : step.reps
+  return { reps: reference?.reps ?? target, kg: reference?.kg, kgPerHand: reference?.kgPerHand }
 }
 
 export function numeric(text: string, integer = false) {

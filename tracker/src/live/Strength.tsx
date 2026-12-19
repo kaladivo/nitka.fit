@@ -6,7 +6,7 @@ import { Action, colors, Field, Icon, Mark, Page, Row, styles as s, Tap, useDesk
 import { ExerciseField } from '../exercises/Search'
 import { ExerciseLink } from '../exercises/Details'
 import { Frame, Progress, Scale, sidebarPadding, type Controls } from './Frame'
-import { clock, exerciseGroups, logSet, nextStep, numeric, prescription, previousSets, running, selectStep, setsFor, steps, swap, update, type SetEntry, type Step } from './model'
+import { clock, exerciseGroups, logSet, nextStep, numeric, prescription, previousSets, running, selectStep, setsFor, steps, suggestedSet, swap, update, type SetEntry, type Step } from './model'
 import { Superset } from './Superset'
 import { draft, readSet, SetOptions, SetTable, type Draft, type SetRows } from './SetFields'
 
@@ -117,13 +117,10 @@ export default function Strength(controls: Controls & {
   </Frame>
 
   const rows = members.map(({ step, previous, recent }) => {
-    const last = recent.at(-1)
-    const target = Array.isArray(step.reps) ? step.reps[0] : step.reps
     const key = (index: number) => JSON.stringify([step.slot, step.name, index])
     const pending = (index: number) => {
-      const reference = previous[recent.length + index - step.done] ?? last ?? previous.at(-1)
       const edits = drafts[key(index)]
-      return { ...draft({ ...reference, reps: reference?.reps ?? target, rir: undefined }), ...edits, edits }
+      return { ...draft(suggestedSet(step, previous, recent, index)), ...edits, edits }
     }
     const current = pending(step.done)
     const change = (index: number, patch: Partial<Draft>) => {

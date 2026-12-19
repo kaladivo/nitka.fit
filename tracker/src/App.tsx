@@ -11,7 +11,8 @@ import Week from './Week'
 import SessionBanner from './SessionBanner'
 import Live, { type LivePage } from './Live'
 import { SetEditor, type SetTarget } from './live/SetEditor'
-import type { SetEntry } from './live/model'
+import { running, toggleTimer, type SetEntry } from './live/model'
+import { workoutGuard } from './live/reconcile'
 import { meditationBells } from './live/bell'
 import { useNavigation } from './navigation'
 import { byId } from '../../shared/exercises'
@@ -190,8 +191,13 @@ function Tracker({ store, update, linkToOpen, consumeLink }: {
       if (item) navigate({ tab: 'Record', exercise: { name: item.name, exerciseId: item.id } })
     }
     if (linkToOpen.kind === 'workout') {
-      const active = ongoingSessions(all)[0]
-      if (active) show(active, 'live')
+      const active = ongoingSessions(all).find(item => !linkToOpen.key || item.session.id === linkToOpen.key)
+      if (active && linkToOpen.finish) {
+        if (screen?.kind === 'live' && screen.sessionId === active.session.id && screen.page === 'finish') return
+        show(active, 'live')
+        if (running(active.session)) saveSession(toggleTimer(active.session))
+        setScreen({ kind: 'live', page: 'finish', activityId: active.activity.id, sessionId: active.session.id })
+      } else if (active) show(active, 'live')
     }
   }, [linkToOpen, nav, all, tab, screen, exercise, consumeLink])
   const [bells] = useState(meditationBells)
@@ -217,8 +223,9 @@ function Tracker({ store, update, linkToOpen, consumeLink }: {
     setRecord(next)
     pending.current++
     setSaving(true)
-    try { await store.save(next, record) }
-    catch {
+    try {
+      await store.save(next, record, Platform.OS === 'ios' ? workoutGuard(record, next) : undefined)
+    } catch {
       setError('Couldn’t save your last change. Check the record and try again.')
     } finally {
       if (!--pending.current) {
