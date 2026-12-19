@@ -15,17 +15,23 @@ export const providers = {
   },
 }
 export type Assistant = keyof typeof providers
-export type Consent = { request: string; name: Assistant | 'Desktop app' }
+export type Consent = { request: string; name: Assistant | 'Desktop app'; pin?: string; redirect?: string }
+export type Pairing = { request: string; pin: string }
 export type Status = 'pending' | 'active' | 'disconnected'
 
 export class LinkingError extends Error {}
 
-async function request<T>(path: string, data?: object): Promise<T> {
+async function request<T>(path: string, data?: object, pairing?: Pairing): Promise<T> {
+  const native = !!pairing || globalThis.navigator?.product === 'ReactNative'
   const response = await fetch(service + '/connections/' + path, {
     method: data ? 'POST' : 'GET',
-    headers: data ? { 'Content-Type': 'application/json' } : {},
+    headers: {
+      ...(data && { 'Content-Type': 'application/json' }),
+      ...(native && { 'X-Nitka-Client': 'ios' }),
+      ...(pairing && { Authorization: 'Nitka ' + pairing.request + '.' + pairing.pin }),
+    },
     body: data ? JSON.stringify(data) : undefined,
-    credentials: 'include',
+    credentials: native ? 'omit' : 'include',
     redirect: 'error',
     cache: 'no-store',
     signal: AbortSignal.timeout(30_000),
@@ -37,27 +43,39 @@ async function request<T>(path: string, data?: object): Promise<T> {
   return response.json()
 }
 
-export const getConsent = () => request<Consent>('consent')
-
-export async function decide(store: ProfileStore, consent: Consent, allow: boolean) {
-  const { redirect, connection } = await request<{ redirect: string; connection?: Connection }>('consent', {
-    request: consent.request, allow, ...(allow && { secret: store.secret }),
-  })
+function checkRedirect(consent: Consent, redirect?: string) {
+  if (!redirect) throw new LinkingError('Missing return address. Restart sign-in.')
   const target = redirect.split('?', 1)[0]
   const valid = consent.name === 'Desktop app'
     ? isDesktopCallback(target)
     : target === providers[consent.name].callback || (consent.name === 'ChatGPT' && target === nitkaPluginClient.callback)
   if (!valid || !redirect.includes('?')) throw new LinkingError('Nitka blocked an unexpected return address. Start sign-in again from your assistant.')
+}
+
+export async function getConsent(pairing?: Pairing) {
+  const consent = await request<Consent>('consent', undefined, pairing)
+  if (consent.redirect) checkRedirect(consent, consent.redirect)
+  return consent
+}
+
+export async function decide(store: ProfileStore, consent: Consent, allow: boolean, pairing?: Pairing) {
+  const { redirect, connection, returnToBrowser } = await request<{ redirect?: string; connection?: Connection; returnToBrowser?: boolean }>('consent', {
+    request: consent.request, allow, ...(allow && { secret: store.secret }),
+  }, pairing)
+  if (pairing) {
+    if (!returnToBrowser || redirect) throw new LinkingError('Unexpected iPhone response. Restart sign-in.')
+  } else checkRedirect(consent, redirect)
   if (allow) {
     if (!connection?.revokeKey || !connection.id || connection.name !== consent.name) throw new Error('Missing connection')
     try {
       await store.setConnections([...store.connections, connection])
     } catch {
       await revoke(connection).catch(() => {})
-      throw new LinkingError('Couldn’t save the connection on this device. Reopen Nitka in your usual browser and start sign-in again.')
+      throw new LinkingError('Couldn’t save the connection on this device. Reopen Nitka and start sign-in again.')
     }
+    if (pairing) await request('confirm', { request: consent.request, revokeKey: connection.revokeKey }, pairing)
   }
-  return redirect
+  return redirect ?? ''
 }
 
 export async function checkStatus({ id, revokeKey }: Connection) {

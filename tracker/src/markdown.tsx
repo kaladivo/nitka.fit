@@ -1,17 +1,12 @@
-import { astToJSX, type MarkdownToJSX, parser, RuleType } from 'markdown-to-jsx/react'
+import { renderDocument } from './renderDocument'
+import { type MarkdownToJSX, parser, RuleType } from 'markdown-to-jsx/react'
 import { readNote } from '../../shared/note'
 import type { Note } from '../../shared/types'
 
-const options: MarkdownToJSX.Options = {
+const options = {
   forceBlock: true,
   disableFrontmatter: true,
   disableParsingRawHTML: true,
-  overrides: {
-    code: ({ children }: React.ComponentProps<'code'>) => <code>{children}</code>,
-    img: ({ alt }: { alt?: string }) => <span>{alt}</span>,
-    a: ({ href, children }: React.ComponentProps<'a'>) => href && /^https?:\/\//i.test(href)
-      ? <a href={href} target="_blank" rel="noopener noreferrer">{children}</a> : <>{children}</>,
-  },
 }
 
 export function noteText(note: Note) {
@@ -54,5 +49,5 @@ export function documentView(body: string, label: string) {
       nodes.shift()
     }
   }
-  return { title, content: <article className="record-text">{astToJSX(nodes, { ...options, wrapper: null })}</article> }
+  return { title, content: renderDocument(nodes, options) }
 }

@@ -2,10 +2,29 @@
   "expo": {
     "name": "Nitka",
     "slug": "nitka",
+    "scheme": "nitka",
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "icon": "./public/icon-512.png",
+    "ios": {
+      "bundleIdentifier": "fit.nitka.tracker",
+      "icon": "../assets/brand/split-app-icon.png",
+      "supportsTablet": false
+    },
+    "plugins": [
+      ["expo-splash-screen", { "backgroundColor": "#F3F3EF", "image": "../assets/brand/split-app-icon.png", "imageWidth": 96 }],
+      ["expo-notifications", { "enableRemoteNotifications": false }],
+      ["expo-font", { "ios": { "fonts": [
+        "node_modules/@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf",
+        "node_modules/@expo-google-fonts/inter/500Medium/Inter_500Medium.ttf",
+        "node_modules/@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf",
+        "node_modules/@expo-google-fonts/inter/700Bold/Inter_700Bold.ttf",
+        "node_modules/@expo-google-fonts/barlow-condensed/600SemiBold/BarlowCondensed_600SemiBold.ttf",
+        "node_modules/@expo-google-fonts/barlow-condensed/700Bold/BarlowCondensed_700Bold.ttf",
+        "node_modules/@expo-google-fonts/dm-mono/400Regular/DMMono_400Regular.ttf"
+      ] } }]
+    ],
     "web": { "bundler": "metro", "favicon": "./public/icon-192.png" }
   }
 }

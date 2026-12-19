@@ -1,11 +1,12 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { Text, View } from 'react-native'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Platform, Text, View } from 'react-native'
 import type { FitnessRecord, ProfileRequest, ProfileStore, Session } from '../../shared/types'
 import { Action, colors, fonts, Icon, Mark, styles, Tap, useDesktop } from './ui'
 import { type Entry, entries, id, ongoingSessions, schedule, timestamp, upsert, ymd } from './record'
-import { closeConsent, isConsent, open, startOffline, takeExerciseLink } from './platform'
+import { closeConsent, isConsent, open, startOffline, watchLinks } from './platform'
+import type { AppLink } from './links'
 import type { Update } from './updates'
-import Connections from './Connections'
+import Connections, { OpenOnPhone } from './Connections'
 import Week from './Week'
 import SessionBanner from './SessionBanner'
 import Live, { type LivePage } from './Live'
@@ -27,7 +28,7 @@ import { offerPasswordSave } from './password'
 
 const tabs = [['Plan', 'calendar'], ['Record', 'book-open'], ['Settings', 'settings']] as const
 type Tab = typeof tabs[number][0]
-type Screen = { kind: 'logout' | 'backup' } | { kind: 'connections'; explorer?: boolean }
+type Screen = { kind: 'logout' | 'backup' } | { kind: 'approve'; request: string } | { kind: 'connections'; explorer?: boolean }
   | { kind: 'plan'; activityId?: string; date: string; type?: string }
   | { kind: 'record'; page: RecordPage } | { kind: 'settings'; page: SettingsPage }
   | { kind: 'preview' | 'live'; activityId: string; sessionId?: string; page?: LivePage; cancel?: boolean; editing?: SetTarget }
@@ -37,7 +38,7 @@ type AccountState =
   | { page: 'loading' }
   | { page: 'unavailable'; error: string }
   | { page: 'welcome'; error?: string }
-  | { page: 'tracker'; store: ProfileStore }
+  | { page: 'tracker'; store: ProfileStore; backup?: boolean }
 
 export default function App() {
   const desktop = useDesktop()
@@ -49,8 +50,8 @@ export default function App() {
   const [update, setUpdate] = useState<Update>()
   const store = 'store' in account ? account.store : undefined
 
-  const pendingExercise = useRef<string | null>(null)
-  useLayoutEffect(() => { pendingExercise.current ??= takeExerciseLink(window) }, [])
+  const [link, setLink] = useState<AppLink>()
+  useLayoutEffect(() => watchLinks(setLink), [])
 
   async function load(request?: ProfileRequest) {
     if (opening.current) return
@@ -68,8 +69,9 @@ export default function App() {
         setAccount({ page: 'welcome' })
         return
       }
-      setAccount({ page: 'tracker', store: current })
-      if (request?.type === 'create') {
+      const created = request?.type === 'create'
+      setAccount({ page: 'tracker', store: current, backup: created && Platform.OS === 'ios' })
+      if (created && Platform.OS === 'web') {
         setSavingPassword(true)
         void offerPasswordSave(current).finally(() => setSavingPassword(false))
       }
@@ -100,6 +102,7 @@ export default function App() {
     if (!store) return
     const unsubscribe = store.onLogout(() => {
       if (isConsent()) closeConsent()
+      setLink(undefined)
       setAccount({ page: 'welcome' })
     })
     return () => {
@@ -111,16 +114,20 @@ export default function App() {
   function content() {
     switch (account.page) {
       case 'welcome':
+        if (link?.kind === 'approve') return <Login back={() => setLink(undefined)}
+          handoff={<Text style={styles.detail}>Log in to review the assistant request. Go back to cancel.</Text>}
+          submit={secret => load({ type: 'login', secret })} />
         return <SignedOut busy={busy} error={account.error} load={load} update={update} />
       case 'tracker':
+        if (account.backup) return <Backup store={account.store} done={() => setAccount({ ...account, backup: false })} />
         return <Tracker key={account.store.accountId} store={account.store}
-          pendingExercise={pendingExercise} update={savingPassword ? undefined : update} />
+          linkToOpen={link} consumeLink={() => setLink(undefined)} update={savingPassword ? undefined : update} />
       default:
         return <View style={[styles.page, { alignItems: 'center', justifyContent: 'center' }]}>
           <Mark size={87} />
           {account.page === 'unavailable' ? <>
             <Text style={styles.heading}>Can’t open Nitka</Text>
-            <Text style={styles.body}>{account.error} Keep your site data until you’ve backed up your recovery secret.</Text>
+            <Text style={styles.body}>{account.error} Keep your app data until you’ve backed up your recovery secret.</Text>
             <Action title="Try again" disabled={busy} onPress={() => load()} />
           </> : <Text style={styles.label}>Opening Nitka…</Text>}
         </View>
@@ -140,7 +147,7 @@ function SignedOut({ busy, error, load, update }: {
     if (page === 'welcome' && !isConsent() && !busy && !error && update) applyUpdate(update)
   }, [page, busy, error, update])
   useEffect(() => nav.lock(busy), [nav, busy])
-  if (page === 'login') return <Login submit={secret => load({ type: 'login', secret })} back={() => {
+  if (page === 'login') return <Login handoff={isConsent() && <OpenOnPhone />} submit={secret => load({ type: 'login', secret })} back={() => {
     if (isConsent()) {
       closeConsent()
       nav.replace('welcome')
@@ -157,8 +164,8 @@ function applyUpdate(update: Update) {
   else update.postMessage('SKIP_WAITING')
 }
 
-function Tracker({ store, update, pendingExercise }: {
-  store: ProfileStore; update?: Update; pendingExercise: RefObject<string | null>
+function Tracker({ store, update, linkToOpen, consumeLink }: {
+  store: ProfileStore; update?: Update; linkToOpen?: AppLink; consumeLink: () => void
 }) {
   const desktop = useDesktop()
   const [record, setRecord] = useState(() => store.snapshot())
@@ -166,16 +173,27 @@ function Tracker({ store, update, pendingExercise }: {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [{ tab, screen, exercise }, nav] = useNavigation<Route>({ tab: 'Plan' })
-  useLayoutEffect(() => {
-    if (!pendingExercise.current) return
-    const item = byId(pendingExercise.current)
-    pendingExercise.current = null
-    if (item) nav.push({ tab: 'Record', exercise: { name: item.name, exerciseId: item.id } })
-  }, [nav, pendingExercise])
   const setTab = (next: Tab) => { if (next !== tab) nav.push({ tab: next }) }
   const setScreen = (screen: Screen) => nav.push({ tab, screen })
   const [date, select] = useState(() => ymd())
   const all = useMemo(() => entries(record), [record])
+  useLayoutEffect(() => {
+    if (!linkToOpen) return
+    consumeLink()
+    if (linkToOpen.kind === 'approve') {
+      const navigate = screen?.kind === 'approve' ? nav.replace : nav.push
+      navigate({ tab, screen: linkToOpen })
+    }
+    if (linkToOpen.kind === 'exercise') {
+      const item = byId(linkToOpen.id)
+      const navigate = exercise ? nav.replace : nav.push
+      if (item) navigate({ tab: 'Record', exercise: { name: item.name, exerciseId: item.id } })
+    }
+    if (linkToOpen.kind === 'workout') {
+      const active = ongoingSessions(all)[0]
+      if (active) show(active, 'live')
+    }
+  }, [linkToOpen, nav, all, tab, screen, exercise, consumeLink])
   const [bells] = useState(meditationBells)
   useLayoutEffect(() => bells.sync(all), [bells, all])
   useLayoutEffect(() => () => bells.sync([]), [bells])
@@ -232,7 +250,7 @@ function Tracker({ store, update, pendingExercise }: {
   function show(entry: Entry, kind: 'live' | 'preview' = 'preview') {
     if (kind === 'live' && entry.session) bells.open(entry.activity, entry.session)
     const next = { kind, activityId: entry.activity.id, sessionId: entry.session?.id }
-    if (screen?.kind === 'preview' && kind === 'live') nav.replace({ tab, screen: next })
+    if ((screen?.kind === 'preview' || screen?.kind === 'live') && kind === 'live') nav.replace({ tab, screen: next })
     else setScreen(next)
   }
   function saveSession(session: Session) {
@@ -260,6 +278,7 @@ function Tracker({ store, update, pendingExercise }: {
       closeConsent()
       nav.replace({ tab: 'Plan' })
     }} />
+    if (screen?.kind === 'approve') return <Connections store={store} onClose={close} nativeApproval={screen.request} />
     if (screen?.kind === 'logout') return <Logout back={close} logout={logout}
       backup={() => setScreen({ kind: 'backup' })} />
     if (screen?.kind === 'backup') return <Backup store={store} done={close} />
@@ -355,7 +374,7 @@ function Tracker({ store, update, pendingExercise }: {
       <ShowExercise.Provider value={exercise => nav.push({ tab, screen, exercise })}>
         {content()}
       </ShowExercise.Provider>
-      {exercise && !store.deleted && <ExerciseDetails exercise={exercise} link={link} sessions={record.sessions} close={close} />}
+      {exercise && !store.deleted && <ExerciseDetails key={exercise.exerciseId ?? exercise.name} exercise={exercise} link={link} sessions={record.sessions} close={close} />}
       {ongoing.length > 0 && <SessionBanner sessions={ongoing} open={item => show(item, 'live')} />}
     </View>
     {!desktop && root && <View accessibilityRole="navigation" style={{ ...styles.row, gap: 0, borderTopColor: colors.line, borderTopWidth: 1 }}>

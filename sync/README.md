@@ -6,7 +6,13 @@ Run `bun install --frozen-lockfile`, `bun run typecheck`, `bun run test` and
 
 ## Device
 
-Evolu keeps the AppOwner on the device with InstantStart. Opening the tracker
+The web tracker uses Evolu’s InstantStart. The iPhone app uses Evolu’s native
+encrypted SQLite driver with DeviceSecret authentication. The device key stays
+in the iOS Keychain and is available after the first unlock. Moving a database
+to a different phone does not transfer that key. Save the recovery secret
+before replacing a phone. Both clients use the same schema and relays.
+
+Opening the tracker
 resumes an existing account. Only an explicit create or login adds an owner.
 The recovery secret encodes the master owner secret as Base64URL with a
 version prefix and a four-byte checksum. Older 24-word backups still work.

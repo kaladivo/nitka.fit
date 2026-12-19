@@ -37,7 +37,7 @@ Your [plan](protocol/v1/examples/plans/2026-12-14.json) still shows three sets o
 | --- | --- |
 | [protocol](protocol/README.md) | Portable Fitness Record v1, [JSON Schemas](protocol/v1/schemas/), [Markdown formats](protocol/v1/formats/README.md) and [fictional records](protocol/v1/examples/) |
 | [site](site/) | [nitka.fit](https://nitka.fit/), the specification and the in-browser record viewer |
-| [tracker](tracker/) | [app.nitka.fit](https://app.nitka.fit/), an offline-capable web app built with Expo |
+| [tracker](tracker/) | [Web](https://app.nitka.fit/) and [iPhone](tracker/README.md#build-for-iphone) tracker built with Expo |
 | [shared](shared/) | [Exercise catalog](shared/catalog.json), record types, validation and Markdown for assistants |
 | [sync](sync/README.md) | Local storage and encrypted sync with Evolu |
 | [mcp](mcp/README.md) · [skill](skill/README.md) | OAuth, MCP tools and the ChatGPT plugin |

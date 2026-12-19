@@ -88,10 +88,11 @@ async function fixture(t: TestContext, run?: typeof withRecord) {
   })
   t.mock.method(globalThis, 'fetch', (input: string, init: RequestInit) => {
     if (!input.startsWith(issuer)) return Promise.resolve(metadata(input, init))
-    assert.equal(init.credentials, 'include')
+    const native = new Headers(init.headers).get('X-Nitka-Client') === 'ios'
+    assert.equal(init.credentials, native ? 'omit' : 'include')
     assert.equal(init.redirect, 'error')
     assert.ok(!String(init.body).includes(store.recoverySecret))
-    return request(input, { ...init, headers: { ...init.headers, cookie, origin: tracker } })
+    return request(input, native ? init : { ...init, headers: { ...init.headers, cookie, origin: tracker } })
   })
 
   async function begin(name: Consent['name'], method = 'none', clientMetadataUrl?: string, registeredId?: string) {
@@ -551,4 +552,60 @@ test('tool responses wait for persistence and sync failures stay private', async
   const sdk = await a.finish((await a.approve()).searchParams.get('code')!)
   await assert.rejects(sdk.callTool({ name: 'updateGoals', arguments: { content: 'Write test' } }),
     error => error instanceof StreamableHTTPError && error.code === 503 && !error.message.includes(privateError))
+})
+
+test('iPhone approval needs the browser code and explicit consent, and keeps PKCE and revocation', async t => {
+  const f = await fixture(t)
+  const flow = await f.begin('Claude')
+  const { request, pin } = flow.consent
+  assert.ok(pin && /^\d{8}$/.test(pin))
+  const pairing = { request, pin }
+  await assert.rejects(getConsent({ request, pin: '00000000' }), /expired/)
+  const consent = await getConsent(pairing)
+  assert.deepEqual(consent, { request, name: 'Claude' })
+  assert.equal(f.store.connections.length, 0)
+  await assert.rejects(decide(f.store, consent, true, { request, pin: '00000000' }), /expired/)
+  assert.equal(await decide(f.store, consent, true, pairing), '')
+  const wrongBrowser = await f.request('/connections/consent', { headers: { origin: tracker, cookie: 'other=1' } })
+  assert.equal(wrongBrowser.status, 410)
+  const url = new URL((await getConsent()).redirect!)
+  assert.equal(url.origin + url.pathname, providers.Claude.callback)
+  await assert.rejects(flow.approve(), /expired/)
+  await assert.rejects(getConsent(pairing), /expired/)
+  await flow.finish(url.searchParams.get('code')!)
+  const [link] = f.store.connections
+  assert.equal(await checkStatus(link), 'active')
+  await disconnect(f.store, link)
+  assert.equal(await checkStatus(link), 'disconnected')
+})
+
+test('iPhone pairing limits guesses, excludes loopback and cannot use browser cookies', async t => {
+  const f = await fixture(t)
+  const flow = await f.begin('ChatGPT')
+  const { request, pin } = flow.consent
+  const headers = { 'X-Nitka-Client': 'ios', cookie: flow.cookie }
+  assert.equal((await f.request('/connections/consent', { headers })).status, 403)
+  for (let i = 0; i < 5; i++) await assert.rejects(getConsent({ request, pin: '00000000' }))
+  await assert.rejects(getConsent({ request, pin: pin! }))
+  assert.equal((await flow.approve(false)).searchParams.get('error'), 'access_denied')
+  const local = await f.begin('Desktop app', 'none', desktop.client_id)
+  assert.equal(local.consent.pin, undefined)
+  await assert.rejects(getConsent({ request: local.consent.request, pin: '00000000' }))
+})
+
+test('a lost iPhone approval response leaves the browser without a usable callback', async t => {
+  const f = await fixture(t)
+  const { consent: { request, pin } } = await f.begin('Claude')
+  const headers = { 'Content-Type': 'application/json', 'X-Nitka-Client': 'ios', Authorization: 'Nitka ' + request + '.' + pin }
+  const response = await f.request('/connections/consent', {
+    method: 'POST', headers, body: JSON.stringify({ request, allow: true, secret: f.store.secret }),
+  })
+  assert.equal(response.status, 200)
+  await response.body?.cancel()
+  await assert.rejects(getConsent(), /expired/)
+  const retry = await f.request('/connections/confirm', {
+    method: 'POST', headers, body: JSON.stringify({ request, revokeKey: randomKey() }),
+  })
+  assert.equal(retry.status, 410)
+  await assert.rejects(getConsent(), /expired/)
 })

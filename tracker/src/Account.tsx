@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AppState, Platform, ScrollView, Text, useWindowDimensions, View } from 'react-native'
 import type { ProfileStore } from '../../shared/types'
+import { copyText } from './platform'
 import { confirmSecret, offerPasswordSave, passwordManager } from './password'
 import { Action, colors, Field, fonts, Icon, Mark, Page, styles, Tap, useDesktop } from './ui'
 
@@ -89,7 +90,7 @@ function LoginForm({ login, busy }: { login: (secret: string) => void; busy: boo
   const title = busy ? 'Logging in…' : 'Log in'
   const hint = <Text style={styles.detail}>You can also use your original 24-word recovery phrase.</Text>
   if (Platform.OS !== 'web') return <View style={{ gap: 14 }}>
-    <Field label="Recovery secret" secureTextEntry autoComplete="password" autoCapitalize="none"
+    <Field label="Recovery secret" secureTextEntry autoComplete="current-password" autoCapitalize="none"
       autoCorrect={false} spellCheck={false} editable={!busy} value={secret} onChangeText={setSecret}
       returnKeyType="go" onSubmitEditing={() => login(secret)} />
     {hint}
@@ -122,7 +123,7 @@ function LoginForm({ login, busy }: { login: (secret: string) => void; busy: boo
   </form>
 }
 
-export function Login({ submit, back }: { submit: (secret: string) => Promise<void>; back: () => void }) {
+export function Login({ submit, back, handoff }: { handoff?: React.ReactNode; submit: (secret: string) => Promise<void>; back: () => void }) {
   const desktop = useDesktop()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -142,6 +143,7 @@ export function Login({ submit, back }: { submit: (secret: string) => Promise<vo
     <View style={[{ gap: 20 }, desktop && { maxWidth: 420 }]}>
       <Text accessibilityRole="header" style={[styles.title, desktop && { fontSize: 82, lineHeight: 82 }]}>Log in</Text>
       <Text style={styles.body}>Use your password manager or copy your secret from Settings on another device.</Text>
+      {handoff}
       <LoginForm busy={busy} login={login} />
       {!!error && <Text style={styles.hint} accessibilityRole="alert">{error}</Text>}
     </View>
@@ -222,7 +224,7 @@ export function Backup({ store, done }: { store: ProfileStore; done: () => void 
   }
   async function copy(field: 'accountId' | 'recoverySecret') {
     try {
-      await navigator.clipboard.writeText(store[field])
+      await copyText(store[field])
       setMessage(field === 'accountId' ? 'Account ID copied.' : 'Secret copied.')
     } catch {
       setMessage(field === 'accountId' ? 'Select the account ID to copy it.' : 'Reveal the secret and select it to copy.')
@@ -238,17 +240,18 @@ export function Backup({ store, done }: { store: ProfileStore; done: () => void 
       {(mode === 'direct' || mode === 'saving') && <Action title={mode === 'saving' ? 'Requesting save…' : 'Save to password manager'} onPress={save} disabled={mode === 'saving'} />}
       {requested && <Action title="No prompt? Try the save form" tone="outline" onPress={() => changeMode('form')} />}
       {mode === 'form' && <Text style={styles.detail}>Copy your secret and paste it below. Your browser may offer to save it when you confirm.</Text>}
-      {web && <Action title="Copy secret" icon="copy" tone="outline" onPress={() => copy('recoverySecret')} />}
+      <Action title="Copy secret" icon="copy" tone="outline" onPress={() => copy('recoverySecret')} />
       {!!message && <Text style={styles.detail} accessibilityLiveRegion="polite">{message}</Text>}
       {mode === 'form' && <SavePasswordForm store={store} submitted={() => changeMode('submitted')} />}
       <Text selectable style={styles.detail}>
         To save manually, add a login for {site}. Use your account ID as the username and your recovery secret as the password.
       </Text>
       {mode !== 'form' && <Text selectable style={{ ...styles.body, fontFamily: fonts.mono }}>{store.accountId}</Text>}
-      {web && <Action title="Copy account ID" icon="copy" tone="outline" onPress={() => copy('accountId')} />}
+      <Action title="Copy account ID" icon="copy" tone="outline" onPress={() => copy('accountId')} />
       <Action title={visible ? 'Hide secret' : 'Reveal secret'} icon={visible ? 'eye-off' : 'eye'} tone="outline"
         onPress={() => setVisible(!visible)} />
       {visible && <Text selectable style={{ ...styles.body, fontFamily: fonts.mono }}>{store.recoverySecret}</Text>}
+      {!web && <Action title="Done" onPress={done} />}
     </View>
   </AccessPage>
 }

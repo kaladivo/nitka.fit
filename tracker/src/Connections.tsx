@@ -1,21 +1,24 @@
 import { useEffect, useState } from 'react'
-import { Linking, ScrollView, Text, View } from 'react-native'
+import { AppState, Linking, Platform, ScrollView, Text, View } from 'react-native'
 import type { Connection, ProfileStore } from '../../shared/types'
 import { chatGPTPublicClientId } from '../../shared/chatgpt'
 import { AccessPage } from './Account'
 import { downloadPlugin } from './export'
 import { pluginId } from './connections/plugin'
-import { isConsent } from './platform'
+import ExternalLink from './ExternalLink'
+import { copyText, isConsent } from './platform'
 import { Action, colors, Field, fonts, Icon, Mark, Row, styles, Tap, useDesktop } from './ui'
 import {
   checkStatus, decide, disconnect, getConsent, LinkingError, providers, service,
-  type Assistant, type Consent, type Status,
+  type Assistant, type Consent, type Pairing, type Status,
 } from './connections/api'
 
-type Props = { store: ProfileStore; onClose: () => void; exploring?: boolean; explore?: () => void }
+type Props = { store: ProfileStore; onClose: () => void; nativeApproval?: string; exploring?: boolean; explore?: () => void }
 
 export default function Connections(props: Props) {
-  if (isConsent()) return <Sheet onClose={props.onClose}><Approval store={props.store} /></Sheet>
+  if (isConsent() || props.nativeApproval) return <Sheet onClose={props.onClose}>
+    <Approval key={props.nativeApproval} {...props} />
+  </Sheet>
   return <Settings {...props} />
 }
 
@@ -44,7 +47,12 @@ function Explorer({ viewerKey, back }: { viewerKey: string; back: () => void }) 
   const [visible, setVisible] = useState(false)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
-    if (!visible || typeof document === 'undefined') return
+    if (!visible) return
+    if (Platform.OS !== 'web') {
+      const listener = AppState.addEventListener('change', state => { if (state !== 'active') setVisible(false) })
+      return () => listener.remove()
+    }
+    if (typeof document === 'undefined') return
     const hide = () => setVisible(false)
     document.addEventListener('visibilitychange', hide)
     window.addEventListener('pagehide', hide)
@@ -56,7 +64,7 @@ function Explorer({ viewerKey, back }: { viewerKey: string; back: () => void }) 
   async function copyKey() {
     setVisible(false)
     try {
-      await navigator.clipboard.writeText(viewerKey)
+      await copyText(viewerKey)
       setCopy('copied')
     } catch {
       setCopy('blocked')
@@ -89,12 +97,54 @@ function Explorer({ viewerKey, back }: { viewerKey: string; back: () => void }) 
   </AccessPage>
 }
 
-function Approval({ store }: Pick<Props, 'store'>) {
+export function OpenOnPhone({ consent }: { consent?: Consent }) {
+  const [request, setRequest] = useState(consent)
+  const [expanded, setExpanded] = useState(false)
+  const [opened, setOpened] = useState(false)
+  const [error, setError] = useState('')
+  const iphone = /iPhone/.test(navigator.userAgent)
+  useEffect(() => {
+    if (iphone && !consent && window.self === window.top) void getConsent().then(setRequest).catch(() => {})
+  }, [iphone, consent])
+
+  async function finish() {
+    try {
+      const result = await getConsent()
+      if (result.request !== request?.request) throw new Error()
+      if (result.redirect) window.location.replace(result.redirect)
+      else setError('Review the request in the iPhone app first.')
+    } catch {
+      setError('Couldn’t resume sign-in. Start again from your assistant.')
+    }
+  }
+
+  if (!iphone || !request || (!request.pin && !request.redirect)) return null
+  return <View style={{ gap: 8 }}>
+    {request.redirect && <Text style={styles.strong}>Return to {request.name} to finish this request.</Text>}
+    {request.pin && <Row title="Have the Nitka iPhone app?" expanded={expanded} onPress={() => setExpanded(!expanded)} />}
+    {request.pin && expanded && <>
+      <Text style={styles.detail}>Use this code only in Nitka on this iPhone to review the {request.name} request. Never share it.</Text>
+      <Text style={styles.heading}>{request.pin}</Text>
+      <Action title="Open Nitka on iPhone" tone="outline" onPress={() => {
+        setOpened(true)
+        window.location.href = 'nitka://approve/' + request.request
+      }} />
+    </>}
+    {((expanded && opened) || !!request.redirect) && <Action title="Finish sign-in" onPress={finish} />}
+    {!!error && <Text style={styles.hint}>{error}</Text>}
+  </View>
+}
+
+function Approval({ store, onClose, nativeApproval }: Props) {
+  const [finished, setFinished] = useState(false)
+  const [pin, setPin] = useState('')
+  const [pairing, setPairing] = useState<Pairing>()
   const desktop = useDesktop()
   const [consent, setConsent] = useState<Consent>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   useEffect(() => {
+    if (nativeApproval) return
     if (window.self !== window.top) {
       setError('Open Nitka in a browser tab to approve this request.')
       return
@@ -103,11 +153,30 @@ function Approval({ store }: Pick<Props, 'store'>) {
       'No request found. Start again from your assistant in the browser you use for Nitka. Make sure cookies are enabled.',
     ))
   }, [])
+  async function verify() {
+    if (!nativeApproval || busy) return
+    setBusy(true)
+    const proof = { request: nativeApproval, pin }
+    try {
+      const result = await getConsent(proof)
+      if (result.request !== nativeApproval || result.name === 'Desktop app') throw new Error()
+      setPairing(proof)
+      setConsent(result)
+      setError('')
+    } catch {
+      setError('Check the code or restart sign-in in your browser.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function finish(allow: boolean) {
     if (!consent || busy) return
     setBusy(true)
     try {
-      window.location.replace(await decide(store, consent, allow))
+      const redirect = await decide(store, consent, allow, pairing)
+      if (!pairing) return window.location.replace(redirect)
+      setFinished(true)
     } catch (cause) {
       setConsent(undefined)
       setError(cause instanceof LinkingError ? cause.message : 'Couldn’t finish linking. Check your connection and start again from your assistant.')
@@ -115,6 +184,19 @@ function Approval({ store }: Pick<Props, 'store'>) {
     }
   }
 
+  if (finished) return <>
+    <Text style={styles.title}>Return to your browser</Text>
+    <Text style={styles.body}>Switch back to the tab where you started and choose Finish sign-in within two minutes.</Text>
+    <Action title="Done" onPress={onClose} />
+  </>
+  if (consent?.redirect) return <OpenOnPhone consent={consent} />
+  if (nativeApproval && !pairing) return <>
+    <Text style={styles.title}>Check request</Text>
+    <Text style={styles.body}>Enter the code from app.nitka.fit only if you started sign-in in your own browser. Never use a link or code sent by someone else.</Text>
+    <Field label="8-digit code" inputMode="numeric" value={pin} onChangeText={value => setPin(value.replace(/\D/g, '').slice(0, 8))} />
+    {!!error && <Text style={styles.hint}>{error}</Text>}
+    <Action title="Review access" disabled={busy || !/^\d{8}$/.test(pin)} onPress={verify} />
+  </>
   if (!consent) return <Text accessibilityLiveRegion="polite" style={error ? styles.hint : styles.body}>
     {error || 'Checking request…'}
   </Text>
@@ -129,6 +211,7 @@ function Approval({ store }: Pick<Props, 'store'>) {
         ? 'Only approve if you just started sign-in on this computer. Nitka can’t verify which local app will receive access.'
         : `Approve only if you started this request in your own ${name} account.`}</Text>
     </View>
+    {!nativeApproval && <OpenOnPhone consent={consent} />}
     {empty && <Text style={styles.hint}>This record is empty. If you expected workouts, wait for sync. To switch accounts, close this request, log out in Settings and log in with the right recovery secret before reconnecting.</Text>}
     <View style={{ gap: 16 }}>
       <Permission icon="edit-3" title="Read and change your entire record">
@@ -141,8 +224,8 @@ function Approval({ store }: Pick<Props, 'store'>) {
         You can stop future access in Settings → Connections. This won’t erase information already shared.
       </Permission>
       <View style={[styles.row, { flexWrap: 'wrap', gap: 20 }]}>
-        <a href="https://nitka.fit/privacy/" target="_blank" rel="noopener noreferrer" style={{ fontFamily: fonts.body, color: colors.muted }}>Privacy policy</a>
-        <a href="https://nitka.fit/terms/" target="_blank" rel="noopener noreferrer" style={{ fontFamily: fonts.body, color: colors.muted }}>Terms of service</a>
+        <ExternalLink href="https://nitka.fit/privacy/"><Text style={[styles.detail, { textDecorationLine: 'underline' }]}>Privacy policy</Text></ExternalLink>
+        <ExternalLink href="https://nitka.fit/terms/"><Text style={[styles.detail, { textDecorationLine: 'underline' }]}>Terms of service</Text></ExternalLink>
       </View>
     </View>
     <View style={desktop ? styles.row : { flexGrow: 1, justifyContent: 'flex-end', gap: 8 }}>
@@ -169,6 +252,7 @@ function Permission({ icon, title, children }: { icon: 'edit-3' | 'lock' | 'link
 function Settings({ store, onClose, exploring, explore }: Props) {
   const desktop = useDesktop()
   const [links, setLinks] = useState(() => store.connections)
+  const [downloading, setDownloading] = useState(false)
   const [manualOpen, setManualOpen] = useState(false)
   const [provider, setProvider] = useState<Assistant>()
   const [disconnecting, setDisconnecting] = useState('')
@@ -183,7 +267,9 @@ function Settings({ store, onClose, exploring, explore }: Props) {
 
   function download() {
     setError('')
+    setDownloading(true)
     downloadPlugin().catch(() => setError('Couldn’t download the plugin. Try again or use manual setup below.'))
+      .finally(() => setDownloading(false))
   }
 
   async function remove(link: Connection) {
@@ -210,7 +296,7 @@ function Settings({ store, onClose, exploring, explore }: Props) {
         </View>}
         {!!error && <Text accessibilityRole="alert" style={styles.hint}>{error}</Text>}
         <View style={{ gap: desktop ? 16 : 8 }}>
-          <Action title="Download ChatGPT plugin" icon="download" onPress={download} />
+          <Action title="Download ChatGPT plugin" disabled={downloading} icon="download" onPress={download} />
           <Text style={styles.detail}>In ChatGPT on the web, choose Plugins → Add ZIP file and install the ZIP you just downloaded. In a new chat, ask @Nitka to show your week.</Text>
           <Text style={styles.detail}>On desktop, restart ChatGPT and open Settings → MCP servers → Nitka → Authenticate. If Nitka is missing, see Manual setup below.</Text>
           <Tap label="Open ChatGPT Plugins" onPress={() => launch('ChatGPT')} style={{ ...styles.row, minHeight: 44, gap: 8 }}>
@@ -225,7 +311,7 @@ function Settings({ store, onClose, exploring, explore }: Props) {
             <Row title={'Connect ' + name} icon="plus" expanded={provider === name}
               onPress={() => setProvider(provider === name ? undefined : name)} />
             {provider === name && <View style={{ gap: 12, paddingVertical: 16 }}>
-              <Text style={styles.detail}>{providers[name].steps} Approve in the browser you use for Nitka.</Text>
+              <Text style={styles.detail}>{providers[name].steps} Review access in Nitka when prompted.</Text>
               <Text selectable style={{ color: colors.ink, fontFamily: fonts.mono, fontSize: 14 }}>{service}/mcp</Text>
               <Copy text={service + '/mcp'} label="Copy server URL" />
               <Action icon="external-link" title={'Open ' + name} onPress={() => launch(name)} />
@@ -277,7 +363,7 @@ function LinkedPlugin() {
   }
   return <View style={{ gap: 10, paddingTop: 12 }}>
     <Text style={styles.strong}>Optional · Link the Nitka skill</Text>
-    <Text style={styles.detail}>Keep your custom MCP connection active. Open it in ChatGPT Plugins. Paste its browser URL or the plugin_asdk_app_… ID here. Your browser adds the ID to the ZIP locally. Never paste your recovery secret.</Text>
+    <Text style={styles.detail}>Keep your custom MCP connection active. Open it in ChatGPT Plugins. Paste its browser URL or the plugin_asdk_app_… ID here. Nitka adds the ID to the ZIP locally. Never paste your recovery secret.</Text>
     <Field label="ChatGPT plugin URL or ID" placeholder="plugin_asdk_app_…" autoCapitalize="none" autoComplete="off" autoCorrect={false} spellCheck={false}
       value={input} editable={status !== 'busy'} onChangeText={value => { setInput(value); setStatus(undefined) }} />
     {!!input.trim() && !id && <Text accessibilityRole="alert" style={styles.hint}>Use the chatgpt.com/plugins URL with one plugin_asdk_app_… ID, or paste just the ID.</Text>}
@@ -303,10 +389,12 @@ function ConnectionRow({ link, disconnecting, remove }: {
       if (next === 'pending') timer = setTimeout(refresh, 4000)
     }
     refresh()
+    const listener = AppState.addEventListener('change', state => { if (state === 'active') void refresh() })
     window.addEventListener?.('focus', refresh)
     return () => {
       closed = true
       clearTimeout(timer)
+      listener.remove()
       window.removeEventListener?.('focus', refresh)
     }
   }, [link.id, link.revokeKey])
@@ -330,7 +418,7 @@ function Copy({ text, label }: { text: string; label: string }) {
   useEffect(() => { setMessage('') }, [text])
   async function copy() {
     try {
-      await navigator.clipboard.writeText(text)
+      await copyText(text)
       setMessage('Copied')
     } catch {
       setMessage('Select the text above to copy it manually.')

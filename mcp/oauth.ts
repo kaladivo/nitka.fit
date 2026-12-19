@@ -1,8 +1,9 @@
-import { timingSafeEqual } from 'node:crypto'
+import { randomInt, timingSafeEqual } from 'node:crypto'
 import { type Context, Hono } from 'hono'
 import { getCookie, setCookie } from 'hono/cookie'
 import { cors } from 'hono/cors'
 import { z } from 'zod'
+import type { Connection } from '../shared/types.ts'
 import { chatGPTCallback, chatGPTPublicClientId, isDesktopCallback, nitkaPluginClient } from '../shared/chatgpt.ts'
 import { assistants, desktopClient, verifyClient } from './cimd.ts'
 import { hash, issuer, randomKey, resource, scope, seal, type Vault } from './vault.ts'
@@ -28,9 +29,10 @@ const consent = z.discriminatedUnion('allow', [
   z.strictObject({ request: key, allow: z.literal(false) }),
   z.strictObject({ request: key, allow: z.literal(true), secret: ownerSecret }),
 ])
+const confirmation = z.strictObject({ request: key, revokeKey: key })
 const management = z.strictObject({ id: key, revokeKey: key })
 
-type Approval = { client: string; redirect: string; challenge: string; name: string; state: string | null }
+type Approval = { client: string; redirect: string; challenge: string; name: string; state: string | null; pin?: string; failures: number }
 type Grant = Pick<Approval, 'client' | 'redirect' | 'challenge'> & { revokeHash: string; sealed: Uint8Array }
 
 class Pending<T> {
@@ -95,6 +97,7 @@ export function oauth(vault: Vault, drain: (id: string) => Promise<void>) {
   vault.rememberPublicClient(chatGPTPublicClientId, chatGPTCallback)
   const app = new Hono()
   const approvals = new Pending<Approval>()
+  const callbacks = new Pending<{ name: string; redirect: string; waitingFor?: string }>()
   const grants = new Pending<Grant>()
   const attempts = new Map<string, number>()
   let minute = 0
@@ -182,34 +185,65 @@ export function oauth(vault: Vault, drain: (id: string) => Promise<void>) {
       return fail('invalid_request')
     }
     const session = randomKey()
-    if (!approvals.put(hash(session), { client, redirect, challenge, name, state }, 600)) return fail('temporarily_unavailable')
+    const pin = owner === desktopClient ? undefined : String(randomInt(10000000, 100000000))
+    callbacks.delete(approvalId(c))
+    approvals.delete(approvalId(c))
+    if (!approvals.put(hash(session), { client, redirect, challenge, name, state, pin, failures: 0 }, 600)) return fail('temporarily_unavailable')
     setCookie(c, cookie, session, { ...cookieOptions, maxAge: 600 })
     return c.redirect(tracker + '/approve')
   })
 
   app.use('/connections/*', async (c, next) => {
+    if (!c.req.header('Origin') && c.req.header('X-Nitka-Client') === 'ios' && !c.req.header('Cookie')) return next()
     if (c.req.header('Origin') !== tracker) return c.json({ error: 'forbidden' }, 403)
     return next()
   }, cors({ origin: tracker, credentials: true, allowMethods: ['GET', 'POST'], allowHeaders: ['Content-Type'] }))
 
+  function consentId(c: Context) {
+    if (c.req.header('Origin') === tracker) return approvalId(c)
+    const match = /^Nitka ([a-zA-Z0-9_-]{43})\.(\d{8})$/.exec(c.req.header('Authorization') ?? '')
+    if (!match) return ''
+    const [, id, pin] = match
+    const approval = approvals.get(id)
+    if (!approval?.pin || approval.failures >= 5) return ''
+    if (timingSafeEqual(Buffer.from(pin), Buffer.from(approval.pin))) return id
+    approval.failures++
+    return ''
+  }
+
   app.get('/connections/consent', c => {
-    const request = approvalId(c)
+    const request = consentId(c)
+    const result = callbacks.get(request)
+    if (result && !result.waitingFor && c.req.header('Origin') === tracker) {
+      return c.json({ request, name: result.name, redirect: result.redirect })
+    }
     const approval = approvals.get(request)
     if (!approval) return c.json({ error: 'expired' }, 410)
-    return c.json({ request, name: approval.name })
+    return c.json({ request, name: approval.name, pin: c.req.header('Origin') ? approval.pin : undefined })
   })
 
   app.post('/connections/consent', async c => {
     const parsed = consent.safeParse(await c.req.json<unknown>())
     if (!parsed.success) return c.json({ error: 'invalid_request' }, 400)
     const decision = parsed.data
-    const request = approvalId(c)
+    const request = consentId(c)
     const approval = approvals.get(request)
     if (!approval || request !== decision.request) return c.json({ error: 'expired' }, 410)
     approvals.delete(request)
-    setCookie(c, cookie, '', { ...cookieOptions, maxAge: 0 })
     const { client, challenge, redirect, state, name } = approval
-    if (!decision.allow) return c.json({ redirect: callback(redirect, state, { error: 'access_denied' }) })
+    function finish(target: string, connection?: Connection) {
+      if (c.req.header('Origin') === tracker) {
+        setCookie(c, cookie, '', { ...cookieOptions, maxAge: 0 })
+        return c.json({ redirect: target, connection })
+      }
+      // Only the browser that started OAuth can resume its callback.
+      if (!callbacks.put(request, { name, redirect: target, waitingFor: connection?.id }, 120)) {
+        if (connection) grants.delete(connection.id)
+        return c.json({ error: 'temporarily_unavailable' }, 503)
+      }
+      return c.json({ returnToBrowser: true, connection })
+    }
+    if (!decision.allow) return finish(callback(redirect, state, { error: 'access_denied' }))
 
     // A code can only be redeemed once, during this process's lifetime. Nothing is written to disk until PKCE succeeds.
     const code = randomKey()
@@ -217,10 +251,19 @@ export function oauth(vault: Vault, drain: (id: string) => Promise<void>) {
     const revokeKey = randomKey()
     const grant = { client, challenge, redirect, revokeHash: hash(revokeKey), sealed: seal(decision.secret, code, id) }
     if (!grants.put(id, grant, 120)) return c.json({ error: 'temporarily_unavailable' }, 503)
-    return c.json({
-      redirect: callback(redirect, state, { code }),
-      connection: { id, name, revokeKey, createdAt: new Date().toISOString() },
-    })
+    return finish(callback(redirect, state, { code }), { id, name, revokeKey, createdAt: new Date().toISOString() })
+  })
+
+  // A dropped approval response must never leave the browser with a grant the phone can't revoke.
+  app.post('/connections/confirm', async c => {
+    const parsed = confirmation.safeParse(await c.req.json<unknown>())
+    if (!parsed.success) return c.json({ error: 'invalid_request' }, 400)
+    const result = callbacks.get(parsed.data.request)
+    if (!result?.waitingFor || !matches(parsed.data.revokeKey, grants.get(result.waitingFor)?.revokeHash)) {
+      return c.json({ error: 'expired' }, 410)
+    }
+    delete result.waitingFor
+    return c.json({ returnToBrowser: true })
   })
 
   app.post('/connections/:action', async c => {
