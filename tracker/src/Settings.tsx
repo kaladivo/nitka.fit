@@ -55,7 +55,7 @@ export function DeleteAccount({ back, remove, deleted, account }: {
     {Platform.OS === 'ios' && <Text style={styles.detail}>Copies already saved to Apple Health will remain there.</Text>}
     {!deleted && <>
       <Text style={styles.body}>Stop editing on other devices first. To keep a copy, use Settings → Export record in the tracker.</Text>
-      <Text style={styles.detail}>Anyone with your viewer key can still read older versions while relays keep them. Other devices may upload them again. Finish deletion on each device and remove saved secrets, exports and chats separately.</Text>
+      {!account && <Text style={styles.detail}>Anyone with your viewer key can still read older versions while relays keep them. Other devices may upload them again. Finish deletion on each device and remove saved secrets, exports and chats separately.</Text>}
       <Confirmation label="I understand I can’t undo this" checked={confirmed} change={setConfirmed} disabled={busy} />
     </>}
     {!!error && <Text style={styles.hint} accessibilityRole="alert">{error}</Text>}
