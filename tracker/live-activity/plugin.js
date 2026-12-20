@@ -1,5 +1,4 @@
-const { withAppDelegate, withFinalizedMod } = require('expo/config-plugins')
-const { execFileSync } = require('node:child_process')
+const { withAppDelegate, withXcodeProject } = require('expo/config-plugins')
 
 function installReminders(mod) {
   const app = mod.modResults
@@ -11,9 +10,18 @@ function installReminders(mod) {
   return mod
 }
 
-module.exports = config => withFinalizedMod(withAppDelegate(config, installReminders), ['ios', mod => {
-  execFileSync('ruby', ['../live-activity/target.rb', config.version, config.ios.buildNumber || '1'], {
-    cwd: mod.modRequest.platformProjectRoot, stdio: 'inherit',
-  })
+function bundleWorkout(mod) {
+  const project = mod.modResults
+  const app = project.getFirstTarget().uuid
+  const name = 'Bundle workout actions'
+  if (!project.buildPhase(name, app)) {
+    project.addBuildPhase([], 'PBXShellScriptBuildPhase', name, app, {
+      shellPath: '/bin/sh',
+      shellScript: 'sh "$PROJECT_DIR/../live-activity/bundle.sh"',
+      alwaysOutOfDate: true,
+    })
+  }
   return mod
-}])
+}
+
+module.exports = config => withXcodeProject(withAppDelegate(config, installReminders), bundleWorkout)

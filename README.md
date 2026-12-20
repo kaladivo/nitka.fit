@@ -37,46 +37,52 @@ Your [plan](protocol/v1/examples/plans/2026-12-14.json) still shows three sets o
 | --- | --- |
 | [protocol](protocol/README.md) | Portable Fitness Record v1, [JSON Schemas](protocol/v1/schemas/), [Markdown formats](protocol/v1/formats/README.md) and [fictional records](protocol/v1/examples/) |
 | [site](site/) | [nitka.fit](https://nitka.fit/), the specification and the in-browser record viewer |
-| [tracker](tracker/) | [Web](https://app.nitka.fit/) and [iPhone](tracker/README.md#build-for-iphone) tracker built with Expo |
+| [tracker](tracker/) | One Expo app for [web](https://app.nitka.fit/), [iPhone](tracker/README.md#build-for-iphone) and Android |
 | [shared](shared/) | [Exercise catalog](shared/catalog.json), record types, validation and Markdown for assistants |
 | [sync](sync/README.md) | Local storage and encrypted sync with Evolu |
 | [mcp](mcp/README.md) · [skill](skill/README.md) | OAuth, MCP tools and the ChatGPT plugin |
 
 ## Run locally
 
-Use Bun, Node.js 24 and Python 3. Each package has its own lockfile. Run the commands from the repository root.
-
-Build the shared validators first for either app. The first website and tracker builds download a pinned video archive (about 54 MiB) and verify each clip before serving it locally.
+Use Bun and Node.js 24. Install all five workspaces from the repository root with one lockfile.
 
 ```sh
-(cd shared && bun install --frozen-lockfile && bun run generate)
-```
-
-### Website and record viewer
-
-The [local website](http://127.0.0.1:8000/) includes the sample week. The viewer only needs the runtime dependencies from `sync`.
-
-```sh
-(cd sync && bun install --production --frozen-lockfile)
-(cd site && bun install --frozen-lockfile && bun run build)
-python3 -m http.server 8000 --bind 127.0.0.1 --directory site/dist
+bun install
 ```
 
 ### Tracker
 
-In a separate terminal, build the sync workers and the [local tracker](http://127.0.0.1:8001/).
+Run one of these commands from the root.
+
+| Command | Target | Requirements |
+| --- | --- | --- |
+| `bun run android` | Android | Android SDK, JDK and an emulator or device |
+| `bun run ios` | iOS Simulator | macOS, Xcode and CocoaPods. See [iPhone setup](tracker/README.md#build-for-iphone). |
+| `bun run web` | Web development server | Python 3 |
+
+The install prepares the native assets. You can also run `npx expo run:android` or `npx expo run:ios` inside `tracker/`. Expo generates the ignored native projects on first use. Expo Go lacks the native SQLite module.
+
+The web tracker builds its sync workers automatically. The first web tracker and website builds each download a pinned video archive (about 54 MiB) and verify each clip. To serve a production build of the [local tracker](http://127.0.0.1:8001/), run
 
 ```sh
-(cd sync && bun install --frozen-lockfile && bun run build)
-(cd tracker && bun install --frozen-lockfile && bun run build)
+bun run --cwd tracker build
 python3 -m http.server 8001 --bind 127.0.0.1 --directory tracker/dist
 ```
 
-For live tracker development, run `cd tracker && bun start`. See [MCP development](mcp/README.md#run-locally) for the optional server and [publish-web.sh](scripts/publish-web.sh) for deployment.
+### Website and record viewer
+
+The separate [local website](http://127.0.0.1:8000/) includes the sample week.
+
+```sh
+bun run --cwd site build
+python3 -m http.server 8000 --bind 127.0.0.1 --directory site/dist
+```
+
+See [MCP development](mcp/README.md#run-locally) for the optional server and [publish-web.sh](scripts/publish-web.sh) for deployment.
 
 ## Contributing
 
-Run `bun run test` in each package you change. After editing a schema, regenerate the validators with `(cd shared && bun run generate)`. Rebuild the website after changing the protocol. See the [product vision](VISION.md) and [design guide](DESIGN.md) for background.
+Run `bun run --filter '*' test` from the root or `bun run test` in each package you change. After editing a schema, regenerate the validators with `(cd shared && bun run generate)`. Rebuild the website after changing the protocol. See the [product vision](VISION.md) and [design guide](DESIGN.md) for background.
 
 Use fictional workouts in tests and bug reports. Keep exports, recovery secrets, viewer keys and sign-in links out of issues and pull requests. For private help, see [Nitka support](https://nitka.fit/support/).
 

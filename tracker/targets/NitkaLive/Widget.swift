@@ -1,6 +1,12 @@
 import ActivityKit
+import AppIntents
 import SwiftUI
 import WidgetKit
+
+// LiveActivityIntent performs the action in the app process.
+extension WorkoutControl {
+  func perform() async throws -> some IntentResult { .result() }
+}
 
 private let signal = Color(red: 1, green: 0.36, blue: 0.2)
 

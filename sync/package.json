@@ -8,6 +8,7 @@
     "vite": "^8.4.4"
   },
   "dependencies": {
+    "@nitka/shared": "workspace:*",
     "@evolu/common": "^8.30.0",
     "@evolu/web": "^3.9.1"
   },

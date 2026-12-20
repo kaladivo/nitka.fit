@@ -1,0 +1,10 @@
+{
+  "name": "nitka",
+  "private": true,
+  "workspaces": ["mcp", "shared", "site", "sync", "tracker"],
+  "scripts": {
+    "android": "bun run --cwd tracker android",
+    "ios": "bun run --cwd tracker ios",
+    "web": "bun run --cwd tracker start"
+  }
+}

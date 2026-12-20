@@ -4,17 +4,18 @@
 
 ## Build for iPhone
 
-On a Mac with Xcode and CocoaPods, install the packages from the repository root.
+Install Xcode and CocoaPods on macOS, then run these commands from the repository root.
 
 ```sh
-(cd shared && bun install --frozen-lockfile)
-(cd sync && bun install --frozen-lockfile)
-cd tracker
-bun install --frozen-lockfile
+bun install
 bun run ios --device --configuration Release
 ```
 
-Select your iPhone and development team when prompted. The Live Activity prebuild plugin uses the Ruby `xcodeproj` gem bundled with CocoaPods. Check that `ruby -rxcodeproj -e 'puts Xcodeproj::VERSION'` works. Use the same team for Nitka and NitkaLive in Xcode. Use `bun run ios` for the simulator. The Release build embeds JavaScript and works without Metro. Expo Go lacks Evolu’s native SQLite and Keychain modules. Expo generates the Xcode project in `ios/`. Regenerate it with `bunx expo prebuild -p ios --clean` after changing native plugins or entitlements. This replaces local Xcode edits.
+Select your iPhone and development team when prompted. Use the same team for Nitka and NitkaLive in Xcode. The Release build embeds JavaScript and works without Metro. Use `bun run ios` for the simulator. Expo Go lacks Evolu’s native SQLite and Keychain modules.
+
+Expo generates `tracker/ios/` on the first build. If you have an older generated project or change native plugins or entitlements, run `npx expo prebuild -p ios --clean` from `tracker/` before rebuilding. This replaces local Xcode edits.
+
+The [NitkaLive widget](targets/NitkaLive/) uses `@bacons/apple-targets`. Its [workout types and intent](targets/NitkaLive/_shared/Workout.swift) compile into both targets. The [app](live-activity/app/WorkoutModule.swift) handles workout actions. The [config plugin](live-activity/plugin.js) installs the reminder delegate and adds the [workout script and sounds](live-activity/bundle.sh) to the app build.
 
 The app handles `nitka://exercise/barbell-bench-press` and `nitka://workout`. The latter returns to the running workout, or the most recent paused workout. After a relaunch, tap the session banner to continue. Only saved changes survive termination.
 

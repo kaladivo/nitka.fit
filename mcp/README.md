@@ -29,12 +29,10 @@ The [tool discovery test](tools.test.ts) checks the flags returned by `tools/lis
 
 ## Run locally
 
-Use Node 24 and Bun. From the repository root, install each package with its own lockfile.
+Use Node 24 and Bun. Run these commands from the repository root.
 
 ```sh
-for package in shared sync mcp; do
-  (cd "$package" && bun install --frozen-lockfile) || exit 1
-done
+bun install
 cd mcp
 bun run typecheck
 bun run test
