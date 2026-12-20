@@ -76,7 +76,8 @@ function AgendaDay({ date, items, open, add, desktop, selected }: {
   </View>
 }
 
-export default function Week({ record, entries, date, select, add, open, connect }: {
+export default function Week({ record, entries, date, select, add, open, connect, changes, review }: {
+  changes: number; review: () => void
   record: FitnessRecord; entries: Entry[]; date: string; select: (date: string) => void; add: (date: string) => void
   open: (item: Entry) => void; connect: () => void
 }) {
@@ -98,6 +99,15 @@ export default function Week({ record, entries, date, select, add, open, connect
     </Tap>)}
   </View>
   const agenda = <>
+    {changes > 0 && <Tap label="Review assistant changes" onPress={review}
+      style={{ ...styles.row, padding: 14, marginVertical: 10, backgroundColor: colors.paper, borderRadius: 12 }}>
+      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accent }} />
+      <View style={styles.grow}>
+        <Text style={styles.label}>Assistant update</Text>
+        <Text style={styles.strong}>Review {changes} plan {changes === 1 ? 'change' : 'changes'}</Text>
+      </View>
+      <Icon name="chevron-right" />
+    </Tap>}
     {!!(week?.title || week?.focus || week?.notes) && <View style={{ ...styles.rule, gap: 5, paddingVertical: 12 }}>
       {!!week.title && <Text style={styles.strong}>{week.title}</Text>}
       {!!week.focus && <Text style={styles.body}>{week.focus}</Text>}

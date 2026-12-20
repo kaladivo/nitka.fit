@@ -10,7 +10,7 @@ import {
 import type { FitnessRecord } from '../shared/types.ts'
 import { memoryStorage } from './memory.ts'
 import { collect, deps, replay } from './relay.ts'
-import { changes, recordRows } from './rows.ts'
+import { changes, planWrites, recordRows } from './rows.ts'
 
 function sync(owner: SharedOwner, writes?: CrdtMessage[]) {
   return collect(owner.id, async request => {
@@ -35,15 +35,20 @@ function sync(owner: SharedOwner, writes?: CrdtMessage[]) {
 export async function withRecord<T>(
   secret: string,
   callback: (record: FitnessRecord) => Promise<T>,
+  source?: { actor: string; onChange: (event: string) => void },
 ): Promise<T> {
   const encoded = Base64Url.fromUnknown(secret)
   if (!encoded.ok || secret.length !== 43) throw new Error('Invalid fitness credential')
   const owner = createSharedOwner(OwnerSecret.orThrow(Entropy32.orThrow(base64UrlToUint8Array(encoded.value))))
-  let { clock, record } = replay(owner, await sync(owner), Millis.orThrow(Date.now()))
+  let { clock, record, edits } = replay(owner, await sync(owner), Millis.orThrow(Date.now()))
+  const plans = structuredClone(record.plans)
   const previous = recordRows(record)
   const result = await callback(record)
   const now = Millis.orThrow(Date.now())
-  const writes = changes(previous, recordRows(record)).map(({ id, payload }) => {
+  const rows = changes(previous, recordRows(record))
+  const event = crypto.randomUUID()
+  const edited = planWrites(rows, plans, record.plans, edits, source && { actor: source.actor, event, at: now })
+  const writes = rows.map(({ id, payload }) => {
     const next = sendTimestamp(deps)(clock, now)
     clock = next.ok ? next.value : next.error.timestamp
     const message = {
@@ -58,5 +63,6 @@ export async function withRecord<T>(
     return message
   })
   if (writes.length) await sync(owner, writes)
+  if (edited) source?.onChange(event)
   return result
 }

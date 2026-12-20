@@ -65,6 +65,10 @@ On iOS 18 or later, start a workout in Nitka. Use the Lock Screen or hold the Dy
 
 ### Workout reminders
 
+**Assistant alerts** is a separate switch under **Settings → Reminders**. It starts off. A connected assistant can move an activity, add or remove one, change its title or target, or update exercise prescriptions. After sync, tap **Review assistant changes** on Plan, then open either activity. **Done** marks the group reviewed on this iPhone. This review also works without push.
+
+See [Set up Expo push for assistant alerts](docs/assistant-alerts/README.md) to enable private Lock Screen alerts. Other reminders still work without an Expo project.
+
 In **Settings → Reminders**, choose either or both reminders on this iPhone. Both start off. If you declined notification permission, choose **Open iOS Settings**, allow notifications, then turn on the reminders you want in Nitka.
 
 - **Planned workouts** uses your local reminder time. Plans still contain dates only. Expand the notification to **Start**, **Snooze 30 min** once without unlocking, or **Reschedule** and confirm a new date. Snooze stays within the day. Several workouts share one alert with **Open plan**. Starting, skipping, moving or removing a workout updates the alert.

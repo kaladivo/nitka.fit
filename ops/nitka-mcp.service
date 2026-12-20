@@ -12,6 +12,7 @@ WorkingDirectory=/opt/nitka/current/mcp
 StateDirectory=nitka-mcp
 StateDirectoryMode=0700
 Environment=NODE_ENV=production PORT=8787 NITKA_DATA_DIR=/var/lib/nitka-mcp
+EnvironmentFile=-/etc/nitka-mcp.env
 ExecStart=/usr/local/bin/node --max-old-space-size=128 --import tsx server.ts
 Restart=on-failure
 RestartSec=5

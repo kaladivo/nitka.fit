@@ -12,6 +12,7 @@ import { appName, open as openStore } from '../../sync/profile'
 import { appLink, type AppLink } from './links'
 import { resolveReminder } from './live/bridge.native'
 import { watchWorkout, workoutDestination } from './workout.native'
+import { watchAlerts } from './alerts.native'
 
 export { native as feedback } from './live/bridge.native'
 
@@ -29,11 +30,13 @@ export async function open(request?: ProfileRequest) {
   }
   const stop = await watchWorkout(store)
   if (!store) return null
+  const stopAlerts = watchAlerts(store)
   const listener = AppState.addEventListener('change', state => {
     if (state === 'active') store.requestSync?.()
   })
   const close = store.close
   store.close = () => {
+    stopAlerts()
     stop?.()
     listener.remove()
     return close()
@@ -54,6 +57,13 @@ export function watchLinks(receive: (link: AppLink) => void) {
   let lastToken: string | undefined
   function notification(response: NotificationResponse) {
     const { identifier, content } = response.notification.request
+    if (content.data?.kind === 'assistant' && typeof content.data.event === 'string') {
+      clearLastNotificationResponse()
+      if (lastToken === content.data.event) return
+      lastToken = content.data.event
+      handle({ kind: 'assistant', event: content.data.event })
+      return
+    }
     const { workout, deadline, token } = content.data ?? {}
     if (identifier === 'nitka.reminder.' + token && typeof token === 'string') {
       clearLastNotificationResponse()

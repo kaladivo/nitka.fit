@@ -6,6 +6,7 @@ import { z } from 'zod'
 import type { Connection } from '../shared/types.ts'
 import { chatGPTCallback, chatGPTPublicClientId, isDesktopCallback, nitkaPluginClient } from '../shared/chatgpt.ts'
 import { assistants, desktopClient, verifyClient } from './cimd.ts'
+import type { AssistantPush } from './push.ts'
 import { hash, issuer, randomKey, resource, scope, seal, type Vault } from './vault.ts'
 
 const tracker = 'https://app.nitka.fit'
@@ -31,6 +32,11 @@ const consent = z.discriminatedUnion('allow', [
 ])
 const confirmation = z.strictObject({ request: key, revokeKey: key })
 const management = z.strictObject({ id: key, revokeKey: key })
+const alerts = z.strictObject({
+  installation: z.uuid(),
+  token: z.string().max(512).regex(/^(?:Expo|Exponent)PushToken\[[\w-]+\]$/).nullable(),
+  connections: z.array(management).max(64),
+})
 
 type Approval = { client: string; redirect: string; challenge: string; name: string; state: string | null; pin?: string; failures: number }
 type Grant = Pick<Approval, 'client' | 'redirect' | 'challenge'> & { revokeHash: string; sealed: Uint8Array }
@@ -93,7 +99,7 @@ function approvalId(c: Context) {
   return hash(getCookie(c, cookie) ?? '')
 }
 
-export function oauth(vault: Vault, drain: (id: string) => Promise<void>) {
+export function oauth(vault: Vault, drain: (id: string) => Promise<void>, push: AssistantPush) {
   vault.rememberPublicClient(chatGPTPublicClientId, chatGPTCallback)
   const app = new Hono()
   const approvals = new Pending<Approval>()
@@ -264,6 +270,26 @@ export function oauth(vault: Vault, drain: (id: string) => Promise<void>) {
     }
     delete result.waitingFor
     return c.json({ returnToBrowser: true })
+  })
+
+  app.post('/connections/alerts', async c => {
+    const parsed = alerts.safeParse(await c.req.json<unknown>())
+    if (!parsed.success) return c.json({ error: 'invalid_request' }, 400)
+    const { installation, token, connections } = parsed.data
+    if (!token) {
+      push.register(installation, null, [])
+      return c.json({ enabled: false })
+    }
+    if (!push.configured) return c.json({ error: 'push_unavailable' }, 503)
+    const ids: string[] = []
+    for (const { id, revokeKey } of connections) {
+      const link = vault.connection(id)
+      if (!link) continue
+      if (!matches(revokeKey, link.revoke_hash)) return c.json({ error: 'forbidden' }, 403)
+      ids.push(id)
+    }
+    if (ids.length) push.register(installation, token, ids)
+    return c.json({ enabled: ids.length > 0, pending: connections.some(link => !!grants.get(link.id)) })
   })
 
   app.post('/connections/:action', async c => {

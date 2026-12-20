@@ -1,18 +1,32 @@
 import DateTimePicker from '@react-native-community/datetimepicker'
 import { useEffect, useRef, useState } from 'react'
 import { AppState, Linking, Switch, Text, View } from 'react-native'
-import type { FitnessRecord } from '../../shared/types'
+import type { FitnessRecord, ProfileStore } from '../../shared/types'
+import { pushConfigured } from './alerts.native'
 import { dateText } from './record'
 import { reminderSnapshot, type ReminderDevice, type ReminderSettings } from './reminders'
 import { Action, colors, Page, styles as s } from './ui'
 
-export default function Reminders({ device, record, back }: {
-  device: ReminderDevice; record: FitnessRecord; back: () => void
+export default function Reminders({ device, record, store, back }: {
+  device: ReminderDevice; record: FitnessRecord; store: ProfileStore; back: () => void
 }) {
   const [values, setValues] = useState<ReminderSettings>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const revision = useRef(0)
+  const enabled = !!store.alertState?.installation
+  async function assistantAlerts(on: boolean) {
+    setBusy(true)
+    setError('')
+    try {
+      await store.toggleAlerts?.(on)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Couldn’t update assistant alerts.')
+    } finally {
+      setValues(await device.reminderSettings().catch(() => values))
+      setBusy(false)
+    }
+  }
   useEffect(() => {
     function refresh() {
       const current = revision.current
@@ -75,8 +89,19 @@ export default function Reminders({ device, record, back }: {
           <Text style={s.detail}>Uses local time when you travel.</Text>
         </View>}
         {option('paused', 'Paused workouts', 'Remind me once, an hour after I pause a workout on this iPhone.')}
+        <View style={[s.spread, s.rule, { paddingVertical: 16 }]}>
+          <View style={s.grow}>
+            <Text style={s.strong}>Assistant alerts</Text>
+            <Text style={s.detail}>{!pushConfigured && !enabled ? 'Push is unavailable in this build. You can still review changes in Plan.'
+              : !store.connections.length && !enabled ? 'Connect an assistant in Settings → Connections first.'
+              : 'Get a private alert when an assistant edits your plan. Expo and Apple deliver it without workout details.'}</Text>
+          </View>
+          <Switch accessibilityLabel="Assistant alerts" trackColor={{ true: colors.accent }}
+            disabled={busy || (!enabled && (!pushConfigured || !store.connections.length || values.denied))}
+            value={enabled} onValueChange={assistantAlerts} />
+        </View>
       </View>
-      {values.denied || (values.planned || values.paused) && !values.lockScreen ? <>
+      {values.denied || (values.planned || values.paused || enabled) && !values.lockScreen ? <>
         <Text style={s.body}>{values.denied ? 'Notifications are off for Nitka.' : 'Lock Screen notifications are off.'}</Text>
         <Action title="Open iOS Settings" icon="external-link" tone="outline" onPress={() => void Linking.openSettings()} />
       </> : next && <View style={{ gap: 6 }}>
