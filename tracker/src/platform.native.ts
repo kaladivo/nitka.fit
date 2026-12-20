@@ -2,7 +2,9 @@ import {
   addNotificationResponseReceivedListener, clearLastNotificationResponse, getLastNotificationResponse,
   type NotificationResponse,
 } from 'expo-notifications'
-import { AppState, Linking } from 'react-native'
+import { requireNativeModule } from 'expo'
+import type { HealthDevice } from './health'
+import { AppState, Linking, Platform } from 'react-native'
 import { createEvoluDeps, createRun, loadDeviceSecret } from '@evolu/react-native'
 import { setStringAsync } from 'expo-clipboard'
 import type { ProfileRequest } from '../../shared/types'
@@ -13,6 +15,8 @@ import { watchWorkout, workoutDestination } from './workout.native'
 
 export { native as feedback } from './live/bridge.native'
 
+export const healthDevice = Platform.OS === 'ios' ? requireNativeModule<HealthDevice>('NitkaHealth') : undefined
+
 const run = createRun(createEvoluDeps())
 
 export async function open(request?: ProfileRequest) {
@@ -20,6 +24,9 @@ export async function open(request?: ProfileRequest) {
   if (!result.ok) throw new Error(result.error.type === 'DeviceSecretStorageUnavailable'
     ? 'Unlock your iPhone and try again.' : 'Can’t read Keychain. Restart your iPhone and try again.')
   const store = await openStore(run, { type: 'DeviceSecret', secret: result.value }, request)
+  if (!store || request) {
+    try { healthDevice?.persist(null) } catch { console.warn('Could not reset Apple Health preferences.') }
+  }
   const stop = await watchWorkout(store)
   if (!store) return null
   const listener = AppState.addEventListener('change', state => {

@@ -7,10 +7,16 @@
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "icon": "./public/icon-512.png",
-    "experiments": { "inlineModules": { "watchedDirectories": ["live-activity/app"] } },
+    "experiments": { "inlineModules": { "watchedDirectories": ["live-activity/app", "health"] } },
     "ios": {
-      "entitlements": { "com.apple.developer.usernotifications.time-sensitive": true },
-      "infoPlist": { "NSSupportsLiveActivities": true },
+      "entitlements": {
+        "com.apple.developer.usernotifications.time-sensitive": true,
+        "com.apple.developer.healthkit": true
+      },
+      "infoPlist": {
+        "NSSupportsLiveActivities": true,
+        "NSHealthUpdateUsageDescription": "Save workouts, walking and running distance, and meditation time when you complete a session in Nitka."
+      },
       "bundleIdentifier": "fit.nitka.tracker",
       "icon": "../assets/brand/split-app-icon.png",
       "supportsTablet": false

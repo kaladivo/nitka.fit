@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Text, View } from 'react-native'
 import type { Exercise, Session } from '../../shared/types'
+import { HealthReceipt } from './AppleHealth'
 import { ExerciseLink } from './exercises/Details'
 import { ExerciseGroup } from './ExerciseGroup'
 import { clock, exerciseGroups, type SetEntry } from './live/model'
@@ -61,6 +62,7 @@ function Result({ session, edit }: { session: Session; edit: (item: SetEntry) =>
     </View>
     {session.avgHr !== undefined && <Text style={styles.body}>{session.avgHr} bpm average</Text>}
     {session.rpe !== undefined && <Text style={styles.body}>Effort {session.rpe}/10</Text>}
+    <HealthReceipt session={session} />
     <LoggedExercises session={session} edit={edit} />
     {!!session.notes && <Text style={styles.body}>{session.notes}</Text>}
   </View>

@@ -1,6 +1,6 @@
 # Nitka release review
 
-Internal notes, 17 December 2026. The [privacy policy](privacy.md) and [terms](terms.md) take effect on 17 December 2026. The site and tracker share these sources. The release commit archives the accepted version. Keep these notes and reviewer credentials out of the website and plugin.
+Internal notes, 20 December 2026. The [terms](terms.md) took effect on 17 December 2026. The [privacy policy](privacy.md) was updated on 20 December 2026 for optional Apple Health exports. The site and tracker share these sources. The release commit archives the accepted version. Keep these notes and reviewer credentials out of the website and plugin.
 
 ## Decisions
 

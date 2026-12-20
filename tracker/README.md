@@ -18,7 +18,15 @@ Select your iPhone and development team when prompted. The Live Activity prebuil
 
 The app handles `nitka://exercise/barbell-bench-press` and `nitka://workout`. The latter returns to the running workout, or the most recent paused workout. After a relaunch, tap the session banner to continue. Only saved changes survive termination.
 
-For device builds, enable the Time Sensitive Notifications capability on the Nitka app ID and refresh the signing profile. Timer alerts are local and require no push registration. Extension builds can set `NITKA_APP_GROUP=1` during prebuild with a signing profile for `group.fit.nitka.tracker`. The app publishes the [active timer](src/workoutSnapshot.ts) as `Library/Caches/workout.json` in that group. Treat a missing file as no current workout. The extension has no access to the Evolu database or Keychain.
+For device builds, enable the HealthKit and Time Sensitive Notifications capabilities on the Nitka app ID and refresh the signing profile. Timer alerts are local and require no push registration. Extension builds can set `NITKA_APP_GROUP=1` during prebuild with a signing profile for `group.fit.nitka.tracker`. The app publishes the [active timer](src/workoutSnapshot.ts) as `Library/Caches/workout.json` in that group. Treat a missing file as no current workout. The extension has no access to the Evolu database or Keychain.
+
+## Save sessions to Apple Health
+
+On iPhone, open **Settings → Apple Health → Connect Apple Health**. Grant write access for Workouts, Walking + Running Distance and Mindful Minutes independently. Distance needs Workouts access too. To change permissions later, open iPhone **Settings → Privacy & Security → Health → Nitka**.
+
+**Save to Apple Health** starts checked for supported sessions. Uncheck it if your Watch or another app already recorded the same workout. Nitka does not read other workouts. Review the interval before completing. It starts at the session start and uses the active duration you confirm, excluding pauses. Zero duration, future end times and unsupported activities stay in Nitka.
+
+Nitka saves the session locally first. Tap a completed session to see its receipt or retry an unconfirmed save. Each retry uses the original export identity. No past sessions, changes from sync or assistant edits are automatically sent. Disconnect stops new exports and removes retries. Existing copies remain in Apple Health, even after edits or account deletion. Each account needs its own opt-in on each iPhone.
 
 ## Start a workout
 

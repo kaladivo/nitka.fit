@@ -9,6 +9,7 @@ import type { Update } from './updates'
 import Connections, { OpenOnPhone } from './Connections'
 import Week from './Week'
 import SessionBanner from './SessionBanner'
+import { Health, HealthBanner, useHealthExports } from './AppleHealth'
 import Live, { type LivePage } from './Live'
 import { SetEditor, type SetTarget } from './live/SetEditor'
 import { running, toggleTimer, type SetEntry } from './live/model'
@@ -173,6 +174,7 @@ function Tracker({ store, update, linkToOpen, consumeLink }: {
   store: ProfileStore; update?: Update; linkToOpen?: AppLink; consumeLink: () => void
 }) {
   const desktop = useDesktop()
+  const health = useHealthExports(store)
   const [record, setRecord] = useState(() => store.snapshot())
   const pending = useRef(0)
   const [saving, setSaving] = useState(false)
@@ -181,6 +183,12 @@ function Tracker({ store, update, linkToOpen, consumeLink }: {
   const setTab = (next: Tab) => { if (next !== tab) nav.push({ tab: next }) }
   const setScreen = (screen: Screen) => nav.push({ tab, screen })
   const [notice, setNotice] = useState('')
+  const [exportNotice, setExportNotice] = useState('')
+  useEffect(() => {
+    if (!exportNotice) return
+    const timeout = setTimeout(() => setExportNotice(''), 5000)
+    return () => clearTimeout(timeout)
+  }, [exportNotice])
   const [date, select] = useState(() => ymd())
   const all = useMemo(() => entries(record), [record])
   useLayoutEffect(() => {
@@ -260,8 +268,10 @@ function Tracker({ store, update, linkToOpen, consumeLink }: {
       if (typeof cue === 'object') {
         void feedback?.pausedWorkout(store.accountId, cue.pause).catch(() => console.warn('Could not schedule pause reminder.'))
       } else if (cue) void feedback?.playCue(cue, false).catch(() => console.warn('Workout feedback unavailable.'))
+      return true
     } catch {
       setError('Couldn’t save your last change. Check the record and try again.')
+      return false
     } finally {
       if (!--pending.current) {
         setRecord(store.snapshot())
@@ -307,7 +317,7 @@ function Tracker({ store, update, linkToOpen, consumeLink }: {
     show({ ...entry, session: active }, 'live')
   }
   function saveSession(session: Session, cue?: Cue | 'pause') {
-    save({ ...record, sessions: upsert(record.sessions, session) }, cue === 'pause' ? { pause: session.id } : cue)
+    return save({ ...record, sessions: upsert(record.sessions, session) }, cue === 'pause' ? { pause: session.id } : cue)
   }
   const workout = screen?.kind === 'preview' || screen?.kind === 'live' ? screen : undefined
   const current = workout && all.find(entry => workout.sessionId
@@ -372,14 +382,19 @@ function Tracker({ store, update, linkToOpen, consumeLink }: {
           nav.finish(r => !r.screen || !('editing' in r.screen) || !r.screen.editing)
         }} />
       if (screen.kind === 'live' && session) return <><Live edit={edit} activity={activity} session={session} record={record}
+        complete={async (next, choice) => {
+          bells?.complete(next.id)
+          const saved = await saveSession(next, completionCue(activity, session, Date.now()))
+          if (!saved || !choice || !health) return
+          await health.finish(next, choice)
+          const result = health.receipts.get(next.id)
+          if (result?.status === 'saved') setExportNotice('Saved to Apple Health')
+          if (result?.status === 'cancelled') setExportNotice(result.reason)
+          if (result?.status === 'skipped') setExportNotice('Saved in Nitka only. ' + result.reason)
+        }}
         save={(next, cue) => {
-          if (next.status === 'completed') {
-            bells?.complete(next.id)
-            saveSession(next, completionCue(activity, session, Date.now()))
-          } else {
-            bells?.open(activity, next)
-            saveSession(next, cue)
-          }
+          bells?.open(activity, next)
+          saveSession(next, cue)
         }} discard={removeSession} onClose={screen.page || screen.cancel ? finish : close} page={screen.page} cancel={screen.cancel}
         open={page => setScreen({ ...screen, page })} confirm={() => setScreen({ ...screen, cancel: true })}
         back={close} log={() => nav.finish(r => !r.screen || r.screen.kind === 'live' && !r.screen.page)} />{editor}</>
@@ -426,16 +441,23 @@ function Tracker({ store, update, linkToOpen, consumeLink }: {
       </View>
     </View>}
     <View role="main" style={styles.grow}>
-      {!!notice && <Tap label="Dismiss notice" onPress={() => setNotice('')} style={{ ...styles.row, padding: 14 }}>
-        <Text style={[styles.detail, styles.grow]}>{notice}</Text><Icon name="x" />
+      {!!(notice || (root && exportNotice)) && <Tap label="Dismiss notice"
+        onPress={() => notice ? setNotice('') : setExportNotice('')} style={{ ...styles.row, padding: 14 }}>
+        <Text style={[styles.detail, styles.grow]}>{notice || exportNotice}</Text><Icon name="x" />
       </Tap>}
       {!!error && <Tap onPress={() => setError('')} style={{ ...styles.row, padding: 14 }}>
         <Text style={[styles.hint, styles.grow]} accessibilityRole="alert">{error}</Text>
         <Icon name="x" />
       </Tap>}
-      <ShowExercise.Provider value={exercise => nav.push({ tab, screen, exercise })}>
-        {content()}
-      </ShowExercise.Provider>
+      <Health.Provider value={{ health }}>
+        {root && tab !== 'Settings' && health && <HealthBanner sessions={record.sessions} open={id => {
+          const entry = all.find(item => item.session?.id === id)
+          if (entry) show(entry)
+        }} />}
+        <ShowExercise.Provider value={exercise => nav.push({ tab, screen, exercise })}>
+          {content()}
+        </ShowExercise.Provider>
+      </Health.Provider>
       {exercise && !store.deleted && <ExerciseDetails key={exercise.exerciseId ?? exercise.name} exercise={exercise} link={link} sessions={record.sessions} close={close} />}
       {ongoing.length > 0 && <SessionBanner sessions={ongoing} open={item => show(item, 'live')} />}
     </View>
