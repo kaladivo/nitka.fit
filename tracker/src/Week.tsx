@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import { ScrollView, Text, useWindowDimensions, View } from 'react-native'
 import { monday, shift } from '../../shared/dates'
 import type { FitnessRecord } from '../../shared/types'
+import { Health } from './AppleHealth'
 import Calendar from './Calendar'
 import { Scale } from './live/Frame'
 import { running } from './live/model'
@@ -19,9 +20,11 @@ function SessionLine({ item, onOpen, desktop }: { item: Entry; onOpen: () => voi
   const live = session?.status === 'in_progress'
   const active = live && running(session)
   const label = live ? (active ? 'Live' : 'Paused') : status ? statuses[status] : 'Planned'
+  const { health } = useContext(Health)
+  const retry = session && health?.receipts.get(session.id)?.status === 'pending' && !health.saving.has(session.id)
   const stats = session ? actual(session) : target(activity)
-  const detail = stats && (live || status === 'skipped') ? label + ' · ' + stats : stats || label
-  return <Tap label={[name, label, dateText(item.date), stats].filter(Boolean).join(', ')} onPress={onOpen}
+  const detail = retry ? 'Apple Health · Retry' : stats && (live || status === 'skipped') ? label + ' · ' + stats : stats || label
+  return <Tap label={[name, label, dateText(item.date), stats, retry && 'Apple Health retry available'].filter(Boolean).join(', ')} onPress={onOpen}
     style={{ ...styles.row, minHeight: 47, gap: desktop ? 8 : 6, paddingVertical: 4,
       ...(desktop && { width: split ? '48.5%' : '100%', minWidth: 0, paddingHorizontal: 8, borderRadius: 6 }) }}>
     <View style={{ width: 20, height: 20, borderRadius: 10, alignSelf: 'flex-start', alignItems: 'center', justifyContent: 'center',

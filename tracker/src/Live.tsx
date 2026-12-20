@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
 import { Text, View } from 'react-native'
 import type { Session } from '../../shared/types'
+import { Health, HealthChoice } from './AppleHealth'
+import { preview, type Choice } from './health'
 import { nameOf, target } from './record'
 import { Action, Field, Page, styles as s, useDesktop } from './ui'
 import { CancelSession, type Controls } from './live/Frame'
@@ -12,6 +14,7 @@ import Timer from './live/Timer'
 
 export type LivePage = 'edit' | 'finish' | StrengthPage
 type Props = Omit<Controls, 'elapsed' | 'finish'> & {
+  complete: (session: Session, choice?: Choice) => void
   page?: LivePage; open: (page: LivePage) => void; log: () => void
 }
 
@@ -39,13 +42,14 @@ function SessionScreen(props: Props) {
   if (session.status !== 'in_progress') return <Page title="Session closed" onBack={onClose}>
     <Text style={s.body}>This session has been {session.status}.</Text>
   </Page>
-  if (page === 'edit' || page === 'finish') return <Review controls={controls} finishing={page === 'finish'}
+  if (page === 'edit' || page === 'finish') return <Review complete={props.complete} controls={controls} finishing={page === 'finish'}
     distance={distance} quiet={quiet} back={props.back} />
   if (isStrength(activity, session)) return <Strength {...controls} page={page} />
   return <Timer controls={controls} distance={distance} quiet={quiet} gps={gps} edit={() => open('edit')} />
 }
 
-function Review({ controls, finishing, distance, quiet, back }: {
+function Review({ controls, finishing, distance, quiet, back, complete }: {
+  complete: Props['complete']
   controls: Controls; finishing: boolean; distance: boolean; quiet: boolean; back: () => void
 }) {
   const { save, onClose, activity, session, elapsed } = controls
@@ -58,6 +62,20 @@ function Review({ controls, finishing, distance, quiet, back }: {
   const [secs, setSecs] = useState(String(elapsed % 60))
   const [notes, setNotes] = useState(session.notes ?? '')
   const [error, setError] = useState('')
+  const { health } = useContext(Health)
+  const [checked, setChecked] = useState(true)
+  const duration = numeric(minutes, true) * 60 + numeric(secs, true)
+  const end = Date.parse(session.startedAt ?? '') + duration * 1000
+  const [, updateClock] = useState(0)
+  useEffect(() => {
+    const wait = end - Date.now()
+    if (!finishing || !health?.connected || !(wait > 0 && wait < 2147483647)) return
+    const timeout = setTimeout(() => updateClock(Date.now()), wait + 10)
+    return () => clearTimeout(timeout)
+  }, [end, finishing, health?.connected])
+  const choice = finishing && health?.connected ? preview({
+    ...session, durationSeconds: duration, distanceKm: distance && km ? numeric(km) : undefined,
+  }, health.access) : undefined
   const remaining = steps(activity, session).reduce((sum, step) => sum + Math.max(0, step.sets - step.done), 0)
 
   function submit() {
@@ -74,14 +92,18 @@ function Review({ controls, finishing, distance, quiet, back }: {
       if (rpe !== String(initial.rpe ?? '')) changes.rpe = rpe ? numeric(rpe) : undefined
     }
     if (finishing) {
-      const duration = numeric(minutes, true) * 60 + numeric(secs, true)
       if (!Number.isSafeInteger(duration) || Number(secs) >= 60) return setError('Enter whole minutes and 0 to 59 seconds.')
       changes.durationSeconds = duration
       changes.status = 'completed'
     }
-    save(update(session, changes))
-    if (finishing) onClose()
-    else back()
+    const next = update(session, changes)
+    if (finishing) {
+      complete(next, choice && 'entry' in choice && !checked ? { reason: 'You skipped this export.' } : choice)
+      onClose()
+    } else {
+      save(next)
+      back()
+    }
   }
 
   const fields = <>
@@ -100,6 +122,9 @@ function Review({ controls, finishing, distance, quiet, back }: {
   const logged = <LoggedExercises session={session} edit={controls.edit} />
   const actions = <>
     {!!error && <Text accessibilityRole="alert" style={s.hint}>{error}</Text>}
+    {choice && <HealthChoice choice={choice} checked={checked} toggle={() => setChecked(!checked)}
+      distanceOff={'entry' in choice && (choice.entry.activity === 'running' || choice.entry.activity === 'walking')
+        && numeric(km) > 0 && !health?.access.distance} />}
     <Action title={finishing ? 'Complete session' : 'Save readings'} icon="check" onPress={submit} />
     {finishing && <CancelSession controls={controls} />}
   </>

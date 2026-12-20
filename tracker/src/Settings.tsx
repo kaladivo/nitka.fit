@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import { Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native'
 import type { FitnessRecord } from '../../shared/types'
 import { Action, colors, Icon, Page, Row, styles, useDesktop } from './ui'
 import { feedback } from './platform'
+import { Health, HealthSettings, healthStatus } from './AppleHealth'
 import Reminders from './ReminderSettings'
 import { WorkoutFeedback } from './live/FeedbackSettings'
 import { download } from './export'
@@ -45,6 +46,7 @@ export function DeleteAccount({ back, remove, deleted }: {
     <Text style={styles.body}>{deleted
       ? 'This account has been marked for deletion. Finish syncing to remove it from this device.'
       : 'This disconnects known assistants, clears your synced fitness record including any active workout, and removes this account from this device.'}</Text>
+    {Platform.OS === 'ios' && <Text style={styles.detail}>Copies already saved to Apple Health will remain there.</Text>}
     {!deleted && <>
       <Text style={styles.body}>Stop editing on other devices first. To keep a copy, go back to Settings → Export record.</Text>
       <Text style={styles.detail}>Anyone with your viewer key can still read older versions while relays keep them. Other devices may upload them again. Finish deletion on each device and remove saved secrets, exports and chats separately.</Text>
@@ -78,6 +80,7 @@ export function Logout({ back, backup, logout }: {
   return <Page title="Log out?" label="Settings" onBack={busy ? undefined : back}>
     <Text style={styles.body}>Logging out removes this account from this device. Connected assistants keep their access. Public relays reset every two months. Keep another synced device or export important records first.</Text>
     <Text style={styles.body}>You’ll need your recovery secret to log in again. Never share it with an assistant.</Text>
+    {Platform.OS === 'ios' && <Text style={styles.detail}>Logging out clears Apple Health settings and receipts on this iPhone. Past exports remain in Apple Health.</Text>}
     <Action title="View recovery secret" icon="key" tone="outline" onPress={backup} disabled={busy} />
     <Confirmation label={confirmation} checked={saved} change={setSaved} disabled={busy} />
     {!!error && <Text style={styles.hint} accessibilityRole="alert">{error}</Text>}
@@ -85,16 +88,18 @@ export function Logout({ back, backup, logout }: {
   </Page>
 }
 
-export type SettingsPage = 'reminders' | 'feedback' | 'install' | 'export' | 'delete' | 'terms' | 'privacy'
+export type SettingsPage = 'health' | 'reminders' | 'feedback' | 'install' | 'export' | 'delete' | 'terms' | 'privacy'
 
 export default function Settings({ record, connect, backup, logout, page, setPage }: {
   page?: SettingsPage; setPage: (page?: SettingsPage) => void
   record: FitnessRecord; connect: () => void; backup: () => void; logout: () => void
 }) {
   const desktop = useDesktop()
+  const { health } = useContext(Health)
   const [error, setError] = useState('')
   const [exporting, setExporting] = useState(false)
   function close() { setPage(undefined); setError('') }
+  if (page === 'health' && health) return <HealthSettings health={health} back={close} />
   if (page === 'reminders' && feedback) return <Reminders device={feedback} record={record} back={close} />
   if (page === 'feedback' && feedback) return <WorkoutFeedback device={feedback} back={close} />
   if (page === 'install') return <Page title="Install Nitka" onBack={close}>
@@ -128,7 +133,8 @@ export default function Settings({ record, connect, backup, logout, page, setPag
       </View>
       <View style={desktop ? styles.aside : { gap: 20 }}>
         <View>
-          <Text style={styles.label}>App</Text>
+          <Text style={styles.label}>{health ? 'This iPhone' : 'App'}</Text>
+          {health && <Row title="Apple Health" icon="activity" detail={healthStatus(health)} onPress={() => setPage('health')} />}
           {feedback && <Row title="Reminders" icon="clock" detail="Planned and paused workouts" onPress={() => setPage('reminders')} />}
           {feedback && <Row title="Workout feedback" icon="bell" detail="Haptics, sounds and timer alerts" onPress={() => setPage('feedback')} />}
           {Platform.OS === 'web' && <Row title="Install Nitka" icon="smartphone" onPress={() => setPage('install')} />}

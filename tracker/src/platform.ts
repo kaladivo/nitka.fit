@@ -1,9 +1,11 @@
+import type { HealthDevice } from './health'
 import type { ProfileRequest, ProfileStore } from '../../shared/types'
 import type { ReminderDevice } from './reminders'
 import type { Feedback } from './live/feedback'
 import type { AppLink } from './links'
 import { watchUpdates, type Update } from './updates'
 
+export const healthDevice: HealthDevice | undefined = undefined
 export const feedback: Feedback & ReminderDevice | undefined = undefined
 
 declare global {

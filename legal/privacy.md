@@ -1,20 +1,24 @@
 # Nitka privacy policy
 
-**Effective 17 December 2026**
+**Effective 20 December 2026**
 
 Nitka keeps your fitness record on your device. Evolu encrypts changes before syncing them. The sync servers receive no decryption key. **Connecting an assistant lets it and our connector read and change your entire fitness record.**
 
 ## Who we are
 
-Q platby s.r.o., Košťálov 282, 512 02 Košťálov, Czechia, company ID (IČO) 30086621, is the controller. Contact **support@qplatby.cz** or write to that address. This policy covers nitka.fit, its Protocol explorer, the tracker at app.nitka.fit and assistant connections through mcp.nitka.fit.
+Q platby s.r.o., Košťálov 282, 512 02 Košťálov, Czechia, company ID (IČO) 30086621, is the controller. Contact **support@qplatby.cz** or write to that address. This policy covers nitka.fit, its Protocol explorer, the tracker at app.nitka.fit, the Nitka iPhone app and assistant connections through mcp.nitka.fit.
 
 ## What Nitka holds
 
-**Your record.** Your browser creates an account ID and recovery secret without asking for your name or email. Your profile, goals, plans, notes, measurements and workout history sync when you’re online. Your account stores the sign-up time and version of the terms and privacy notice.
+**Your record.** Nitka creates an account ID and recovery secret without asking for your name or email. Your profile, goals, plans, notes, measurements and workout history sync when you’re online. Your account stores the sign-up time and version of the terms and privacy notice.
 
 **Fitness only.** Never upload medical records or enter diagnoses, treatments or other people’s details. Even fitness measurements and notes can reveal information about your health.
 
 **Location.** Optional GPS runs on your device. Nitka saves only distance. You can also enter it manually.
+
+**Apple Health on iPhone.** If you connect Apple Health, Nitka can save a copy of sessions you finish on that iPhone. You choose which types to allow and can skip individual sessions. Strength, running and walking workouts include the activity and time. Runs and walks can include distance. Meditation adds Mindful Minutes. Nitka doesn’t read your Apple Health data or send it notes, sets, weights or heart rate.
+
+Nitka keeps this account’s export preference, receipts and pending attempts on this iPhone, separate from your synced record and assistants. Your original Nitka sessions still sync and remain available to connected assistants. Disconnect under Settings → Apple Health to stop future exports. Logging out or deleting your account clears local export settings and receipts. These actions and later edits in Nitka leave previous copies in Apple Health. Manage those copies, app permissions and access by other apps in Apple Health.
 
 **Exports.** Settings → Export record makes an unencrypted ZIP. Anyone with the file can read it. The explorer opens files in your browser without uploading them.
 

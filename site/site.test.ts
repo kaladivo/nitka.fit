@@ -69,7 +69,8 @@ test('public notices include all sections, effective dates and contact details, 
   for (const slug of ['privacy', 'terms']) {
     const html = readFileSync(join(output, slug, 'index.html'), 'utf8')
     const source = readFileSync(join(import.meta.dir, '../legal', slug + '.md'), 'utf8')
-    expect(html).toContain('Effective 17 December 2026')
+    expect(html).toContain(slug === 'privacy' ? 'Effective 20 December 2026' : 'Effective 17 December 2026')
+    if (slug === 'privacy') expect(html).toContain('Apple Health on iPhone')
     expect(html).toContain('href="mailto:support@qplatby.cz"')
     expect(html).not.toMatch(/Draft for review|Not in effect|Internal notes/)
     for (const [, heading] of source.matchAll(/^## (.+)$/gm)) expect(html).toContain(heading + '</h2>')
