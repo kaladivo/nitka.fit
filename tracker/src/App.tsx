@@ -19,6 +19,8 @@ import { useNavigation } from './navigation'
 import { byId } from '../../shared/exercises'
 import { linkExercise, type ExerciseRef } from './exercises/library'
 import { ExerciseDetails, ShowExercise } from './exercises/Details'
+import MoveWorkout from './MoveWorkout'
+import { reminderDestination, unchangedPlan } from './reminders'
 import Planner from './Planner'
 import Preview from './Preview'
 import RecordBook, { type RecordPage } from './RecordBook'
@@ -31,6 +33,7 @@ import { offerPasswordSave } from './password'
 const tabs = [['Plan', 'calendar'], ['Record', 'book-open'], ['Settings', 'settings']] as const
 type Tab = typeof tabs[number][0]
 type Screen = { kind: 'logout' | 'backup' } | { kind: 'approve'; request: string } | { kind: 'connections'; explorer?: boolean }
+  | { kind: 'move'; activityId: string; date: string }
   | { kind: 'plan'; activityId?: string; date: string; type?: string }
   | { kind: 'record'; page: RecordPage } | { kind: 'settings'; page: SettingsPage }
   | { kind: 'preview' | 'live'; activityId: string; sessionId?: string; page?: LivePage; cancel?: boolean; editing?: SetTarget }
@@ -177,11 +180,33 @@ function Tracker({ store, update, linkToOpen, consumeLink }: {
   const [{ tab, screen, exercise }, nav] = useNavigation<Route>({ tab: 'Plan' })
   const setTab = (next: Tab) => { if (next !== tab) nav.push({ tab: next }) }
   const setScreen = (screen: Screen) => nav.push({ tab, screen })
+  const [notice, setNotice] = useState('')
   const [date, select] = useState(() => ymd())
   const all = useMemo(() => entries(record), [record])
   useLayoutEffect(() => {
     if (!linkToOpen) return
+    if (linkToOpen.kind === 'reminder' && saving) return
     consumeLink()
+    if (linkToOpen.kind === 'reminder') {
+      if (linkToOpen.account !== store.accountId || store.deleted) return
+      const result = reminderDestination(all, linkToOpen.target, linkToOpen.action)
+      setNotice(result ? '' : 'This reminder is out of date. Check your current plan.')
+      if (!result || result.action === 'plan') {
+        select(ymd())
+        nav.push({ tab: 'Plan' })
+        return
+      }
+      const { entry, action } = result
+      if (action === 'start') start(entry, true)
+      else if (action === 'move') setScreen({ kind: 'move', activityId: entry.activity.id, date: entry.date })
+      else if (action === 'preview') show(entry)
+      else if (entry.session) {
+        if (action === 'resume') saveSession(toggleTimer(entry.session))
+        show(entry, 'live')
+        if (action === 'finish') setScreen({ kind: 'live', page: 'finish', activityId: entry.activity.id, sessionId: entry.session.id })
+      }
+      return
+    }
     if (linkToOpen.kind === 'approve') {
       const navigate = screen?.kind === 'approve' ? nav.replace : nav.push
       navigate({ tab, screen: linkToOpen })
@@ -206,7 +231,7 @@ function Tracker({ store, update, linkToOpen, consumeLink }: {
         show(active, 'live')
       }
     }
-  }, [linkToOpen, nav, all, tab, screen, exercise, consumeLink])
+  }, [linkToOpen, nav, all, tab, screen, exercise, consumeLink, saving, store])
   const [bells] = useState(() => feedback ? undefined : meditationBells())
   useLayoutEffect(() => bells?.sync(all), [bells, all])
   useLayoutEffect(() => () => bells?.sync([]), [bells])
@@ -226,13 +251,15 @@ function Tracker({ store, update, linkToOpen, consumeLink }: {
     return unsubscribe
   }, [store])
 
-  async function save(next: FitnessRecord, cue?: Cue) {
+  async function save(next: FitnessRecord, cue?: Cue | { pause: string }, guard?: (current: FitnessRecord) => boolean) {
     setRecord(next)
     pending.current++
     setSaving(true)
     try {
-      await store.save(next, record, Platform.OS === 'ios' ? workoutGuard(record, next) : undefined)
-      if (cue) void feedback?.playCue(cue, false).catch(() => console.warn('Workout feedback unavailable.'))
+      await store.save(next, record, guard ?? (Platform.OS === 'ios' ? workoutGuard(record, next) : undefined))
+      if (typeof cue === 'object') {
+        void feedback?.pausedWorkout(store.accountId, cue.pause).catch(() => console.warn('Could not schedule pause reminder.'))
+      } else if (cue) void feedback?.playCue(cue, false).catch(() => console.warn('Workout feedback unavailable.'))
     } catch {
       setError('Couldn’t save your last change. Check the record and try again.')
     } finally {
@@ -268,8 +295,19 @@ function Tracker({ store, update, linkToOpen, consumeLink }: {
     if ((screen?.kind === 'preview' || screen?.kind === 'live') && kind === 'live') nav.replace({ tab, screen: next })
     else setScreen(next)
   }
-  function saveSession(session: Session, cue?: Cue) {
-    save({ ...record, sessions: upsert(record.sessions, session) }, cue)
+  function start(entry: Entry, fromReminder = false) {
+    const { activity, session } = entry
+    const active: Session = session ?? {
+      version: 1, id: id(), activity: activity.activity, plannedActivityId: activity.id,
+      startedAt: timestamp(), status: 'in_progress',
+    }
+    if (!session) save({ ...record, sessions: upsert(record.sessions, active) }, undefined,
+      fromReminder ? unchangedPlan(record, activity) : undefined)
+    select(active.startedAt!.slice(0, 10))
+    show({ ...entry, session: active }, 'live')
+  }
+  function saveSession(session: Session, cue?: Cue | 'pause') {
+    save({ ...record, sessions: upsert(record.sessions, session) }, cue === 'pause' ? { pause: session.id } : cue)
   }
   const workout = screen?.kind === 'preview' || screen?.kind === 'live' ? screen : undefined
   const current = workout && all.find(entry => workout.sessionId
@@ -299,6 +337,16 @@ function Tracker({ store, update, linkToOpen, consumeLink }: {
     if (screen?.kind === 'backup') return <Backup store={store} done={close} />
     if (screen?.kind === 'connections') return <Connections store={store} onClose={close}
       exploring={screen.explorer} explore={() => setScreen({ kind: 'connections', explorer: true })} />
+    if (screen?.kind === 'move') {
+      const item = all.find(e => !e.session && e.activity.id === screen.activityId && e.date === screen.date)
+      if (!item) return <Unavailable back={close} />
+      return <MoveWorkout activity={item.activity} entries={all} back={close} move={date => {
+        const plans = schedule(record.plans, { ...item.activity, date })
+        save({ ...record, plans }, undefined, unchangedPlan(record, item.activity, date))
+        select(date)
+        nav.finish(r => !r.screen && r.tab === 'Plan')
+      }} />
+    }
     if (screen?.kind === 'plan') {
       const initial = screen.activityId ? all.find(e => e.activity.id === screen.activityId && !e.session)?.activity : undefined
       if (screen.activityId && !initial) return <Unavailable back={close} />
@@ -336,15 +384,7 @@ function Tracker({ store, update, linkToOpen, consumeLink }: {
         open={page => setScreen({ ...screen, page })} confirm={() => setScreen({ ...screen, cancel: true })}
         back={close} log={() => nav.finish(r => !r.screen || r.screen.kind === 'live' && !r.screen.page)} />{editor}</>
       return <><Preview editSet={edit} entry={current} onBack={close} edit={() => setScreen({ kind: 'plan', activityId: activity.id, date: activity.date })}
-        start={() => {
-          const active: Session = session ?? {
-            version: 1, id: id(), activity: activity.activity, plannedActivityId: activity.id,
-            startedAt: timestamp(), status: 'in_progress',
-          }
-          if (!session) saveSession(active)
-          select(active.startedAt!.slice(0, 10))
-          show({ ...current, session: active }, 'live')
-        }}
+        start={() => start(current)}
         skip={() => {
           saveSession({version: 1, id: id(), activity: activity.activity, status: 'skipped', plannedActivityId: activity.id})
           close()
@@ -386,6 +426,9 @@ function Tracker({ store, update, linkToOpen, consumeLink }: {
       </View>
     </View>}
     <View role="main" style={styles.grow}>
+      {!!notice && <Tap label="Dismiss notice" onPress={() => setNotice('')} style={{ ...styles.row, padding: 14 }}>
+        <Text style={[styles.detail, styles.grow]}>{notice}</Text><Icon name="x" />
+      </Tap>}
       {!!error && <Tap onPress={() => setError('')} style={{ ...styles.row, padding: 14 }}>
         <Text style={[styles.hint, styles.grow]} accessibilityRole="alert">{error}</Text>
         <Icon name="x" />

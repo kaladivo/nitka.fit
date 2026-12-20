@@ -54,6 +54,17 @@ On iOS 18 or later, start a workout in Nitka. Use the Lock Screen or hold the Dy
 - **Run** — The clock continues in the background. Distance shows the last saved reading. The iPhone app does not collect background GPS.
 - **Meditation** — At the goal, the countdown changes to elapsed time. The meditation bell follows your feedback settings. Finish opens the paused session for review. Only **Complete session** saves it as completed.
 
+### Workout reminders
+
+In **Settings → Reminders**, choose either or both reminders on this iPhone. Both start off. If you declined notification permission, choose **Open iOS Settings**, allow notifications, then turn on the reminders you want in Nitka.
+
+- **Planned workouts** uses your local reminder time. Plans still contain dates only. Expand the notification to **Start**, **Snooze 30 min** once without unlocking, or **Reschedule** and confirm a new date. Snooze stays within the day. Several workouts share one alert with **Open plan**. Starting, skipping, moving or removing a workout updates the alert.
+- **Paused workouts** reminds you once per session, one hour after you explicitly pause on this iPhone. **Resume** restarts the timer. **Review & finish** opens the paused session so you can check the duration before completing it. Running timers stay quiet.
+
+Nitka schedules the next 14 days locally and refreshes the schedule when you open the app or the record changes. Open Nitka at least every two weeks to keep reminders going. Changes from another device take effect after sync. If the plan has changed, an old alert can take you back to Plan. iOS controls delivery and previews, which can include workout names and targets.
+
+<img src="docs/reminders/settings.png" width="180" alt="Separate switches for planned and paused workouts and a local reminder time"> <img src="docs/reminders/actions.png" width="180" alt="An expanded run reminder with Start, Snooze and Reschedule"> <img src="docs/reminders/move.png" width="180" alt="Moving a run to a day with a strength workout"> <img src="docs/reminders/pause-actions.png" width="180" alt="A paused workout with Resume and Review and finish actions">
+
 ### Workout feedback
 
 Open **Settings → Workout feedback** to preview or turn off in-app haptics, the rest tone and the meditation bell independently. These preferences stay on this iPhone. Sounds in Nitka mix with music and respect Silent mode. Logging a set and saving a workout give haptic feedback after the local save succeeds.
