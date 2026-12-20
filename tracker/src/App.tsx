@@ -8,6 +8,8 @@ import type { AppLink } from './links'
 import type { Update } from './updates'
 import Connections, { OpenOnPhone } from './Connections'
 import Week from './Week'
+import PlanChanges from './PlanChanges'
+import { planReview } from './planReview'
 import SessionBanner from './SessionBanner'
 import { Health, HealthBanner, useHealthExports } from './AppleHealth'
 import Live, { type LivePage } from './Live'
@@ -34,6 +36,7 @@ import { offerPasswordSave } from './password'
 const tabs = [['Plan', 'calendar'], ['Record', 'book-open'], ['Settings', 'settings']] as const
 type Tab = typeof tabs[number][0]
 type Screen = { kind: 'logout' | 'backup' } | { kind: 'approve'; request: string } | { kind: 'connections'; explorer?: boolean }
+  | { kind: 'changes'; event?: string }
   | { kind: 'move'; activityId: string; date: string }
   | { kind: 'plan'; activityId?: string; date: string; type?: string }
   | { kind: 'record'; page: RecordPage } | { kind: 'settings'; page: SettingsPage }
@@ -191,10 +194,20 @@ function Tracker({ store, update, linkToOpen, consumeLink }: {
   }, [exportNotice])
   const [date, select] = useState(() => ymd())
   const all = useMemo(() => entries(record), [record])
+  const review = useMemo(() => Platform.OS === 'ios' && store.alertState && store.planEdits
+    ? planReview(record.plans, store.planEdits(), store.connections, store.alertState) : [], [record, store])
   useLayoutEffect(() => {
     if (!linkToOpen) return
     if (linkToOpen.kind === 'reminder' && saving) return
     consumeLink()
+    if (linkToOpen.kind === 'assistant') {
+      if (!store.alertState?.installation || store.deleted) return
+      store.requestSync?.()
+      if (screen || exercise || saving || ongoingSessions(all).length) return
+      if (tab !== 'Plan') nav.push({ tab: 'Plan' })
+      nav.push({ tab: 'Plan', screen: { kind: 'changes', event: linkToOpen.event } })
+      return
+    }
     if (linkToOpen.kind === 'reminder') {
       if (linkToOpen.account !== store.accountId || store.deleted) return
       const result = reminderDestination(all, linkToOpen.target, linkToOpen.action)
@@ -345,6 +358,14 @@ function Tracker({ store, update, linkToOpen, consumeLink }: {
     if (screen?.kind === 'logout') return <Logout back={close} logout={logout}
       backup={() => setScreen({ kind: 'backup' })} />
     if (screen?.kind === 'backup') return <Backup store={store} done={close} />
+    if (screen?.kind === 'changes') return <PlanChanges review={review} store={store} event={screen.event}
+      back={close} open={id => {
+        const entry = all.find(item => item.activity.id === id)
+        if (entry) {
+          select(entry.date)
+          show(entry)
+        }
+      }} />
     if (screen?.kind === 'connections') return <Connections store={store} onClose={close}
       exploring={screen.explorer} explore={() => setScreen({ kind: 'connections', explorer: true })} />
     if (screen?.kind === 'move') {
@@ -408,11 +429,12 @@ function Tracker({ store, update, linkToOpen, consumeLink }: {
     }
     if (tab === 'Record') return <RecordBook record={record} entries={all} save={save} open={show}
       page={screen?.kind === 'record' ? screen.page : undefined} navigate={recordPage} />
-    if (tab === 'Settings') return <Settings record={record} connect={connect}
+    if (tab === 'Settings') return <Settings record={record} store={store} connect={connect}
       page={screen?.kind === 'settings' ? screen.page : undefined}
       setPage={page => page ? setScreen({ kind: 'settings', page }) : close()}
       backup={() => setScreen({ kind: 'backup' })} logout={() => setScreen({ kind: 'logout' })} />
-    return <Week record={record} entries={all} date={date} select={select} add={value => {
+    return <Week record={record} entries={all} date={date} select={select}
+      changes={review.length} review={() => setScreen({ kind: 'changes' })} add={value => {
       select(value)
       setScreen({ kind: 'plan', date: value })
     }}

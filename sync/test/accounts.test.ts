@@ -137,6 +137,7 @@ test('recovery deletion needs a synced profile and revokes assistants before wri
     loadQuery: async (query: string) => rows.get(query) ?? [],
     getMutationSize: () => 1,
     upsert(table: keyof typeof schema, row: Row, { onSuccess }: { onSuccess: () => void }) {
+      if (table === '_alerts') assert.fail('Recovery deletion must not write device-local alert settings')
       writes.push(table)
       rows.set(queries[table], [row])
       onSuccess()

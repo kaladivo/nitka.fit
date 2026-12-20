@@ -5,13 +5,14 @@ import { getRequestListener } from '@hono/node-server'
 import { withRecord } from '../sync/server.ts'
 import { createApp } from './app.ts'
 import { Vault } from './vault.ts'
+import { assistantPush } from './push.ts'
 
 const directory = process.env.NITKA_DATA_DIR
 if (!directory) throw new Error('Set NITKA_DATA_DIR to a private, persistent directory.')
 process.umask(0o077)
 mkdirSync(directory, { recursive: true, mode: 0o700 })
 const vault = new Vault(join(directory, 'connections.sqlite'))
-const app = createApp(vault, withRecord)
+const app = createApp(vault, withRecord, assistantPush(vault, process.env.NITKA_EXPO_ACCESS_TOKEN))
 const listener = getRequestListener(app.fetch, {
   errorHandler: () => new Response(null, { status: 400 }),
 })

@@ -7,7 +7,7 @@ import { confirmSync } from './logout.ts'
 import { relays, type Row } from './rows.ts'
 
 const table = { id: id('NitkaRow'), payload: Text }
-export const schema = { fitness: table, connection: table, membership: table }
+export const schema = { fitness: table, connection: table, membership: table, _alerts: table }
 export const membershipId = createIdFromString<'NitkaRow'>('account')
 const query = createQueryBuilder(schema)
 

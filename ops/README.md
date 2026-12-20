@@ -1,5 +1,7 @@
 # Nitka MCP host
 
+For optional iPhone alerts, follow the [Expo and MCP setup](../tracker/docs/assistant-alerts/README.md). Only the MCP server needs the Expo access token.
+
 ## Deploy
 
 From the repository root, with the reviewed server and the root lockfile committed to HEAD, run

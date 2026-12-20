@@ -1,6 +1,6 @@
 import { useContext, useState } from 'react'
 import { Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native'
-import type { FitnessRecord } from '../../shared/types'
+import type { FitnessRecord, ProfileStore } from '../../shared/types'
 import { Action, colors, Icon, Page, Row, styles, useDesktop } from './ui'
 import { feedback } from './platform'
 import { Health, HealthSettings, healthStatus } from './AppleHealth'
@@ -96,7 +96,8 @@ export function Logout({ back, backup, logout }: {
 
 export type SettingsPage = 'health' | 'reminders' | 'feedback' | 'install' | 'export' | 'delete' | 'terms' | 'privacy'
 
-export default function Settings({ record, connect, backup, logout, page, setPage }: {
+export default function Settings({ record, store, connect, backup, logout, page, setPage }: {
+  store: ProfileStore
   page?: SettingsPage; setPage: (page?: SettingsPage) => void
   record: FitnessRecord; connect: () => void; backup: () => void; logout: () => void
 }) {
@@ -106,7 +107,7 @@ export default function Settings({ record, connect, backup, logout, page, setPag
   const [exporting, setExporting] = useState(false)
   function close() { setPage(undefined); setError('') }
   if (page === 'health' && health) return <HealthSettings health={health} back={close} />
-  if (page === 'reminders' && feedback) return <Reminders device={feedback} record={record} back={close} />
+  if (page === 'reminders' && feedback) return <Reminders device={feedback} record={record} store={store} back={close} />
   if (page === 'feedback' && feedback) return <WorkoutFeedback device={feedback} back={close} />
   if (page === 'install') return <Page title="Install Nitka" onBack={close}>
     <Text style={styles.strong}>iPhone or iPad</Text>
@@ -141,7 +142,7 @@ export default function Settings({ record, connect, backup, logout, page, setPag
         <View>
           <Text style={styles.label}>{health ? 'This iPhone' : 'App'}</Text>
           {health && <Row title="Apple Health" icon="activity" detail={healthStatus(health)} onPress={() => setPage('health')} />}
-          {feedback && <Row title="Reminders" icon="clock" detail="Planned and paused workouts" onPress={() => setPage('reminders')} />}
+          {feedback && <Row title="Reminders" icon="clock" detail="Workout reminders and assistant alerts" onPress={() => setPage('reminders')} />}
           {feedback && <Row title="Workout feedback" icon="bell" detail="Haptics, sounds and timer alerts" onPress={() => setPage('feedback')} />}
           {Platform.OS === 'web' && <Row title="Install Nitka" icon="smartphone" onPress={() => setPage('install')} />}
           <Row title="Terms of service" icon="file-text" onPress={() => setPage('terms')} />

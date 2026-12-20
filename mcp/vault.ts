@@ -38,6 +38,10 @@ export class Vault {
         id TEXT PRIMARY KEY, client TEXT NOT NULL REFERENCES clients(id),
         revoke_hash TEXT NOT NULL, token_hash TEXT UNIQUE NOT NULL, credential BLOB NOT NULL
       ) STRICT;
+      CREATE TABLE IF NOT EXISTS alerts (
+        device TEXT NOT NULL, connection TEXT NOT NULL REFERENCES connections(id) ON DELETE CASCADE,
+        token TEXT NOT NULL, expires INTEGER NOT NULL, PRIMARY KEY (connection, device)
+      ) STRICT;
     `)
   }
 
