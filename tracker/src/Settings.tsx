@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native'
 import type { FitnessRecord } from '../../shared/types'
 import { Action, colors, Icon, Page, Row, styles, useDesktop } from './ui'
+import { feedback } from './platform'
+import { WorkoutFeedback } from './live/FeedbackSettings'
 import { download } from './export'
 
 function Confirmation({ label, checked, change, disabled }: {
@@ -82,7 +84,7 @@ export function Logout({ back, backup, logout }: {
   </Page>
 }
 
-export type SettingsPage = 'install' | 'export' | 'delete' | 'terms' | 'privacy'
+export type SettingsPage = 'feedback' | 'install' | 'export' | 'delete' | 'terms' | 'privacy'
 
 export default function Settings({ record, connect, backup, logout, page, setPage }: {
   page?: SettingsPage; setPage: (page?: SettingsPage) => void
@@ -92,6 +94,7 @@ export default function Settings({ record, connect, backup, logout, page, setPag
   const [error, setError] = useState('')
   const [exporting, setExporting] = useState(false)
   function close() { setPage(undefined); setError('') }
+  if (page === 'feedback' && feedback) return <WorkoutFeedback device={feedback} back={close} />
   if (page === 'install') return <Page title="Install Nitka" onBack={close}>
     <Text style={styles.strong}>iPhone or iPad</Text>
     <Text style={styles.body}>In Safari, open Share, choose Add to Home Screen and tap Add.</Text>
@@ -124,6 +127,7 @@ export default function Settings({ record, connect, backup, logout, page, setPag
       <View style={desktop ? styles.aside : { gap: 20 }}>
         <View>
           <Text style={styles.label}>App</Text>
+          {feedback && <Row title="Workout feedback" icon="bell" detail="Haptics, sounds and timer alerts" onPress={() => setPage('feedback')} />}
           {Platform.OS === 'web' && <Row title="Install Nitka" icon="smartphone" onPress={() => setPage('install')} />}
           <Row title="Terms of service" icon="file-text" onPress={() => setPage('terms')} />
           <Row title="Privacy policy" icon="lock" onPress={() => setPage('privacy')} />

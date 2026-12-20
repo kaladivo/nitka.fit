@@ -141,7 +141,7 @@ export default function Strength(controls: Controls & {
     delete remaining[row.draftKey]
     setDrafts(remaining)
     const source = row.step === step ? session : selectStep(session, row.step)
-    save(logSet(source, list, row.step, { ...values, id: id() }))
+    save(logSet(source, list, row.step, { ...values, id: id() }), 'set')
   }
   const exerciseList = !desktop && <Tap label="Exercises" onPress={openList} style={{ ...s.row, gap: 6, minHeight: 44 }}>
     <Icon name="list" size={16} />

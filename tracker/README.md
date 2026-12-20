@@ -18,7 +18,7 @@ Select your iPhone and development team when prompted. The Live Activity prebuil
 
 The app handles `nitka://exercise/barbell-bench-press` and `nitka://workout`. The latter returns to the running workout, or the most recent paused workout. After a relaunch, tap the session banner to continue. Only saved changes survive termination.
 
-Local notification APIs are linked without requesting permission or registering for push. Ask for permission from the feature that needs it. Extension builds can set `NITKA_APP_GROUP=1` during prebuild with a signing profile for `group.fit.nitka.tracker`. The app publishes the [active timer](src/workoutSnapshot.ts) as `Library/Caches/workout.json` in that group. Treat a missing file as no current workout. The extension has no access to the Evolu database or Keychain.
+For device builds, enable the Time Sensitive Notifications capability on the Nitka app ID and refresh the signing profile. Timer alerts are local and require no push registration. Extension builds can set `NITKA_APP_GROUP=1` during prebuild with a signing profile for `group.fit.nitka.tracker`. The app publishes the [active timer](src/workoutSnapshot.ts) as `Library/Caches/workout.json` in that group. Treat a missing file as no current workout. The extension has no access to the Evolu database or Keychain.
 
 ## Start a workout
 
@@ -52,7 +52,17 @@ On iOS 18 or later, start a workout in Nitka. Use the Lock Screen or hold the Dy
 
 - **Strength** — Log saves the values on the button immediately after authentication. Undo removes the last quick set. Supersets rotate after each set and rest between rounds. Pause freezes rest. Tap the card to edit values, swap exercises or add sets in Nitka.
 - **Run** — The clock continues in the background. Distance shows the last saved reading. The iPhone app does not collect background GPS.
-- **Meditation** — At the goal, the countdown changes to elapsed time. The card is silent. Finish opens the paused session for review. Only **Complete session** saves it as completed.
+- **Meditation** — At the goal, the countdown changes to elapsed time. The meditation bell follows your feedback settings. Finish opens the paused session for review. Only **Complete session** saves it as completed.
+
+### Workout feedback
+
+Open **Settings → Workout feedback** to preview or turn off in-app haptics, the rest tone and the meditation bell independently. These preferences stay on this iPhone. Sounds in Nitka mix with music and respect Silent mode. Logging a set and saving a workout give haptic feedback after the local save succeeds.
+
+Turn on **Timer alerts** to request notifications for the workout on the live card, even when Live Activities are disabled. The alert uses the current rest or meditation deadline. Pause suspends it, Resume schedules the remaining time, and Skip cancels it. After rest ends, expand the notification and choose **Rest 15 s more** to reopen Nitka and start another rest. Meditation rings once at the target, or when you confirm an early or untimed finish.
+
+**Time Sensitive rest alerts** is off by default. Turn it on to let rest alerts through a Focus that allows Time Sensitive notifications. Meditation always uses ordinary alerts. iOS controls delivery, sound and vibration, including routing to a paired Apple Watch. If permission is denied, use **Open iOS Settings** and then enable Timer alerts in Nitka.
+
+<img src="docs/feedback/settings.png" width="180" alt="Workout feedback with Time Sensitive rest alerts off"> <img src="docs/feedback/rest.png" width="180" alt="Time Sensitive rest alert on the Lock Screen after opting in"> <img src="docs/feedback/extended.png" width="180" alt="Another 15 seconds of rest opened from the notification"> <img src="docs/feedback/meditation.png" width="180" alt="Ordinary meditation alert on the Lock Screen">
 
 ### If the workout changed
 

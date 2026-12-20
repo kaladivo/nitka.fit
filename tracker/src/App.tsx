@@ -3,7 +3,7 @@ import { Platform, Text, View } from 'react-native'
 import type { FitnessRecord, ProfileRequest, ProfileStore, Session } from '../../shared/types'
 import { Action, colors, fonts, Icon, Mark, styles, Tap, useDesktop } from './ui'
 import { type Entry, entries, id, ongoingSessions, schedule, timestamp, upsert, ymd } from './record'
-import { closeConsent, isConsent, open, startOffline, watchLinks } from './platform'
+import { feedback, closeConsent, isConsent, open, startOffline, watchLinks } from './platform'
 import type { AppLink } from './links'
 import type { Update } from './updates'
 import Connections, { OpenOnPhone } from './Connections'
@@ -13,6 +13,7 @@ import Live, { type LivePage } from './Live'
 import { SetEditor, type SetTarget } from './live/SetEditor'
 import { running, toggleTimer, type SetEntry } from './live/model'
 import { workoutGuard } from './live/reconcile'
+import { completionCue, restAgain, type Cue } from './live/feedback'
 import { meditationBells } from './live/bell'
 import { useNavigation } from './navigation'
 import { byId } from '../../shared/exercises'
@@ -197,12 +198,18 @@ function Tracker({ store, update, linkToOpen, consumeLink }: {
         show(active, 'live')
         if (running(active.session)) saveSession(toggleTimer(active.session))
         setScreen({ kind: 'live', page: 'finish', activityId: active.activity.id, sessionId: active.session.id })
-      } else if (active) show(active, 'live')
+      } else if (active) {
+        if (linkToOpen.restDeadline) {
+          const next = restAgain(active.activity, active.session, linkToOpen.restDeadline, Date.now())
+          if (next) saveSession(next)
+        }
+        show(active, 'live')
+      }
     }
   }, [linkToOpen, nav, all, tab, screen, exercise, consumeLink])
-  const [bells] = useState(meditationBells)
-  useLayoutEffect(() => bells.sync(all), [bells, all])
-  useLayoutEffect(() => () => bells.sync([]), [bells])
+  const [bells] = useState(() => feedback ? undefined : meditationBells())
+  useLayoutEffect(() => bells?.sync(all), [bells, all])
+  useLayoutEffect(() => () => bells?.sync([]), [bells])
   const root = !screen && !isConsent() && !store.deleted
   const ongoing = root ? ongoingSessions(all) : []
   const onPlan = root && tab === 'Plan'
@@ -219,12 +226,13 @@ function Tracker({ store, update, linkToOpen, consumeLink }: {
     return unsubscribe
   }, [store])
 
-  async function save(next: FitnessRecord) {
+  async function save(next: FitnessRecord, cue?: Cue) {
     setRecord(next)
     pending.current++
     setSaving(true)
     try {
       await store.save(next, record, Platform.OS === 'ios' ? workoutGuard(record, next) : undefined)
+      if (cue) void feedback?.playCue(cue, false).catch(() => console.warn('Workout feedback unavailable.'))
     } catch {
       setError('Couldn’t save your last change. Check the record and try again.')
     } finally {
@@ -255,13 +263,13 @@ function Tracker({ store, update, linkToOpen, consumeLink }: {
     try { await store.deleteAccount(revoke) } finally { nav.lock(false) }
   }
   function show(entry: Entry, kind: 'live' | 'preview' = 'preview') {
-    if (kind === 'live' && entry.session) bells.open(entry.activity, entry.session)
+    if (kind === 'live' && entry.session) bells?.open(entry.activity, entry.session)
     const next = { kind, activityId: entry.activity.id, sessionId: entry.session?.id }
     if ((screen?.kind === 'preview' || screen?.kind === 'live') && kind === 'live') nav.replace({ tab, screen: next })
     else setScreen(next)
   }
-  function saveSession(session: Session) {
-    save({ ...record, sessions: upsert(record.sessions, session) })
+  function saveSession(session: Session, cue?: Cue) {
+    save({ ...record, sessions: upsert(record.sessions, session) }, cue)
   }
   const workout = screen?.kind === 'preview' || screen?.kind === 'live' ? screen : undefined
   const current = workout && all.find(entry => workout.sessionId
@@ -316,10 +324,14 @@ function Tracker({ store, update, linkToOpen, consumeLink }: {
           nav.finish(r => !r.screen || !('editing' in r.screen) || !r.screen.editing)
         }} />
       if (screen.kind === 'live' && session) return <><Live edit={edit} activity={activity} session={session} record={record}
-        save={next => {
-          if (next.status === 'completed') bells.complete(next.id)
-          else bells.open(activity, next)
-          saveSession(next)
+        save={(next, cue) => {
+          if (next.status === 'completed') {
+            bells?.complete(next.id)
+            saveSession(next, completionCue(activity, session, Date.now()))
+          } else {
+            bells?.open(activity, next)
+            saveSession(next, cue)
+          }
         }} discard={removeSession} onClose={screen.page || screen.cancel ? finish : close} page={screen.page} cancel={screen.cancel}
         open={page => setScreen({ ...screen, page })} confirm={() => setScreen({ ...screen, cancel: true })}
         back={close} log={() => nav.finish(r => !r.screen || r.screen.kind === 'live' && !r.screen.page)} />{editor}</>
