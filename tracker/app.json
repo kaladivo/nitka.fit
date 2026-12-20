@@ -9,6 +9,7 @@
     "icon": "./public/icon-512.png",
     "experiments": { "inlineModules": { "watchedDirectories": ["live-activity/app"] } },
     "ios": {
+      "entitlements": { "com.apple.developer.usernotifications.time-sensitive": true },
       "infoPlist": { "NSSupportsLiveActivities": true },
       "bundleIdentifier": "fit.nitka.tracker",
       "icon": "../assets/brand/split-app-icon.png",

@@ -1,4 +1,4 @@
-export type AppLink = { kind: 'exercise'; id: string } | { kind: 'approve'; request: string } | { kind: 'workout'; key?: string; finish?: boolean }
+export type AppLink = { kind: 'exercise'; id: string } | { kind: 'approve'; request: string } | { kind: 'workout'; key?: string; finish?: boolean; restDeadline?: number }
 
 export function appLink(url: string): AppLink | undefined {
   const approval = /^nitka:\/\/approve\/([A-Za-z0-9_-]{43})$/.exec(url)

@@ -1,6 +1,7 @@
 import { Alert, AppState, Platform } from 'react-native'
 import { NativeModule, requireNativeModule } from 'expo'
 import type { ProfileStore } from '../../../shared/types'
+import type { Feedback } from './feedback'
 import { activeWorkout, workoutCard } from './activity'
 import { commitPending, keepCopy, type PendingWorkout } from './reconcile'
 
@@ -10,8 +11,8 @@ declare class WorkoutModule extends NativeModule<{ onWorkout(): void }> {
   interrupt(revision: string, review: boolean): Promise<void>
 }
 
-const native = Platform.OS === 'ios' && parseInt(String(Platform.Version)) >= 18
-  ? requireNativeModule<WorkoutModule>('NitkaWorkout') : undefined
+export const native = Platform.OS === 'ios'
+  ? requireNativeModule<WorkoutModule & Feedback>('NitkaWorkout') : undefined
 
 const initialized = Promise.withResolvers<void>()
 let flush: (() => Promise<void>) | undefined
@@ -85,7 +86,7 @@ export async function watchActivity(store: ProfileStore | null) {
     return queue
   }
   flush = publish
-  const changes = profile.subscribe(() => { if (AppState.currentState === 'active') void publish() })
+  const changes = profile.subscribe(() => { if (AppState.currentState !== 'background') void publish() })
   const intent = bridge.addListener('onWorkout', () => { if (AppState.currentState === 'active') void publish() })
   const state = AppState.addEventListener('change', value => { if (value === 'active') void publish() })
   const logout = profile.onLogout(() => {

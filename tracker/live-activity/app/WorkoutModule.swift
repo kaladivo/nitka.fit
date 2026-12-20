@@ -53,10 +53,17 @@ final class WorkoutStore {
   }
 
   private func display(_ value: Journal?, notice: String? = nil) async {
+    await enqueue {
+      await Feedback.shared.schedule(key: value?.key, card: notice == nil ? value?.projection.card : nil)
+      if #available(iOS 18.0, *) { await self.render(value, notice: notice) }
+    }
+  }
+
+  private func enqueue(_ operation: @escaping @MainActor () async -> Void) async {
     let previous = updates
     let task = Task {
       await previous?.value
-      await render(value, notice: notice)
+      await operation()
     }
     updates = task
     await task.value
@@ -111,6 +118,10 @@ final class WorkoutStore {
     return nil
   }
 
+  func refreshFeedback() async {
+    await enqueue { await Feedback.shared.updateNotification() }
+  }
+
   func session(for key: String) throws -> String? {
     guard claiming == nil, let current = try read(), !current.pending, current.key == key else { return nil }
     return current.session
@@ -158,6 +169,17 @@ final class WorkoutModule: Module {
       NotificationCenter.default.addObserver(self, selector: #selector(self.changed), name: .workoutChanged, object: nil)
     }
     OnStopObserving { NotificationCenter.default.removeObserver(self) }
+    AsyncFunction("feedbackSettings") { () async -> [String: Bool] in
+      await Feedback.shared.settings()
+    }
+    AsyncFunction("setFeedback") { (name: String, enabled: Bool) async throws -> [String: Bool] in
+      try await Feedback.shared.set(name, enabled: enabled)
+      if name != "haptics" { await WorkoutStore.shared.refreshFeedback() }
+      return await Feedback.shared.settings()
+    }
+    AsyncFunction("playCue") { (cue: String, preview: Bool) async in
+      await Feedback.shared.play(cue, preview: preview)
+    }
     AsyncFunction("exchange") { (account: String?, session: String?, input: String?, ack: String?) async throws -> String? in
       try await WorkoutStore.shared.exchange(account: account, session: session, input: input, ack: ack)
     }

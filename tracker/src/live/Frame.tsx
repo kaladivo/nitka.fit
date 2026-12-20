@@ -8,7 +8,7 @@ export interface Controls {
   activity: Activity
   session: LiveSession
   record: FitnessRecord
-  save: (session: Session) => void
+  save: (session: Session, cue?: 'set') => void
   edit: (item: SetEntry) => void
   onClose: () => void
   elapsed: number

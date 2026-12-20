@@ -6,7 +6,7 @@ import { isStrength, running, type LiveSession } from './model'
 export const isMeditation = (activity: Activity) => /^meditat(ion|e)$/i.test(activity.activity)
 
 // Slightly detuned pairs give the bell a slow shimmer as the higher tones fade.
-const partials = [
+export const partials = [
   [392, 0.21, 4.8], [392.65, 0.12, 4.4], [1046, 0.075, 2.8],
   [1048, 0.045, 2.5], [1962, 0.03, 1.4], [3128, 0.012, 0.6],
 ]
