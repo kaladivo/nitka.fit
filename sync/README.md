@@ -1,6 +1,6 @@
 # Nitka sync
 
-Run `bun install --frozen-lockfile`, `bun run typecheck`, `bun run test` and
+Run `bun install` at the repository root, then `bun run typecheck`, `bun run test` and
 `bun run build` in this directory. The tracker serves the contents of
 `dist/` at `/sync/` and includes the workers and SQLite WASM in its offline cache.
 

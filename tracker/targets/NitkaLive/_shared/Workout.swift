@@ -46,19 +46,4 @@ struct WorkoutControl: LiveActivityIntent {
     self.action = action
     self.revision = revision
   }
-
-  func perform() async throws -> some IntentResult {
-    #if !WIDGET
-    do {
-      try await WorkoutStore.shared.perform(action, revision: revision)
-    } catch {
-      throw WorkoutError()
-    }
-    #endif
-    return .result()
-  }
-}
-
-private struct WorkoutError: LocalizedError {
-  var errorDescription: String? { "Open Nitka to retry the workout change." }
 }

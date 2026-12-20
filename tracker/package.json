@@ -4,13 +4,16 @@
   "private": true,
   "main": "index.ts",
   "scripts": {
-    "ios": "bun run scripts/assets.ts --native && expo run:ios",
+    "postinstall": "bun run scripts/assets.ts --native",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
     "start": "bun run scripts/assets.ts && expo start --web",
     "build": "bun run scripts/assets.ts && expo export -p web && bun run scripts/offline.ts",
     "typecheck": "tsc --noEmit",
     "test": "bun test"
   },
   "dependencies": {
+    "@bacons/apple-targets": "^5.0.0",
     "@evolu/common": "8.30.0",
     "@evolu/react": "^11.4.0",
     "@evolu/react-native": "16.4.1",
@@ -22,6 +25,8 @@
     "@fontsource-variable/inter": "^5.3.2",
     "@fontsource/barlow-condensed": "^5.3.1",
     "@fontsource/dm-mono": "^5.3.1",
+    "@nitka/shared": "workspace:*",
+    "@nitka/sync": "workspace:*",
     "@react-native-community/datetimepicker": "9.2.1",
     "expo": "^58.1.4",
     "expo-clipboard": "~58.0.4",

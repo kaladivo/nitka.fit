@@ -12,6 +12,7 @@ writeFileSync('src/notices.json', JSON.stringify({ terms, privacy, revision }))
 copyFileSync('node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/Feather.ttf', 'src/Feather.ttf')
 if (process.argv.includes('--native')) process.exit(0)
 
+execFileSync('bun', ['run', 'build'], { cwd: '../sync', stdio: 'inherit' })
 execFileSync('python3', ['../skill/build.py'], { stdio: 'inherit' })
 copyFileSync('../skill/dist/nitka-plugin.zip', 'public/nitka-plugin.zip')
 rmSync('public/sync', { recursive: true, force: true })

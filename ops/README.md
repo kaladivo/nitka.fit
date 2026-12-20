@@ -2,13 +2,13 @@
 
 ## Deploy
 
-From the repository root, with the reviewed server and all three lockfiles committed to HEAD, run
+From the repository root, with the reviewed server and the root lockfile committed to HEAD, run
 
 ```sh
 ops/deploy.sh root@HOST
 ```
 
-Replace HOST with the droplet’s SSH address. The script sends only committed files in `mcp/`, `sync/`, `shared/` and `protocol/v1/schemas/`. It installs production dependencies in a fresh release with frozen lockfiles and lifecycle scripts disabled.
+Replace HOST with the droplet’s SSH address. The script sends the committed root `package.json` and `bun.lock` along with `mcp/`, `sync/`, `shared/` and `protocol/v1/schemas/`. It installs the MCP workspace’s production dependencies in a fresh release with the lockfile frozen and lifecycle scripts disabled.
 
 The service switches to the new release and restarts. A failed local `/health` check restores the previous release, or stops the service on first deployment. The final public HTTPS check reports proxy or DNS failures separately. A rollback changes code only. The private state directory `/var/lib/nitka-mcp` persists across releases.
 

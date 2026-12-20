@@ -1,7 +1,24 @@
 import ActivityKit
+import AppIntents
 internal import ExpoModulesCore
 import JavaScriptCore
 import UIKit
+
+@available(iOS 17.0, *)
+extension WorkoutControl {
+  func perform() async throws -> some IntentResult {
+    do {
+      try await WorkoutStore.shared.perform(action, revision: revision)
+    } catch {
+      throw WorkoutError()
+    }
+    return .result()
+  }
+}
+
+private struct WorkoutError: LocalizedError {
+  var errorDescription: String? { "Open Nitka to retry the workout change." }
+}
 
 private struct Projection: Codable {
   let current: String

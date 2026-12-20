@@ -6,7 +6,7 @@ revision=$(git rev-parse --verify HEAD)
 git cat-file -e "$revision:mcp/server.ts"
 echo "Deploying $revision to $host"
 
-git archive --format=tar.gz "$revision" -- mcp/ sync/ shared/ protocol/v1/schemas/ |
+git archive --format=tar.gz "$revision" -- package.json bun.lock mcp/ sync/ shared/ protocol/v1/schemas/ |
   ssh "$host" '
     set -eu
     cd /opt/nitka
@@ -16,9 +16,7 @@ git archive --format=tar.gz "$revision" -- mcp/ sync/ shared/ protocol/v1/schema
     release=$(mktemp -d releases/build.XXXXXXXX)
     trap "rm -rf -- $release" EXIT
     tar -xzf - -C "$release"
-    for package in shared sync mcp; do
-      (cd "$release/$package" && bun install --frozen-lockfile --production --ignore-scripts)
-    done
+    (cd "$release" && bun install --filter @nitka/mcp --frozen-lockfile --production --ignore-scripts)
     chmod 755 "$release"
 
     activate() {
