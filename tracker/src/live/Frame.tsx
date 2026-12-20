@@ -8,7 +8,7 @@ export interface Controls {
   activity: Activity
   session: LiveSession
   record: FitnessRecord
-  save: (session: Session, cue?: 'set') => void
+  save: (session: Session, cue?: 'set' | 'pause') => void
   edit: (item: SetEntry) => void
   onClose: () => void
   elapsed: number
@@ -49,7 +49,7 @@ export function Frame({ controls, children, action, sidebar, timer = false }: {
   const active = running(session)
   const { width, height } = useWindowDimensions()
   const compact = height <= 700 && (desktop ? !timer : !!action)
-  const toggle = () => save(toggleTimer(session))
+  const toggle = () => save(toggleTimer(session), active ? 'pause' : undefined)
   const button = active && action ? action : <Action title={active ? 'Pause' : 'Resume'} icon={active ? 'pause' : 'play'} onPress={toggle} />
   return <View style={[{ flex: 1, paddingHorizontal: 22, paddingVertical: compact ? 12 : 20 },
     desktop && { width: '100%', maxWidth: 1160, alignSelf: 'center', paddingHorizontal: 40 }]}>

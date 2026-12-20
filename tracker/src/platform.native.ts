@@ -1,6 +1,6 @@
 import {
   addNotificationResponseReceivedListener, clearLastNotificationResponse, getLastNotificationResponse,
-  setNotificationCategoryAsync, type NotificationResponse,
+  type NotificationResponse,
 } from 'expo-notifications'
 import { AppState, Linking } from 'react-native'
 import { createEvoluDeps, createRun, loadDeviceSecret } from '@evolu/react-native'
@@ -8,6 +8,7 @@ import { setStringAsync } from 'expo-clipboard'
 import type { ProfileRequest } from '../../shared/types'
 import { appName, open as openStore } from '../../sync/profile'
 import { appLink, type AppLink } from './links'
+import { resolveReminder } from './live/bridge.native'
 import { watchWorkout, workoutDestination } from './workout.native'
 
 export { native as feedback } from './live/bridge.native'
@@ -43,18 +44,24 @@ export function watchLinks(receive: (link: AppLink) => void) {
       }).catch(() => console.warn('Could not open the workout.'))
     } else if (link) receive(link)
   }
+  let lastToken: string | undefined
   function notification(response: NotificationResponse) {
     const { identifier, content } = response.notification.request
-    const { workout, deadline } = content.data ?? {}
+    const { workout, deadline, token } = content.data ?? {}
+    if (identifier === 'nitka.reminder.' + token && typeof token === 'string') {
+      clearLastNotificationResponse()
+      if (token === lastToken) return
+      lastToken = token
+      void resolveReminder(token).then(result => {
+        if (result && lastToken === token) handle({ kind: 'reminder', action: response.actionIdentifier, ...result })
+      }).catch(() => console.warn('Could not open the reminder.'))
+      return
+    }
     if (identifier !== 'nitka.timer' || typeof workout !== 'string') return
     clearLastNotificationResponse()
     const extend = response.actionIdentifier === 'nitka.again' && typeof deadline === 'number'
     handle({ kind: 'workout', key: workout, restDeadline: extend ? deadline : undefined })
   }
-  void setNotificationCategoryAsync('nitka.rest', [{
-    identifier: 'nitka.again', buttonTitle: 'Rest 15 s more',
-    options: { opensAppToForeground: true, isAuthenticationRequired: true },
-  }]).catch(() => console.warn('Unable to register the rest action.'))
   const responses = addNotificationResponseReceivedListener(notification)
   const last = getLastNotificationResponse()
   if (last) notification(last)

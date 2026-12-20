@@ -59,7 +59,7 @@ final class WorkoutStore {
     }
   }
 
-  private func enqueue(_ operation: @escaping @MainActor () async -> Void) async {
+  func enqueue(_ operation: @escaping @MainActor () async -> Void) async {
     let previous = updates
     let task = Task {
       await previous?.value
@@ -148,6 +148,9 @@ final class WorkoutStore {
       let value = Journal(account: previous.account, session: previous.session, key: previous.key,
                           revision: UUID().uuidString, base: previous.base, projection: projection)
       try save(value)
+      if action == "pause" || action == "resume" {
+        await Reminders.shared.pause(value.account, id: value.session, paused: projection.card.paused)
+      }
       await display(value)
       NotificationCenter.default.post(name: .workoutChanged, object: nil)
     } catch {
@@ -166,9 +169,27 @@ final class WorkoutModule: Module {
     Name("NitkaWorkout")
     Events("onWorkout")
     OnStartObserving {
+      NotificationCenter.default.addObserver(self, selector: #selector(self.changed), name: UIApplication.significantTimeChangeNotification, object: nil)
+      NotificationCenter.default.addObserver(self, selector: #selector(self.changed), name: .NSSystemTimeZoneDidChange, object: nil)
       NotificationCenter.default.addObserver(self, selector: #selector(self.changed), name: .workoutChanged, object: nil)
     }
     OnStopObserving { NotificationCenter.default.removeObserver(self) }
+    AsyncFunction("syncReminders") { (account: String?, snapshot: String) async throws in
+      try await Reminders.shared.sync(account, snapshot)
+    }
+    AsyncFunction("pausedWorkout") { (account: String, session: String) async in
+      await Reminders.shared.pause(account, id: session, paused: true)
+    }
+    AsyncFunction("reminderTarget") { (account: String, token: String) async -> [String: String]? in
+      await Reminders.shared.target(account, token: token)
+    }
+    AsyncFunction("reminderSettings") { () async -> [String: Any] in
+      await Reminders.shared.settings()
+    }
+    AsyncFunction("setReminders") { (name: String, value: Int) async throws -> [String: Any] in
+      try await Reminders.shared.set(name, value: value)
+      return await Reminders.shared.settings()
+    }
     AsyncFunction("feedbackSettings") { () async -> [String: Bool] in
       await Feedback.shared.settings()
     }
