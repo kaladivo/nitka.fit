@@ -142,7 +142,7 @@ final class Feedback: NSObject, AVAudioPlayerDelegate {
       bell.player.stop()
       release(bell.player)
     }
-    guard let deadline, deadline.end > Date.now else { return }
+    guard let deadline, deadline.end > Date.now, !interrupted || deadline.cue == "rest" else { return }
     // Schedule on the audio clock so locking the phone doesn't suspend the bell.
     if deadline.cue == "bell", enabled("bell"), let sound = sound("bell") {
       if sound.play(atTime: sound.deviceCurrentTime + max(0, deadline.end.timeIntervalSinceNow)) {
@@ -173,6 +173,7 @@ final class Feedback: NSObject, AVAudioPlayerDelegate {
     content.userInfo = ["workout": key, "deadline": Int((end.timeIntervalSince1970 * 1000).rounded())]
     if enabled(cue), settings.soundSetting == .enabled, rest || bell?.end != end {
       content.sound = UNNotificationSound(named: UNNotificationSoundName(cue + ".wav"))
+      if !rest && interrupted { content.categoryIdentifier = "nitka.interruptedBell" }
     }
     if rest {
       content.categoryIdentifier = "nitka.rest"
