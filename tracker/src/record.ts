@@ -1,5 +1,6 @@
 import { monday, shift } from '../../shared/dates'
-import { running } from './live/model'
+import { isMeditation } from './live/bell'
+import { isStrength, running } from './live/model'
 import type { Activity, FitnessRecord, LoggedSet, Plan, Session } from '../../shared/types'
 
 const pad = (n: number) => String(Math.abs(n)).padStart(2, '0')
@@ -72,7 +73,17 @@ export function setText(set: LoggedSet) {
   ].filter(Boolean).join(' · ')
 }
 
-export type Entry = { activity: Activity; session?: Session; date: string }
+type Meditation = { seconds: number; target: number; latest: Session }
+export type Entry = { activity: Activity; session?: Session; date: string; meditation?: Meditation }
+
+export function meditationProgress({ seconds, target }: Meditation) {
+  return duration(seconds) + ' done · ' + (seconds < target ? duration(target - seconds) + ' left' : 'Goal reached')
+}
+
+export function planEntries(items: Entry[]) {
+  return items.filter(({ meditation, session }) => !meditation || meditation.latest === session)
+}
+
 export type OngoingEntry = Entry & { session: Session }
 export function ongoingSessions(items: Entry[]) {
   return items.filter((item): item is OngoingEntry => item.session?.status === 'in_progress')
@@ -93,9 +104,19 @@ export function entries(record: FitnessRecord): Entry[] {
   for (const activity of activities) {
     const group = linked.get(activity.id)
     if (!group) result.push({ activity, date: activity.date })
+    const days = new Map<string, Meditation>()
     for (const session of group ?? []) {
       const date = session.status === 'skipped' ? activity.date : session.startedAt?.slice(0, 10) ?? activity.date
-      result.push({ activity, session, date })
+      const entry: Entry = { activity, session, date }
+      if (activity.targetMinutes && isMeditation(activity) && !isStrength(activity, session) && session.status !== 'skipped') {
+        const progress = days.get(date) ?? { seconds: 0, target: Math.round(activity.targetMinutes * 60), latest: session }
+        if (session.status === 'completed') progress.seconds += session.durationSeconds ?? 0
+        if (session.status === 'in_progress' || progress.latest.status !== 'in_progress' &&
+            Date.parse(session.startedAt!) > Date.parse(progress.latest.startedAt!)) progress.latest = session
+        days.set(date, progress)
+        entry.meditation = progress
+      }
+      result.push(entry)
     }
     linked.delete(activity.id)
   }

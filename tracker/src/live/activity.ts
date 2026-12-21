@@ -7,14 +7,14 @@ import {
   steps, suggestedSet, toggleTimer, update, type LiveSession,
 } from './model'
 
-export type Workout = { activity: Activity; session: LiveSession; history: Record<string, LoggedSet[]> }
+export type Workout = { meditated?: number; activity: Activity; session: LiveSession; history: Record<string, LoggedSet[]> }
 
 export function activeWorkout(record: FitnessRecord): Workout | undefined {
   const active = ongoingSessions(entries(record))[0]
   if (!active) return
   const { activity, session } = active
   const history = Object.fromEntries(steps(activity, session).map(step => [step.slot, previousSets(record.sessions, step)]))
-  return { activity, session, history }
+  return { activity, session, history, meditated: active.meditation?.seconds }
 }
 
 function target({ activity, session, history }: Workout) {
@@ -40,7 +40,7 @@ export function workoutCard(workout: Workout, now: number) {
   const { activity, session } = workout
   const { list, step, set } = target(workout)
   const paused = !running(session)
-  const elapsed = elapsedMs(session, now)
+  const elapsed = elapsedMs(session, now) + (workout.meditated ?? 0) * 1000
   const strength = isStrength(activity, session)
   const quiet = !strength && isMeditation(activity)
   const pair = step?.superset && list.filter(item => item.superset === step.superset)

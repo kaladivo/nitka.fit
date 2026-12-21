@@ -16,6 +16,7 @@
       },
       "infoPlist": {
         "NSSupportsLiveActivities": true,
+        "UIBackgroundModes": ["audio"],
         "NSHealthUpdateUsageDescription": "Save workouts, walking and running distance, and meditation time when you complete a session in Nitka."
       },
       "bundleIdentifier": "fit.nitka.tracker",

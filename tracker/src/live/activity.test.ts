@@ -93,6 +93,20 @@ test('run and meditation share pause and resume without inventing readings or co
   }
 })
 
+test('a second meditation rings at the combined target but saves only this sitting, including overtime', () => {
+  const meditation = { ...activity, activity: 'meditation', exercises: [], targetMinutes: 20 }
+  const live = { ...session, activity: 'meditation' }
+  const morning = { ...live, id: 'morning', status: 'completed' as const, durationSeconds: 600 }
+  const current = activeWorkout({ ...record, plans: schedule([], meditation), sessions: [
+    { ...morning, id: 'yesterday', startedAt: '2026-02-28T07:00:00Z' }, morning, live,
+  ] })!
+  const card = workoutCard(current, now)
+  expect(card.clock + card.duration! * 1000).toBe(now + 600000)
+  const paused = applyControl(current, 'pause', 'p', now + 660000)!
+  expect(paused.durationSeconds).toBe(660)
+  expect(workoutCard({ ...current, session: paused }, now + 720000).clock).toBe(1260000)
+})
+
 test('the isolated JSCore entry point loads without React or browser globals', async () => {
   const { runInNewContext } = await import('node:vm')
   const bundle = await Bun.build({ entrypoints: [import.meta.dir + '/../../live-activity/actions.ts'], format: 'iife', minify: true })

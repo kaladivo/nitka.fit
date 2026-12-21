@@ -41,14 +41,13 @@ test('paused and discarded sessions release audio without ringing', () => {
   expect(events).toEqual(['prepare', 'close', 'prepare', 'close'])
 })
 
-test('untimed and early finishes ring only on confirmation', () => {
-  for (const targetMinutes of [undefined, 5]) {
-    const { bells, events } = fixture()
-    bells.open({ ...activity, targetMinutes }, paused)
-    expect(events).toEqual([])
-    bells.complete(session.id)
-    expect(events).toEqual(['prepare', 'ring'])
-  }
+test('a later sitting rings once when the combined practice reaches the goal', () => {
+  const { bells, events } = fixture()
+  bells.open(activity, session, 240)
+  const next = { ...session, durationSeconds: 60 }
+  bells.sync([{ ...entry(next), meditation: { seconds: 240, target: 300, latest: next } }])
+  bells.open(activity, next, 240)
+  expect(events).toEqual(['prepare', 'ring'])
 })
 
 test('synced sessions in other tabs, past timers and other activities stay silent', () => {
@@ -73,7 +72,7 @@ test('an audio error cannot stop completion', () => {
     ring() { throw new Error('Audio interrupted') },
     close() { closed = true },
   }))
-  bells.open(activity, paused)
+  bells.open({ ...activity, targetMinutes: undefined }, paused)
   bells.complete(session.id)
   expect(closed).toBe(true)
 })

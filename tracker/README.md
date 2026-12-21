@@ -61,7 +61,9 @@ On iOS 18 or later, start a workout in Nitka. Use the Lock Screen or hold the Dy
 
 - **Strength** — Log saves the values on the button immediately after authentication. Undo removes the last quick set. Supersets rotate after each set and rest between rounds. Pause freezes rest. Tap the card to edit values, swap exercises or add sets in Nitka.
 - **Run** — The clock continues in the background. Distance shows the last saved reading. The iPhone app does not collect background GPS.
-- **Meditation** — At the goal, the countdown changes to elapsed time. The meditation bell follows your feedback settings. Finish opens the paused session for review. Only **Complete session** saves it as completed.
+- **Meditation** — Tap **Stop meditation**, review the time and tap **Save meditation**. Plan shows the time you saved and how much is left. Open it again today and tap **Continue meditation**. The bell rings once when you reach the planned total. The timer keeps counting until you stop. Record keeps each sitting separately.
+
+<img src="docs/meditation/partial.png" width="180" alt="Plan showing 10 minutes done and 10 left"> <img src="docs/meditation/continue.png" width="180" alt="Continue meditation after saving the first sitting"> <img src="docs/meditation/overtime.png" width="180" alt="Timer running beyond the 20-minute goal"> <img src="docs/meditation/saved.png" width="180" alt="Plan with the combined 22 minutes and 3 seconds saved">
 
 ### Workout reminders
 
@@ -76,9 +78,9 @@ Nitka schedules the next 14 days locally and refreshes the schedule when you ope
 
 ### Workout feedback
 
-Open **Settings → Workout feedback** to preview or turn off in-app haptics, the rest tone and the meditation bell independently. These preferences stay on this iPhone. Sounds in Nitka mix with music and respect Silent mode. Logging a set and saving a workout give haptic feedback after the local save succeeds.
+Open **Settings → Workout feedback** to preview or turn off in-app haptics, the rest tone and the meditation bell independently. These preferences stay on this iPhone. The meditation bell uses media volume and plays in Silent mode. Rest tones respect Silent mode. Both mix with music. Logging a set and saving a workout give haptic feedback after the local save succeeds.
 
-Turn on **Timer alerts** to request notifications for the workout on the live card, even when Live Activities are disabled. The alert uses the current rest or meditation deadline. Pause suspends it, Resume schedules the remaining time, and Skip cancels it. After rest ends, expand the notification and choose **Rest 15 s more** to reopen Nitka and start another rest. Meditation rings once at the target, or when you confirm an early or untimed finish.
+Turn on **Timer alerts** to request notifications for the workout on the live card, even when Live Activities are disabled. The alert uses the current rest or meditation deadline. Pause suspends it, Resume schedules the remaining time, and Skip cancels it. After rest ends, expand the notification and choose **Rest 15 s more** to reopen Nitka and start another rest. The bell plays independently of timer alerts while Nitka is running, including with the screen locked. An untimed meditation rings when you save it.
 
 **Time Sensitive rest alerts** is off by default. Turn it on to let rest alerts through a Focus that allows Time Sensitive notifications. Meditation always uses ordinary alerts. iOS controls delivery, sound and vibration, including routing to a paired Apple Watch. If permission is denied, use **Open iOS Settings** and then enable Timer alerts in Nitka.
 

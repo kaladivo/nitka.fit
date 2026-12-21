@@ -31,7 +31,8 @@ test('retries update one session and preserve the original time in local calenda
   }]
   const completed = { ...record.sessions[0], status: 'completed' as const, durationSeconds: 100 }
   record.sessions = upsert(upsert(record.sessions, completed), completed)
-  expect(entries(record)).toEqual([{ activity: item, date: item.date, session: completed }])
+  expect(entries(record)).toEqual([{ activity: item, date: item.date, session: completed,
+    meditation: { seconds: 100, target: 1200, latest: completed } }])
   const local = new Date(2026, 9, 25, 0, 1, 0)
   expect(timestamp(local)).toStartWith('2026-10-25T00:01:00')
   expect(Date.parse(timestamp(local))).toBe(local.getTime())
