@@ -3,7 +3,7 @@ import UIKit
 import UserNotifications
 
 @MainActor
-final class Feedback: NSObject {
+final class Feedback: NSObject, AVAudioPlayerDelegate {
   static let shared = Feedback()
   private let center = UNUserNotificationCenter.current()
   private let defaults = UserDefaults.standard
@@ -12,19 +12,51 @@ final class Feedback: NSObject {
   private var timer: Timer?
   private var player: AVAudioPlayer?
   private var bell: (end: Date, player: AVAudioPlayer)?
+  private var interrupted = false
 
   private override init() {
     super.init()
     defaults.register(defaults: ["feedback.haptics": true, "feedback.rest": true, "feedback.bell": true])
     let notifications = NotificationCenter.default
     notifications.addObserver(self, selector: #selector(suspend), name: UIApplication.didEnterBackgroundNotification, object: nil)
-    notifications.addObserver(self, selector: #selector(armTimer), name: UIApplication.didBecomeActiveNotification, object: nil)
+    for event in [UIApplication.didBecomeActiveNotification, AVAudioSession.interruptionNotification,
+                  AVAudioSession.mediaServicesWereResetNotification] {
+      notifications.addObserver(self, selector: #selector(audioChanged), name: event, object: nil)
+    }
+  }
+
+  @objc private func audioChanged(_ event: Notification) {
+    interrupted = event.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.began.rawValue
+    if interrupted || event.name == AVAudioSession.mediaServicesWereResetNotification {
+      player?.stop()
+      player = nil
+      bell?.player.stop()
+      bell = nil
+    }
+    guard let deadline, deadline.end > Date.now else { return }
+    // Keep the notification sound in sync if playback is interrupted or can't resume.
+    Task { await WorkoutStore.shared.refreshFeedback() }
   }
 
   @objc private func suspend() {
     timer?.invalidate()
     timer = nil
-    player?.stop()
+    if let player {
+      player.stop()
+      release(player)
+    }
+  }
+
+  func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+    release(player)
+  }
+
+  private func release(_ sound: AVAudioPlayer) {
+    if player === sound { player = nil }
+    if bell?.player === sound { bell = nil }
+    if player == nil && bell == nil {
+      try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
   }
 
   private func enabled(_ name: String) -> Bool {
@@ -66,15 +98,18 @@ final class Feedback: NSObject {
       default: break
       }
     }
-    guard enabled(cue) || preview else { return }
-    player = sound(cue)
-    player?.play()
+    guard enabled(cue) || preview, let sound = sound(cue) else { return }
+    player?.stop()
+    player = sound
+    if !sound.play() { release(sound) }
   }
 
   private func sound(_ cue: String) -> AVAudioPlayer? {
-    guard cue == "rest" || cue == "bell",
+    guard !interrupted, cue == "rest" || cue == "bell",
           let url = Bundle.main.url(forResource: cue, withExtension: "wav") else { return nil }
     do {
+      let sound = try AVAudioPlayer(contentsOf: url)
+      sound.delegate = self
       let audio = AVAudioSession.sharedInstance()
       if cue == "bell" {
         try audio.setCategory(.playback, mode: .default, options: .mixWithOthers)
@@ -82,7 +117,7 @@ final class Feedback: NSObject {
         try audio.setCategory(.ambient, mode: .default)
       }
       try audio.setActive(true)
-      return try AVAudioPlayer(contentsOf: url)
+      return sound
     } catch {
       NSLog("Nitka could not play the workout cue")
       return nil
@@ -99,19 +134,22 @@ final class Feedback: NSObject {
   }
 
   // On unlock the JS bridge may still be reconciling changes from the Live Activity.
-  @objc private func armTimer() {
+  private func armTimer() {
     timer?.invalidate()
     timer = nil
     if let bell, bell.end > Date.now {
+      if bell.end == deadline?.end, deadline?.cue == "bell", enabled("bell"), bell.player.isPlaying { return }
       bell.player.stop()
-      self.bell = nil
+      release(bell.player)
     }
     guard let deadline, deadline.end > Date.now else { return }
     // Schedule on the audio clock so locking the phone doesn't suspend the bell.
-    if deadline.cue == "bell", enabled("bell"), let sound = sound("bell"),
-       sound.play(atTime: sound.deviceCurrentTime + max(0, deadline.end.timeIntervalSinceNow)) {
-      bell = (deadline.end, sound)
-      return
+    if deadline.cue == "bell", enabled("bell"), let sound = sound("bell") {
+      if sound.play(atTime: sound.deviceCurrentTime + max(0, deadline.end.timeIntervalSinceNow)) {
+        bell = (deadline.end, sound)
+        return
+      }
+      release(sound)
     }
     guard UIApplication.shared.applicationState == .active else { return }
     let timer = Timer(fire: deadline.end, interval: 0, repeats: false) { [weak self] _ in
