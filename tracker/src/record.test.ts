@@ -5,7 +5,7 @@ import { emptyRecord, type Activity } from '../../shared/types'
 import { parseFiles, validateRecord } from '../../shared/validate'
 import { archive } from './export'
 import { workoutSnapshot } from './workoutSnapshot'
-import { actual, entries, ongoingSessions, schedule, timestamp, upsert } from './record'
+import { actual, entries, meditationProgress, ongoingSessions, planEntries, schedule, timestamp, upsert } from './record'
 
 const item: Activity = { id: 'a', activity: 'meditation', date: '2026-12-27', targetMinutes: 20 }
 
@@ -36,6 +36,27 @@ test('retries update one session and preserve the original time in local calenda
   const local = new Date(2026, 9, 25, 0, 1, 0)
   expect(timestamp(local)).toStartWith('2026-10-25T00:01:00')
   expect(Date.parse(timestamp(local))).toBe(local.getTime())
+})
+
+test('Plan groups meditation by day and opens the live sitting while Record keeps each sitting', () => {
+  const morning = {
+    version: 1, id: 'am', activity: item.activity, plannedActivityId: item.id,
+    startedAt: '2026-12-27T08:00:00Z', status: 'completed', durationSeconds: 600,
+  } as const
+  const evening = { ...morning, id: 'pm', startedAt: '2026-12-27T18:00:00Z', durationSeconds: 723 }
+  const yesterday = { ...morning, id: 'prior', startedAt: '2026-12-26T08:00:00Z' }
+  const record = { ...emptyRecord(), plans: schedule([], item), sessions: [evening, morning, yesterday] }
+  const history = entries(record)
+  expect(history).toHaveLength(3)
+  const plan = planEntries(history)
+  expect(plan.map(entry => entry.session?.id)).toEqual(['pm', 'prior'])
+  expect(plan.map(entry => meditationProgress(entry.meditation!))).toEqual([
+    '22 min 3 s done · Goal reached', '10 min done · 10 min left',
+  ])
+  const live = { ...morning, id: 'live', status: 'in_progress' as const }
+  const [active] = planEntries(entries({ ...record, sessions: [live, evening] }))
+  expect(active.session).toBe(live)
+  expect(active.meditation?.seconds).toBe(723)
 })
 
 test('app ZIP imports in the protocol viewer with a skip and an international note ID', () => {
