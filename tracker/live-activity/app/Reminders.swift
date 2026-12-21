@@ -40,7 +40,7 @@ final class Reminders: NSObject, UNUserNotificationCenterDelegate {
 
   nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                          withCompletionHandler completion: @escaping (UNNotificationPresentationOptions) -> Void) {
-    completion([])
+    completion(notification.request.content.categoryIdentifier == "nitka.interruptedBell" ? [.sound] : [])
   }
 
   nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
