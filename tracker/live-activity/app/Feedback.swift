@@ -173,7 +173,6 @@ final class Feedback: NSObject, AVAudioPlayerDelegate {
     content.userInfo = ["workout": key, "deadline": Int((end.timeIntervalSince1970 * 1000).rounded())]
     if enabled(cue), settings.soundSetting == .enabled, rest || bell?.end != end {
       content.sound = UNNotificationSound(named: UNNotificationSoundName(cue + ".wav"))
-      if !rest && interrupted { content.categoryIdentifier = "nitka.interruptedBell" }
     }
     if rest {
       content.categoryIdentifier = "nitka.rest"
@@ -183,10 +182,17 @@ final class Feedback: NSObject, AVAudioPlayerDelegate {
     }
     let interval = end.timeIntervalSinceNow
     guard interval > 0 else { return }
+    let bellFallback = !rest && content.sound != nil
+    if bellFallback {
+      content.categoryIdentifier = "nitka.bellFallback"
+      timer?.invalidate()
+      timer = nil
+    }
     let trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
     do {
       try await center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: trigger))
     } catch {
+      if bellFallback { armTimer() }
       NSLog("Nitka could not schedule the workout alert")
     }
   }
