@@ -125,7 +125,7 @@ function Review({ controls, finishing, distance, quiet, back, complete }: {
     {choice && <HealthChoice choice={choice} checked={checked} toggle={() => setChecked(!checked)}
       distanceOff={'entry' in choice && (choice.entry.activity === 'running' || choice.entry.activity === 'walking')
         && numeric(km) > 0 && !health?.access.distance} />}
-    <Action title={finishing ? 'Complete session' : 'Save readings'} icon="check" onPress={submit} />
+    <Action title={finishing ? quiet ? 'Save meditation' : 'Complete session' : 'Save readings'} icon="check" onPress={submit} />
     {finishing && <CancelSession controls={controls} />}
   </>
   return <Page title={finishing ? 'Finish session' : 'Edit readings'} desktopWidth={1080} label={nameOf(activity)} onBack={back}

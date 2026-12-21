@@ -62,11 +62,11 @@ export function meditationBells(prepare = prepareBell) {
     try { sound?.ring() } catch { sound?.close() }
   }
 
-  function schedule(alarm: Alarm, activity: Activity, session: LiveSession) {
+  function schedule(alarm: Alarm, activity: Activity, session: LiveSession, meditated: number) {
     clearTimeout(alarm.timer)
     const target = Math.round((activity.targetMinutes ?? 0) * 60) * 1000
     if (alarm.rung || !target) return stop(alarm)
-    const remaining = target - elapsedMs(session, Date.now())
+    const remaining = target - meditated * 1000 - elapsedMs(session, Date.now())
     if (remaining <= 0) {
       // Opening an already elapsed meditation shouldn't play a late bell.
       if (alarm.sound && running(session)) ring(alarm)
@@ -78,15 +78,15 @@ export function meditationBells(prepare = prepareBell) {
     }
     if (!running(session)) return stop(alarm)
     alarm.sound ??= prepare()
-    if (alarm.sound) alarm.timer = setTimeout(() => schedule(alarm, activity, session), Math.min(remaining, 2147483647))
+    if (alarm.sound) alarm.timer = setTimeout(() => schedule(alarm, activity, session, meditated), Math.min(remaining, 2147483647))
   }
 
   return {
-    open(activity: Activity, session: Session) {
+    open(activity: Activity, session: Session, meditated = 0) {
       if (!isMeditation(activity) || session.status !== 'in_progress' || isStrength(activity, session)) return
       const alarm = alarms.get(session.id) ?? { rung: false }
       alarms.set(session.id, alarm)
-      schedule(alarm, activity, session)
+      schedule(alarm, activity, session, meditated)
     },
     complete(id: string) {
       const alarm = alarms.get(id)
@@ -96,7 +96,7 @@ export function meditationBells(prepare = prepareBell) {
       for (const [id, alarm] of alarms) {
         const entry = entries.find(item => item.session?.id === id)
         if (entry?.session?.status === 'in_progress' && isMeditation(entry.activity)) {
-          schedule(alarm, entry.activity, entry.session)
+          schedule(alarm, entry.activity, entry.session, entry.meditation?.seconds ?? 0)
         } else {
           stop(alarm)
           alarms.delete(id)

@@ -300,18 +300,19 @@ function Tracker({ store, update, linkToOpen, consumeLink }: {
     try { await store.deleteAccount(revoke) } finally { nav.lock(false) }
   }
   function show(entry: Entry, kind: 'live' | 'preview' = 'preview') {
-    if (kind === 'live' && entry.session) bells?.open(entry.activity, entry.session)
+    if (kind === 'live' && entry.session) bells?.open(entry.activity, entry.session, entry.meditation?.seconds)
     const next = { kind, activityId: entry.activity.id, sessionId: entry.session?.id }
     if ((screen?.kind === 'preview' || screen?.kind === 'live') && kind === 'live') nav.replace({ tab, screen: next })
     else setScreen(next)
   }
   function start(entry: Entry, fromReminder = false) {
     const { activity, session } = entry
-    const active: Session = session ?? {
+    const existing = entry.meditation?.latest ?? session
+    const active: Session = existing?.status === 'in_progress' ? existing : {
       version: 1, id: id(), activity: activity.activity, plannedActivityId: activity.id,
       startedAt: timestamp(), status: 'in_progress',
     }
-    if (!session) save({ ...record, sessions: upsert(record.sessions, active) }, undefined,
+    if (active !== existing) save({ ...record, sessions: upsert(record.sessions, active) }, undefined,
       fromReminder ? unchangedPlan(record, activity) : undefined)
     select(active.startedAt!.slice(0, 10))
     show({ ...entry, session: active }, 'live')
@@ -381,10 +382,11 @@ function Tracker({ store, update, linkToOpen, consumeLink }: {
           saveSession(next)
           nav.finish(r => !r.screen || !('editing' in r.screen) || !r.screen.editing)
         }} />
-      if (screen.kind === 'live' && session) return <><Live edit={edit} activity={activity} session={session} record={record}
+      if (screen.kind === 'live' && session) return <><Live edit={edit} meditated={current.meditation?.seconds} activity={activity} session={session} record={record}
         complete={async (next, choice) => {
-          bells?.complete(next.id)
-          const saved = await saveSession(next, completionCue(activity, session, Date.now()))
+          const cue = completionCue(activity, session)
+          if (cue === 'bell') bells?.complete(next.id)
+          const saved = await saveSession(next, cue)
           if (!saved || !choice || !health) return
           await health.finish(next, choice)
           const result = health.receipts.get(next.id)
@@ -393,7 +395,7 @@ function Tracker({ store, update, linkToOpen, consumeLink }: {
           if (result?.status === 'skipped') setExportNotice('Saved in Nitka only. ' + result.reason)
         }}
         save={(next, cue) => {
-          bells?.open(activity, next)
+          bells?.open(activity, next, current.meditation?.seconds)
           saveSession(next, cue)
         }} discard={removeSession} onClose={screen.page || screen.cancel ? finish : close} page={screen.page} cancel={screen.cancel}
         open={page => setScreen({ ...screen, page })} confirm={() => setScreen({ ...screen, cancel: true })}

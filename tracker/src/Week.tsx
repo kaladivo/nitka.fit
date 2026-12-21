@@ -6,7 +6,7 @@ import { Health } from './AppleHealth'
 import Calendar from './Calendar'
 import { Scale } from './live/Frame'
 import { running } from './live/model'
-import { actual, dateText, type Entry, nameOf, statuses, target, ymd } from './record'
+import { actual, dateText, type Entry, meditationProgress, nameOf, planEntries, statuses, target, ymd } from './record'
 import { Action, colors, fonts, Icon, Mark, styles, Tap, useDesktop } from './ui'
 
 const shortDate = (date: string) => dateText(date, { day: 'numeric', month: 'short' })
@@ -14,24 +14,29 @@ const dayNumber = (date: string) => Number(date.slice(-2))
 
 function SessionLine({ item, onOpen, desktop }: { item: Entry; onOpen: () => void; desktop: boolean }) {
   const split = useWindowDimensions().width >= 1240
-  const { activity, session } = item
+  const { activity, session, meditation } = item
+  const partial = meditation && session?.status === 'completed' && meditation.seconds < meditation.target
+  const canContinue = partial && item.date === ymd()
   const status = session?.status
   const name = nameOf(activity)
   const live = session?.status === 'in_progress'
   const active = live && running(session)
-  const label = live ? (active ? 'Live' : 'Paused') : status ? statuses[status] : 'Planned'
+  const label = canContinue ? 'Continue' : partial ? 'Partial' : live ? (active ? 'Live' : 'Paused') : status ? statuses[status] : 'Planned'
   const { health } = useContext(Health)
   const retry = session && health?.receipts.get(session.id)?.status === 'pending' && !health.saving.has(session.id)
-  const stats = session ? actual(session) : target(activity)
+  const stats = meditation && session && !active
+    ? meditationProgress({ ...meditation, seconds: meditation.seconds + (live ? session.durationSeconds ?? 0 : 0) })
+    : session ? actual(session) : target(activity)
   const detail = retry ? 'Apple Health · Retry' : stats && (live || status === 'skipped') ? label + ' · ' + stats : stats || label
   return <Tap label={[name, label, dateText(item.date), stats, retry && 'Apple Health retry available'].filter(Boolean).join(', ')} onPress={onOpen}
     style={{ ...styles.row, minHeight: 47, gap: desktop ? 8 : 6, paddingVertical: 4,
       ...(desktop && { width: split ? '48.5%' : '100%', minWidth: 0, paddingHorizontal: 8, borderRadius: 6 }) }}>
     <View style={{ width: 20, height: 20, borderRadius: 10, alignSelf: 'flex-start', alignItems: 'center', justifyContent: 'center',
-      ...(status === 'completed' && { backgroundColor: colors.ink }),
+      ...(status === 'completed' && !partial && { backgroundColor: colors.ink }),
       ...(live && { backgroundColor: active ? colors.accent : colors.line }),
-      borderWidth: session ? 0 : 1, borderColor: colors.muted }}>
-      {status === 'completed' && <Icon name="check" size={14} color={colors.bg} />}
+      borderWidth: session && !partial ? 0 : 1, borderColor: colors.muted }}>
+      {status === 'completed' && !partial && <Icon name="check" size={14} color={colors.bg} />}
+      {canContinue && <Icon name="play" size={12} />}
       {live && <Icon name={active ? 'play' : 'pause'} size={12} />}
       {status === 'skipped' && <Icon name="minus" size={16} color={colors.muted} />}
     </View>
@@ -76,11 +81,12 @@ function AgendaDay({ date, items, open, add, desktop, selected }: {
   </View>
 }
 
-export default function Week({ record, entries, date, select, add, open, connect }: {
+export default function Week({ record, entries: items, date, select, add, open, connect }: {
   record: FitnessRecord; entries: Entry[]; date: string; select: (date: string) => void; add: (date: string) => void
   open: (item: Entry) => void; connect: () => void
 }) {
   const desktop = useDesktop()
+  const entries = planEntries(items)
   const [month, setMonth] = useState(false)
   const today = ymd()
   const start = monday(date)
@@ -90,7 +96,8 @@ export default function Week({ record, entries, date, select, add, open, connect
   const days = Array.from({ length: 7 }, (_, index) => shift(start, index))
   const current = start === monday(today)
   const scheduled = entries.filter(item => item.date >= start && item.date <= end)
-  const completed = scheduled.filter(item => item.session?.status === 'completed').length
+  const completed = scheduled.filter(({ meditation, session }) =>
+    meditation ? meditation.seconds >= meditation.target : session?.status === 'completed').length
   const arrows = <View style={{ ...styles.row, gap: 0, marginRight: desktop ? 0 : -6 }}>
     {[-1, 1].map(n => <Tap key={n} label={n < 0 ? 'Previous week' : 'Next week'}
       style={styles.touch} onPress={() => { select(shift(date, n * 7)); setMonth(false) }}>
