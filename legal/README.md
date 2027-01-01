@@ -2,6 +2,8 @@
 
 Internal notes, 20 December 2026. The [terms](terms.md) took effect on 17 December 2026. The [privacy policy](privacy.md) was updated on 20 December 2026 for optional Apple Health exports. The site and tracker share these sources. The release commit archives the accepted version. Keep these notes and reviewer credentials out of the website and plugin.
 
+Before releasing assistant alerts, confirm the proposed privacy policy date, review the Expo and Apple disclosures and check whether App Store privacy answers need updating. Review how to notify existing users of the encrypted edit history, which works independently of the push setting.
+
 ## Decisions
 
 - Q platby s.r.o. operates Nitka. The monitored support and privacy address is support@qplatby.cz. Keep support email for 12 months after resolution. Set up that mailbox rule and check how backups expire.

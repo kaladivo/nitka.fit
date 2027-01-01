@@ -34,6 +34,10 @@ Nitka keeps this account’s export preference, receipts and pending attempts on
 
 Disconnect in Settings → Connections to stop future requests. Logging out leaves access active. Earlier edits and results remain. Your provider handles chats and tool results under its own policies, such as those of [OpenAI](https://openai.com/policies/privacy-policy/) or [Anthropic](https://www.anthropic.com/legal/privacy).
 
+**Assistant plan changes.** Weekly plans sync with an encrypted history of recent assistant edits, including the connection identifier, edit time and previous activity details. This lets your iPhone show what changed. The history is readable with the fitness key or viewer key and stays out of portable exports.
+
+**Optional assistant alerts.** Turning on Assistant alerts sends an Expo push token and installation identifier to the connector. Expo and Apple process device identifiers, timing, a random edit reference and a generic message to deliver an alert. The message omits workout details and assistant names. Turn off alerts in Settings → Reminders to remove this registration. Alerts already sent can still arrive.
+
 **Hosting and support.** Vercel hosts the site and tracker. DigitalOcean hosts the connector in Frankfurt, Germany. Providers handle network and request details to deliver and secure Nitka. Our connector and proxy keep no request or error logs. We and our email provider receive your support messages. Leave out health details and secrets.
 
 ## Why we may use personal data
@@ -53,6 +57,8 @@ We use no analytics, crash reporting, advertising or tracking services. We make 
 **Account deletion.** Settings → Delete account disconnects known assistants, clears the current record and removes the account from this device. An encrypted deletion marker replaces your sign-up receipt. Choose Finish deletion on other devices. Remove exports, saved secrets and earlier chats separately.
 
 **Connections.** Approval requests and cookies last up to ten minutes. Single-use codes last up to two minutes. We keep the connection ID, encrypted fitness key and token verification data until disconnection. The connector keeps no permanent copy of the fitness record. Client registrations have no automatic expiry.
+
+**Alert registration.** The connector stores a push token and a hash of the installation identifier for each subscribed connection. Turning alerts off or logging out removes this iPhone’s registrations. Disconnecting an assistant removes its registrations. Registrations expire after 30 days without renewal and are cleaned up when the service starts or processes alerts.
 
 **Support and hosting.** We keep support emails for 12 months after resolution. Contact us about deletion of retained copies. We disclose information if required by law.
 

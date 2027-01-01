@@ -39,6 +39,12 @@ async function request<T>(path: string, data?: object, pairing?: Pairing): Promi
   if (path === 'consent' && response.status === 410) {
     throw new LinkingError('This request expired or was replaced. Start sign-in again and use the newest tab.')
   }
+  if (path === 'alerts' && [400, 403, 404].includes(response.status)) {
+    throw new LinkingError('Assistant alerts are unavailable. Check your connection and connector version.')
+  }
+  if (path === 'alerts' && response.status === 503 && (await response.json()).error === 'push_unavailable') {
+    throw new LinkingError('Assistant alerts aren’t configured on the connector yet.')
+  }
   if (!response.ok) throw new Error('Connection request failed')
   return response.json()
 }
@@ -81,6 +87,12 @@ export async function decide(store: ProfileStore, consent: Consent, allow: boole
 export async function checkStatus({ id, revokeKey }: Connection) {
   const result = await request<{ status: Status }>('status', { id, revokeKey })
   return result.status
+}
+
+export function registerAlerts(installation: string, token: string | null, links: Connection[]) {
+  return request<{ enabled: boolean; pending?: boolean }>('alerts', {
+    installation, token, connections: links.map(({ id, revokeKey }) => ({ id, revokeKey })),
+  })
 }
 
 export async function revoke({ id, revokeKey }: Connection) {

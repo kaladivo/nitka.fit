@@ -45,6 +45,8 @@ The service binds to `127.0.0.1`. A successful `GET /health` returns `{"ok":true
 
 ## Deployment
 
+For assistant plan alerts, see [Expo setup and verification](../tracker/docs/assistant-alerts/README.md). With no `NITKA_EXPO_ACCESS_TOKEN`, registration is unavailable and MCP still saves plan changes for review after sync.
+
 Follow the [host and release instructions](../ops/README.md). Run **one process** for all routes. Put `NITKA_DATA_DIR` on a private persistent volume outside the checkout. The default port is 8787. Roll back code independently from `connections.sqlite`. Restoring a stale database can restore revoked grants. If the current revocation state is lost, invalidate all grants and pair again.
 
 - Terminate HTTPS at the trusted reverse proxy on port 443. Preserve Host, Origin, Authorization, Cookie, Set-Cookie and the MCP headers. Replace untrusted forwarding headers with the observed peer address. Keep request logging, body capture, caching, core dumps and swap disabled.

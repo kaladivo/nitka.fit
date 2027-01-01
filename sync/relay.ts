@@ -8,6 +8,7 @@ import {
   type EncryptedCrdtMessage, type ProtocolMessage,
 } from '@evolu/common/local-first'
 import { readRecord, relays, type Row } from './rows.ts'
+import type { PlanEdit } from '../shared/planChanges.ts'
 
 export const deps = {
   randomBytes: createRandomBytes(),
@@ -86,5 +87,6 @@ export function replay(owner: ReadonlyOwner, logs: Map<string, EncryptedCrdtMess
     if (change.table !== 'fitness' || typeof change.values.payload !== 'string') continue
     rows.set(change.id, { id: id('NitkaRow').orThrow(change.id), payload: change.values.payload })
   }
-  return { clock, record: readRecord(rows.values()) }
+  const edits: PlanEdit[] = []
+  return { clock, record: readRecord(rows.values(), edits), edits }
 }

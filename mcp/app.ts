@@ -6,6 +6,7 @@ import { HTTPException } from 'hono/http-exception'
 import { emptyRecord, type FitnessRecord } from '../shared/types.ts'
 import type { withRecord } from '../sync/server.ts'
 import { oauth } from './oauth.ts'
+import { assistantPush } from './push.ts'
 import { registerTools } from './tools.ts'
 import { hash, issuer, resource, scope, type Vault } from './vault.ts'
 
@@ -30,7 +31,7 @@ async function respond(request: Request, parsedBody: unknown, record: FitnessRec
   }
 }
 
-export function createApp(vault: Vault, run: typeof withRecord) {
+export function createApp(vault: Vault, run: typeof withRecord, push = assistantPush(vault)) {
   const app = new Hono()
   app.onError((error, c) => {
     if (error instanceof HTTPException) return error.getResponse()
@@ -63,7 +64,7 @@ export function createApp(vault: Vault, run: typeof withRecord) {
   const owners = new Map<string, Promise<void>>()
   const active = new Map<string, Promise<void>>()
   let outstanding = 0
-  app.route('/', oauth(vault, async id => { await active.get(id) }))
+  app.route('/', oauth(vault, async id => { await active.get(id) }, push))
 
   app.all('/mcp', async c => {
     const origin = c.req.header('Origin')
@@ -101,7 +102,7 @@ export function createApp(vault: Vault, run: typeof withRecord) {
           const result = await respond(request, body, record)
           if (!vault.connection(id)) throw new Error('Revoked')
           return result
-        })
+        }, { actor: id, onChange: event => push.changed(id, event) })
         return vault.connection(id) ? response : challenge()
       } catch {
         return vault.connection(id) ? c.json({ error: 'sync_unavailable' }, 503) : challenge()

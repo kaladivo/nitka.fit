@@ -6,10 +6,11 @@ import {
 import type { EvoluAppAuth, EvoluDeps } from '@evolu/common/local-first'
 import type { Connection, ProfileRequest, ProfileStore } from '../shared/types.ts'
 import { membershipId, profileData, ProfileError, schema } from './profileData.ts'
+import type { AlertState, PlanEdit } from '../shared/planChanges.ts'
 import { confirmSync, logoutIfCurrent, onOwnerRemoved, whileCurrent } from './logout.ts'
 import { parseRecoverySecret, recoverySecret } from './recovery.ts'
 import { viewerKey } from './viewerKey.ts'
-import { changes, connectionRows, readRecord, recordRows, relays, type Row } from './rows.ts'
+import { changes, connectionRows, planWrites, readRecord, recordRows, relays, type Row } from './rows.ts'
 
 const device = { schema: { _account: { id: id('Account'), selected: Text } } }
 const selectionId = createIdFromString<'Account'>('current')
@@ -91,6 +92,11 @@ async function openStore(run: Run<EvoluDeps>, auth: EvoluAppAuth, secretToAdd?: 
     await Promise.all([data, privateData, membership].map(q => db.loadQuery(q, { cache: false })))
     refreshMembership()
     const snapshot = () => readRecord(db.getQueryRows(data))
+    function planEdits() {
+      const edits: PlanEdit[] = []
+      readRecord(db.getQueryRows(data), edits)
+      return edits
+    }
     const connections = (): Connection[] => db.getQueryRows(privateData)
       .flatMap(row => row.payload ? [JSON.parse(row.payload)] : [])
 
@@ -114,6 +120,11 @@ async function openStore(run: Run<EvoluDeps>, auth: EvoluAppAuth, secretToAdd?: 
       await commit('membership', master, [{ id: membershipId, payload }])
     }
 
+    const localAlerts = createQueryBuilder(schema)(q => q.selectFrom('_alerts').select('payload').where('id', '=', membershipId))
+    const [savedAlerts] = await db.loadQuery(localAlerts, { cache: false })
+    let alertState: AlertState = savedAlerts?.payload ? JSON.parse(savedAlerts.payload) : { since: Date.now(), read: [] }
+    if (!savedAlerts?.payload) await commit('_alerts', master, [{ id: membershipId, payload: JSON.stringify(alertState) }])
+
     function remove(prepare: () => Promise<void>, failure: string) {
       return loggingOut ??= enqueue(async () => {
         if (!app.appOwners.get().some(owner => owner.id === master.id)) return
@@ -127,6 +138,18 @@ async function openStore(run: Run<EvoluDeps>, auth: EvoluAppAuth, secretToAdd?: 
 
     return {
       accountId: master.id,
+      planEdits,
+      get alertState() { return alertState },
+      saveAlerts(patch) {
+        return enqueue(() => whileCurrent(app.current, current, async () => {
+          if (deleted) throw new Error('Account deleted.')
+          const next = { ...alertState, ...patch }
+          await commit('_alerts', master, [{ id: membershipId, payload: JSON.stringify(next) }])
+          alertState = next
+          notify()
+        }))
+      },
+      syncPlan: () => confirmSync(db, run.deps.syncState, [fitness], 5000, relays.length),
       recoverySecret: recoverySecret(mnemonicToOwnerSecret(master.mnemonic)),
       secret: uint8ArrayToBase64Url(secret),
       viewerKey: viewerKey(fitness),
@@ -145,6 +168,7 @@ async function openStore(run: Run<EvoluDeps>, auth: EvoluAppAuth, secretToAdd?: 
       },
       save(record, previous = snapshot(), guard) {
         const rows = changes(recordRows(previous), recordRows(record))
+        if (record.plans !== previous.plans) planWrites(rows, previous.plans, record.plans, planEdits())
         return write('fitness', fitness, rows, guard && (() => guard(snapshot())))
       },
       setConnections(list, previous = connections()) {

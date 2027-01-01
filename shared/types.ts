@@ -1,3 +1,5 @@
+import type { AlertState, PlanEdit } from './planChanges.ts'
+
 export interface Exercise {
   name: string
   exerciseId?: string
@@ -79,6 +81,11 @@ export interface Connection {
 }
 export type ProfileRequest = { type: 'create'; notices: string } | { type: 'login'; secret: string }
 export interface ProfileStore {
+  planEdits?(): PlanEdit[]
+  readonly alertState?: AlertState
+  saveAlerts?(patch: Partial<AlertState>): Promise<void>
+  toggleAlerts?(enabled: boolean): Promise<void>
+  syncPlan?(): Promise<boolean>
   snapshot(): FitnessRecord
   requestSync?(): void
   refreshWorkout?(): Promise<void>
