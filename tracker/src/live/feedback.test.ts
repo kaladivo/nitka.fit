@@ -2,19 +2,16 @@ import { expect, test } from 'bun:test'
 import type { Activity } from '../../../shared/types'
 import { applyControl, workoutCard } from './activity'
 import { completionCue, restAgain } from './feedback'
-import { toggleTimer, type LiveSession } from './model'
+import type { LiveSession } from './model'
 
 const now = Date.parse('2026-03-01T10:00:00Z')
 const activity: Activity = { id: 'm', activity: 'meditation', date: '2026-03-01', targetMinutes: 5 }
 const session: LiveSession = { version: 1, id: 's', status: 'in_progress', activity: 'meditation', nitkaLive: { since: now } }
 
-test('a confirmed meditation rings only for early or untimed finishes', () => {
-  const end = now + 300000
-  expect(completionCue(activity, session, end)).toBeUndefined()
-  expect(completionCue(activity, toggleTimer(session, end), end + 1000)).toBeUndefined()
-  expect(completionCue(activity, toggleTimer(session, end - 1), end + 1000)).toBe('bell')
-  expect(completionCue({ ...activity, targetMinutes: undefined }, session, end)).toBe('bell')
-  expect(completionCue({ ...activity, activity: 'run' }, { ...session, activity: 'run' }, end)).toBe('finish')
+test('only untimed meditations ring on confirmation', () => {
+  expect(completionCue(activity, session)).toBeUndefined()
+  expect(completionCue({ ...activity, targetMinutes: undefined }, session)).toBe('bell')
+  expect(completionCue({ ...activity, activity: 'run' }, { ...session, activity: 'run' })).toBe('finish')
 })
 
 test('the notification action starts a new rest only for the current expired deadline', () => {

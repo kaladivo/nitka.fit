@@ -6,7 +6,7 @@ import { ExerciseLink } from './exercises/Details'
 import { ExerciseGroup } from './ExerciseGroup'
 import { clock, exerciseGroups, type SetEntry } from './live/model'
 import { LoggedExercises } from './live/SetEditor'
-import { actual, dateText, nameOf, statuses, type Entry } from './record'
+import { actual, dateText, meditationProgress, nameOf, statuses, type Entry, ymd } from './record'
 import { Action, Mark, Page, Row, styles, useDesktop } from './ui'
 
 function Prescription({ exercise, showRest }: { exercise: Exercise; showRest: boolean }) {
@@ -72,10 +72,13 @@ export default function Preview({ entry, onBack, start, edit, editSet, skip, und
   editSet: (item: SetEntry) => void
   entry: Entry; onBack: () => void; start: () => void; edit: () => void; skip: () => void; undo: () => void
 }) {
-  const { activity, session, date } = entry
+  const { activity, session, date, meditation } = entry
   const desktop = useDesktop()
   const [confirm, setConfirm] = useState(false)
-  const footer = !session || session.status === 'in_progress'
+  const more = meditation && date === ymd() && session?.status === 'completed'
+  const footer = more
+    ? <Action title={meditation.seconds < meditation.target ? 'Continue meditation' : 'Meditate again'} icon="play" onPress={start} />
+    : !session || session.status === 'in_progress'
     ? <Action title={session ? 'Resume session' : 'Start session'} icon="play" onPress={start} />
     : session.status === 'skipped' ? <Action title="Undo skip" icon="rotate-ccw" onPress={undo} /> : null
   const options = !session && <View>
@@ -91,7 +94,10 @@ export default function Preview({ entry, onBack, start, edit, editSet, skip, und
   )
   const split = desktop && hasPlan
   const result = session && <Result session={session} edit={editSet} />
-  const plan = hasPlan && <Plan {...entry} />
+  const plan = hasPlan && <View style={{ gap: 12 }}>
+    <Plan {...entry} />
+    {meditation && <Text style={styles.strong}>{meditationProgress(meditation)}</Text>}
+  </View>
   return <Page title={nameOf(activity)} onBack={onBack} label={dateText(date)} desktopWidth={split ? 1080 : 740}
     footer={split && !session ? undefined : footer}>
     {split ? <View style={styles.columns}>

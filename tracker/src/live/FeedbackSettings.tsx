@@ -53,12 +53,12 @@ export function WorkoutFeedback({ device, back }: { device: Feedback; back: () =
         <Text style={s.label}>On this iPhone</Text>
         {option('haptics', 'In-app haptics', 'Feel a tap when you log a set, finish rest or save a workout.', 'set')}
         {option('rest', 'Rest tone', 'Two notes when rest ends.', 'rest')}
-        {option('bell', 'Meditation bell', 'One bell at the end of practice.', 'bell')}
+        {option('bell', 'Meditation bell', 'Rings at your goal, even in Silent mode. Uses media volume.', 'bell')}
       </View>
-      <Text style={s.detail}>Sounds mix with music in Nitka and respect Silent mode.</Text>
+      <Text style={s.detail}>Sounds mix with music. The rest tone respects Silent mode.</Text>
       <View>
         <Text style={s.label}>Notifications</Text>
-        {!values.denied && option('alerts', 'Timer alerts', 'Get a notification when rest or meditation ends while Nitka is in the background.')}
+        {!values.denied && option('alerts', 'Timer alerts', 'Get a notification when rest ends or you reach your meditation goal while Nitka is in the background.')}
         {values.alerts && !values.denied && option('sensitive', 'Time Sensitive rest alerts', 'Let rest alerts through when your Focus allows it.')}
       </View>
       {problem && <><Text style={s.hint}>{problem}</Text>

@@ -13,10 +13,9 @@ export interface Feedback {
   playCue(cue: Cue, preview: boolean): Promise<void>
 }
 
-export function completionCue(activity: Activity, session: LiveSession, now: number): Cue | undefined {
+export function completionCue(activity: Activity, session: LiveSession): Cue | undefined {
   if (!isMeditation(activity) || isStrength(activity, session)) return 'finish'
-  const target = Math.round((activity.targetMinutes ?? 0) * 60)
-  if (!target || seconds(session, now) < target) return 'bell'
+  if (!activity.targetMinutes) return 'bell'
 }
 
 export function restAgain(activity: Activity, session: LiveSession, deadline: number, now: number) {

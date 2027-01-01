@@ -11,6 +11,7 @@ export interface Controls {
   save: (session: Session, cue?: 'set' | 'pause') => void
   edit: (item: SetEntry) => void
   onClose: () => void
+  meditated?: number
   elapsed: number
   finish: () => void
   discard: () => void
@@ -69,7 +70,7 @@ export function Frame({ controls, children, action, sidebar, timer = false }: {
           <Icon name="pause" size={19} />
           {desktop && <Text style={s.strong}>Pause</Text>}
         </Tap>}
-        <Tap label="Finish" onPress={finish} style={s.touch}><Text style={s.strong}>Finish</Text></Tap>
+        {(!timer || !action || !active) && <Tap label="Finish" onPress={finish} style={s.touch}><Text style={s.strong}>Finish</Text></Tap>}
       </View>
     </View>
     <View style={[s.grow, desktop && { flexDirection: 'row', gap: 42, marginTop: compact ? 18 : 32 }]}>
