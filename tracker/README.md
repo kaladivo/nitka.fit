@@ -1,6 +1,6 @@
 # Nitka tracker
 
-[Open the tracker](https://app.nitka.fit/) to plan your week and log workouts. For local development, follow the [build instructions](../README.md#run-locally).
+[Open the tracker](https://app.nitka.fit/) to plan your week, log workouts and manage meals, shopping and food. For local development, follow the [build instructions](../README.md#run-locally).
 
 ## Build for iPhone
 
@@ -95,6 +95,20 @@ Turn on **Timer alerts** to request notifications for the workout on the live ca
 iPhone saves button taps in a protected local file before updating the display. On return, Nitka briefly requests a sync and checks the workout and plan again before saving. If another edit is visible, **Keep both** saves the phone version as a separate completed session. **Use synced version** discards the pending phone changes. Allow your devices to sync before switching between them. Offline edits that arrive later are still subject to the sync engine’s last-write-wins behavior.
 
 <img src="docs/live/conflict.png" width="190" alt="Workout changed prompt"> <img src="docs/live/recovered.png" width="190" alt="Separate completed session recovered from the Live Activity">
+
+## Plan meals, shop and cook
+
+Open **Food** to see the week’s meals, today’s logged calories and shortcuts to **Shopping** and **Recipes**. Tap **+** on a day to plan a meal, link one of your recipes and set how many servings to cook. Setting servings to `0` marks leftovers so nothing is added to the shopping list.
+
+When a connected assistant suggests meals, review them under **Meal suggestions** and add or decline each one. Suggested meals stay off the shopping list until you add them.
+
+In **Recipes**, enter ingredients one per line, such as `400 g chicken breast, diced`, and steps one per line. A duration in a step, such as `12 min`, becomes a timer in cooking mode. Per-serving calories and macros are optional.
+
+**Shopping** builds the week’s list from accepted meals with recipes, grouped by aisle when known, plus anything you add by hand. Ingredients add up only when name and unit match, with `kg` folded into `g` and `l` into `ml`. Ticking an item stores the amount needed at that moment, so scaling a meal up later asks only for the difference. Accepted meals without a recipe appear below the list. The screen stays awake while Shopping is open.
+
+Open a recipe or a planned meal with a recipe and choose **Cook now** or **Start cooking** to step through the method with its mentioned ingredients and timers. The screen stays awake while cooking mode is open. Cooking timers sound only while Nitka is open, because iOS suspends apps in the background. When you choose **Done cooking**, Nitka opens the food log so you can record what you ate.
+
+Tap **Log food** or tap the circle next to a planned meal to log it. When a recipe has per-serving nutrition, choose a portion or enter your own totals. Leave calories or macros blank when you do not know them. Unknown values stay blank and never count as zero, and you can ask a connected assistant to estimate and update entries later.
 
 ## Connect an assistant
 

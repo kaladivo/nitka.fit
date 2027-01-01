@@ -17,7 +17,7 @@ const records = [
   ['Recipes', 'recipes'], ['Meals', 'meals'], ['Food', 'food'], ['Shopping', 'shopping'],
 ]
 
-export function page(title: string, content: string, path: string, description = 'Read the Nitka specification, JSON schemas and examples for a portable record of training and food.') {
+export function page(title: string, content: string, path: string, description = 'Read the Nitka specification, JSON Schemas and examples for a portable record of training and food.') {
   const current = path.startsWith(spec) || path === '/protocol/' ? spec : path.startsWith('/exercises/') ? '/exercises/' : path
   const links = [
     [spec, 'Specification'], ['/explore/', 'Record viewer'],
@@ -134,19 +134,17 @@ export const home = page('Nitka Protocol', `
   <section class="feature">
     <h2>When dinner <br>is for four</h2>
     <div>
-      <p>You plan a chicken rice bowl for four on Thursday. The recipe makes two servings, and 500 g of chicken is already in the fridge. How much do you still need to buy?</p>
-      <p>The planned dinner scales the recipe to 800 g, so the shopping list asks for 300 g more. Friday’s lunch is leftovers and adds nothing to the list.</p>
-      <p>On Thursday you log the bowl at 620 kcal and a cheese sandwich without calories. The day’s total reads 620 kcal and says it covers one of two entries. The sandwich never counts as zero.</p>
-      <a class="inline" href="/explore/#recipes">Follow the chicken bowl ${arrow}</a>
+      <p>You plan a chicken rice bowl for four on Thursday from a recipe that makes two, with 500 g of chicken already in the fridge. The shopping list scales the recipe to 800 g and asks for the remaining 300 g. Friday’s leftovers add nothing, and Saturday’s suggested breakfast stays off the list until you accept it.</p>
+      <p>Planned meals never count as eaten. On Thursday you log the bowl at 620 kcal and a cheese sandwich without calories. The day’s total reads 620 kcal across one of two entries, so the sandwich never turns into zero.</p>
+      <a class="inline" href="/explore/#meals">Follow the dinner ${arrow}</a>
       <a class="inline" href="/explore/#shopping">See the shopping list ${arrow}</a>
-      <a class="inline" href="/explore/#food">Check the day’s total ${arrow}</a>
     </div>
   </section>
   <section class="feature" id="agents">
     <h2>For agents</h2>
     <div>
-      <p>Start with the <a href="${agent}">Markdown index</a>. It links to the specification, JSON Schemas and example files. Use the <a href="/exercises/v1/index.md">exercise catalog</a> to find stable IDs for planned movements. The <a href="${spec}#food">food rules</a> explain how planned meals, logged food and the shopping list fit together.</p>
-      <p>To work with a live record, add the Nitka MCP server in your assistant and approve the connection in the <a href="${app}/connect">tracker</a>. A connected assistant can read and change your entire record, including training, meals and shopping.</p>
+      <p>Start with the <a href="${agent}">Markdown index</a>. It links to the specification, JSON Schemas and example files. Use the <a href="/exercises/v1/index.md">exercise catalog</a> to find stable IDs for planned movements. The <a href="${spec}#food">food section</a> covers recipes, meal proposals, nutrition totals and the derived shopping list.</p>
+      <p>To work with a live record, add the Nitka MCP server in your assistant and approve the connection in the <a href="${app}/connect">tracker</a>. A connected assistant can read and change your entire record, both training and food.</p>
       <code class="endpoint">https://mcp.nitka.fit/mcp</code>
       <a class="inline" href="/explore/#context">See what an assistant reads ${arrow}</a>
     </div>
@@ -158,7 +156,7 @@ export const support = page('Support', `
       <h1>Nitka support</h1>
       <p>For help, complaints or privacy requests, email Q platby s.r.o. at <a href="mailto:support@qplatby.cz">support@qplatby.cz</a>.</p>
       <p>For a technical issue, tell us your device, browser or app, what you tried and the error message. Remove personal details and codes first.</p>
-      <p><strong>Keep your record private.</strong> Never send your recovery secret, viewer key, sign-in links or workout files to support.</p>
+      <p><strong>Keep your record private.</strong> Never send your recovery secret, viewer key, sign-in links or record files to support.</p>
     </div>
     <div>
       <details>
@@ -174,7 +172,7 @@ export const support = page('Support', `
       <details>
         <summary>Why is my record empty?</summary>
         <p>Keep both devices online and give them time to sync. An in-app browser or installed web app can use a separate account. Check the original browser before creating another account or clearing site data.</p>
-        <p>If linking failed, start again from your assistant and open the new request in the browser that shows your workouts.</p>
+        <p>If linking failed, start again from your assistant and open the new request in the browser that shows your record.</p>
       </details>
       <details>
         <summary>How do I recover my account?</summary>

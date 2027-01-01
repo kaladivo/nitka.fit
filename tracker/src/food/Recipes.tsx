@@ -22,7 +22,7 @@ export function Recipes({ record, navigate, connect }: FoodProps) {
         {!results.length && <Text style={styles.detail}>No matching recipes.</Text>}
       </View>
     </> : <View>
-      <Empty title="No recipes yet">Add one here, or send your assistant a link, a photo or a list of what’s in the fridge.</Empty>
+      <Empty title="No recipes yet">Add one here, or send your assistant a recipe or a photo of your fridge.</Empty>
       <Row title="Connect ChatGPT or Claude" icon="link" onPress={connect} />
     </View>}
   </Page>
@@ -47,7 +47,7 @@ export function RecipePage({ record, save, navigate, id }: FoodProps & { id: str
     <Stepper label={servings === 1 ? 'serving' : 'servings'} value={servings} change={setServings} />
     <RecipeBody recipe={recipe} factor={servings / recipe.servings} />
     {confirm ? <View style={{ gap: 12 }}>
-      <Text style={styles.body}>Delete this recipe? Planned meals keep their name but lose the ingredients. Logged food stays the same.</Text>
+      <Text style={styles.body}>Delete this recipe? Planned meals keep their name, without ingredients. Logged food stays.</Text>
       <Action title="Delete recipe" tone="danger" onPress={() => {
         save({ ...record, recipes: record.recipes.filter(r => r.id !== id) })
         navigate()

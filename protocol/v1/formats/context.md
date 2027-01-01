@@ -59,4 +59,4 @@ This view uses the [fictional records](../examples/) as of Thursday evening, whi
 - Bodyweight · 75.2 kg · 2026-12-17 (m2)
 ```
 
-From here an assistant can look up `s1` to see the weights used, finish `s2` when the athlete reports the result, or move `a3` without changing either Thursday session.
+From here an assistant can look up `s1` to see the weights used, finish `s2` when the athlete reports the result, or move `a3` without changing either Thursday session. It can also check the week's shopping list, read recipe `r1` or log lunch against `p2`.

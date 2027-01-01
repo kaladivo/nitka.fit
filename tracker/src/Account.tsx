@@ -57,12 +57,12 @@ export function Welcome({ create, login, busy }: {
     <View style={{ flexGrow: 1, justifyContent: 'center', gap: 22 }}>
       {!desktop && <Gauge size={size * 2.8} />}
       <Text accessibilityRole="header" style={{ ...styles.title, fontSize: size, lineHeight: size * 0.96, textAlign: desktop ? 'left' : 'center' }}>
-        Your training,{'\n'}in one place.
+        Your fitness,{'\n'}in one place.
       </Text>
       <Text style={[styles.body, { color: colors.muted }, desktop
         ? { fontSize: 19, lineHeight: 28, maxWidth: 380 }
         : { textAlign: 'center', alignSelf: 'center', maxWidth: 300 }]}>
-        Plan your week and log each session, even when you’re offline.
+        Plan workouts and meals, and log as you go, even offline.
       </Text>
     </View>
     <View style={[{ gap: 10 }, desktop && { flexDirection: 'row', maxWidth: 388 }]}>
@@ -233,7 +233,7 @@ export function Backup({ store, done }: { store: ProfileStore; done: () => void 
   }
   return <AccessPage title="Recovery secret" back={done}
     guidance={<Text style={styles.body}>Your recovery secret is your only way to log in on a new device. Nitka can’t reset it.</Text>}
-    detail="Anyone with this secret can read and change your training record. Never share it, even with an assistant.">
+    detail="Anyone with this secret can read and change your fitness record. Never share it, even with an assistant.">
     <View style={{ gap: 12 }}>
       <Text style={styles.strong} accessibilityLiveRegion="polite">
         {requested ? 'Check your password manager for Nitka.' : 'Keep it in your password manager.'}

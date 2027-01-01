@@ -46,7 +46,7 @@ export function LogFood({ record, save, navigate, page }: FoodProps & { page: Ex
     }} />
   </View>
   const recent = !initial && !meal && !recipe && !name ? recentFoods(record.food) : []
-  return <Page title={initial ? 'Edit food' : meal || recipe ? 'How much did you eat?' : 'Log food'} onBack={() => navigate()}
+  return <Page title={initial ? 'Edit food' : recipe?.perServing ? 'How much did you eat?' : 'Log food'} onBack={() => navigate()}
     footer={<Action title={initial ? 'Save changes' : 'Log food'} icon="check" disabled={!valid} onPress={submit} />}>
     <Field label="What did you eat?" value={name} onChangeText={setName} placeholder="Cheese sandwich" />
     {recent.length > 0 && <View>
@@ -66,7 +66,7 @@ export function LogFood({ record, save, navigate, page }: FoodProps & { page: Ex
     <View style={{ gap: 10 }}>
       <View style={styles.row}>{fact('kcal', 'Calories')}{fact('proteinG', 'Protein (g)')}</View>
       <View style={styles.row}>{fact('carbsG', 'Carbs (g)')}{fact('fatG', 'Fat (g)')}</View>
-      <Text style={styles.detail}>Not sure? Leave it empty, or ask your assistant for an estimate later.</Text>
+      <Text style={styles.detail}>Leave blank if unsure, or ask your assistant to estimate later.</Text>
     </View>
     <View style={styles.row}>
       <View style={styles.grow}><DateField value={date} onChange={setDate} /></View>

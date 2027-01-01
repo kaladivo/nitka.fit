@@ -16,8 +16,8 @@ export function Signup({ back, show, create, busy, error }: {
   back: () => void; show: (page: Notice) => void; create: () => void; busy: boolean; error?: string
 }) {
   return <Page title="Create account" onBack={busy ? undefined : back}>
-    <Text style={styles.body}>Your record lives on this device. Nitka syncs encrypted copies so you can train across devices.</Text>
-    <Text style={styles.body}>Use Nitka for fitness only. Keep medical records, diagnoses and treatment information out of your record and assistant requests.</Text>
+    <Text style={styles.body}>Your record lives on this device. Nitka syncs encrypted copies across your devices.</Text>
+    <Text style={styles.body}>Use Nitka for training and everyday food only. Keep medical records, diagnoses and treatment information out of your record and assistant requests.</Text>
     <View>
       <Row title="Terms of service" icon="file-text" disabled={busy} onPress={() => show('terms')} />
       <Row title="Privacy policy" icon="lock" disabled={busy} onPress={() => show('privacy')} />

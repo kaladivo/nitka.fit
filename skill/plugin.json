@@ -2,14 +2,14 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "nitka",
   "version": "1.3.1",
-  "description": "Plan workouts, log sets, runs and meditations, and review your fitness record in Nitka.",
+  "description": "Plan workouts and meals, save recipes, manage weekly shopping and log sessions and food in Nitka.",
   "homepage": "https://nitka.fit",
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "Nitka",
-        "shortDescription": "Plan and log your training",
-        "longDescription": "Plan with Nitka’s exercise library, swap exercises mid-workout and compare completed sessions with your original plan. Connect Nitka to read and update your fitness record.",
+        "shortDescription": "Plan and log training and meals",
+        "longDescription": "Plan workouts with Nitka’s exercise library, swap exercises mid-session and compare plans with results. Save recipes, suggest weekly meals, update your shopping list and log food with nutrition estimates. Connect Nitka to read and update your fitness record.",
         "developerName": "Nitka",
         "category": "Productivity",
         "capabilities": ["Read", "Write"],

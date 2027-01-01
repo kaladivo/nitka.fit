@@ -12,21 +12,21 @@ The agreement starts when you accept these terms. You must be legally able to ac
 
 The features available today will remain free. We may offer additional paid features later. Using an assistant is optional. Its provider may require a subscription and has its own age and eligibility rules.
 
-## Training and safety
+## Training, food and safety
 
-Nitka helps you plan and record training. You decide what to do. Timers, GPS distances and assistant suggestions can be wrong or interrupted, so check plans and changes before relying on them.
+Nitka helps you plan and record training and everyday food. You decide what to do and what to eat. Timers, GPS distances, nutrition estimates and assistant suggestions can be wrong or interrupted, so check plans, recipes and changes before relying on them. Recipes and records cannot confirm that a meal is safe for an allergy.
 
-Use Nitka only for fitness. Do not upload medical records or enter diagnoses, treatments or other people’s information, including through an assistant. Nitka provides no medical advice or emergency monitoring.
+Use Nitka only for training and everyday food. Do not upload medical records or enter diagnoses, treatments, medical diets or other people’s information, including through an assistant. Nitka provides no medical advice, dietary treatment or emergency monitoring.
 
 ## Your account
 
-Nitka needs a supported browser with persistent storage. You can log workouts offline after setup. Syncing, restoring and assistants need a connection. Wait for sync before switching devices. Two edits to the same workout or plan can overwrite each other.
+Nitka needs a supported browser with persistent storage. You can log workouts and food offline after setup. Syncing, restoring and assistants need a connection. Wait for sync before switching devices. Two edits to the same record can overwrite each other.
 
 **Save your recovery secret privately.** Anyone with it can restore your account. We cannot replace it. If you lose it and every signed-in device, your record may be gone for good. Public relays reset periodically. Keep a separate export of anything important. An export is readable without a password and cannot sign you back in.
 
 ## Sharing your record
 
-**Assistants.** Connecting one is your choice. Approval lets that client and our connector read and change the whole fitness record, including measurements, coaching notes and future entries. Asking it to change one workout does not narrow that permission. Approve only a request you started. Nitka cannot verify which local app receives a desktop approval, so finish it on the computer where you began.
+**Assistants.** Connecting one is your choice. Approval lets that client and our connector read and change the whole fitness record, including measurements, coaching notes, recipes, meals, food, shopping items and future entries. Asking it to change one workout or meal does not narrow that permission. Approve only a request you started. Nitka cannot verify which local app receives a desktop approval, so finish it on the computer where you began.
 
 Revoke a connection in **Settings → Connections**. That stops future access. It cannot reverse earlier edits or remove anything from the assistant’s history. Logging out, deleting a chat or uninstalling a plugin may leave access active.
 
