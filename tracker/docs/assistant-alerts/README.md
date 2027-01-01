@@ -6,28 +6,18 @@ The phone can review changes after sync without any push credentials. For Lock S
 
 These simulator screenshots use a fictional week and simulated push registration. Use a signed build on your iPhone for the delivery check.
 
-## 1. Connect the Expo project
+## 1. Verify the Expo project
 
-Use the Expo account that owns Nitka and the Apple Developer team that signs `fit.nitka.tracker`. From the repository root, install the packages and sign into Expo.
+The tracker links to [@qplatby/nitka](https://expo.dev/accounts/qplatby/projects/nitka) through the public owner and project ID in [app.json](../../app.json). From the repository root, install the packages and sign in with an Expo account that has access to this project.
 
 ```sh
 bun install --frozen-lockfile
 cd tracker
 npx eas-cli@latest login
-```
-
-Open [Expo projects](https://expo.dev/) and select the existing Nitka project, or create one with the slug `nitka`. Copy its **Project ID** (a UUID) from project settings. Add this line to the ignored `.env.local` file in the tracker directory, substituting the UUID. Also export the same variable in your shell when using EAS CLI.
-
-```sh
-EXPO_PUBLIC_EAS_PROJECT_ID=your-project-uuid
-```
-
-```sh
-export EXPO_PUBLIC_EAS_PROJECT_ID=your-project-uuid
 npx eas-cli@latest project:info
 ```
 
-Check the project and owner before continuing. For an organization project, set the Expo `owner` in [app.json](../../app.json) to the organization slug if EAS asks. [app.config.js](../../app.config.js) reads the project ID, sets `extra.eas.projectId` and enables the push entitlement. The project ID is public. Keep all access tokens and Apple keys out of the app, repository and client build environment.
+Confirm that EAS reports `@qplatby/nitka`. [app.config.js](../../app.config.js) enables the push entitlement when a project ID is present. If you previously set `EXPO_PUBLIC_EAS_PROJECT_ID`, it overrides the checked-in ID. Keep all access tokens and Apple keys out of the app, repository and client build environment.
 
 ## 2. Configure Apple delivery
 

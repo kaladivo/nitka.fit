@@ -19,7 +19,7 @@ The [NitkaLive widget](targets/NitkaLive/) uses `@bacons/apple-targets`. Its [wo
 
 The app handles `nitka://exercise/barbell-bench-press` and `nitka://workout`. The latter returns to the running workout, or the most recent paused workout. After a relaunch, tap the session banner to continue. Only saved changes survive termination.
 
-For device builds, enable the HealthKit and Time Sensitive Notifications capabilities on the Nitka app ID and refresh the signing profile. Timer alerts are local and require no push registration. Extension builds can set `NITKA_APP_GROUP=1` during prebuild with a signing profile for `group.fit.nitka.tracker`. The app publishes the [active timer](src/workoutSnapshot.ts) as `Library/Caches/workout.json` in that group. Treat a missing file as no current workout. The extension has no access to the Evolu database or Keychain.
+For device builds, enable HealthKit, Time Sensitive Notifications and Push Notifications on the Nitka app ID and refresh the signing profile. Timer alerts are local and require no push registration. Extension builds can set `NITKA_APP_GROUP=1` during prebuild with a signing profile for `group.fit.nitka.tracker`. The app publishes the [active timer](src/workoutSnapshot.ts) as `Library/Caches/workout.json` in that group. Treat a missing file as no current workout. The extension has no access to the Evolu database or Keychain.
 
 ## Save sessions to Apple Health
 

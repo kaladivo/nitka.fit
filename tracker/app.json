@@ -2,6 +2,10 @@
   "expo": {
     "name": "Nitka",
     "slug": "nitka",
+    "owner": "qplatby",
+    "extra": {
+      "eas": { "projectId": "8a1e4d26-9b58-4bcb-9cbd-a609dc60568f" }
+    },
     "scheme": "nitka",
     "version": "1.0.0",
     "orientation": "portrait",
