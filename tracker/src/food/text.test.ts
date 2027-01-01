@@ -40,6 +40,8 @@ test('editing one line keeps what an assistant stored on the others', () => {
   ])
   const herbs = [{ name: 'parsley', amount: 2, unit: 'bunches' }, { name: 'basil', amount: 1, unit: 'bunch' }]
   expect(parseIngredients('2 bunches parsley\n1 bunch basil, chopped', herbs)).toEqual([herbs[0], { ...herbs[1], notes: 'chopped' }])
+  const split = [{ name: 'basil', amount: 1, unit: 'bunch' }, { name: 'basil', amount: 2, unit: 'bunches' }]
+  expect(parseIngredients('1 bunch basil\n2 bunches basil, chopped', split)).toEqual([split[0], { ...split[1], notes: 'chopped' }])
   const celery = { name: 'celery', amount: 1, unit: 'stalks', aisle: 'Produce' }
   expect(ingredientLine(celery)).toBe('1 stalk celery')
   expect(parseIngredients('1 stalk celery, chopped', [celery])).toEqual([{ ...celery, notes: 'chopped' }])
@@ -50,7 +52,7 @@ test('steps pick up their timer and survive a round trip', () => {
   expect(stepLine(saved[0])).toBe('Simmer the rice. (12 min)')
   expect(parseSteps(saved.map(stepLine).join('\n'), saved)).toEqual(saved)
   expect(['Roast 1h30m', 'Roast 1h30', 'Turn after 1 hour. (30 minutes)', 'Bake 40 min (turn after 20 min)'].map(timer)).toEqual([5400, 5400, 1800, 2400])
-  expect(['Bake at 200 °C for 20-25 min', 'Bake at 180°C for 1h30', 'Add 1 c. flour', 'Simmer in 360 ml of water for 12 min', 'Add ½ cup water'].map(hasAmount)).toEqual([false, false, true, true, true])
+  expect(['Bake at 200 °C for 20-25 min', 'Bake at 180°C for 1h30', 'Preheat to 350F.', 'Bake at 180c for 30 min', 'Add 1 c. flour', 'Simmer in 360 ml of water for 12 min', 'Add ½ cup water'].map(hasAmount)).toEqual([false, false, false, false, true, true, true])
   expect(parseSteps('Turn after 1 hour. (30 min)\n(12 min)')).toEqual([
     { text: 'Turn after 1 hour.', timerSeconds: 1800 }, { text: '(12 min)', timerSeconds: 720 },
   ])

@@ -35,7 +35,9 @@ type Known = Pick<Ingredient, 'name' | 'unit'>[]
 /** The spelling the record already uses, first for the same ingredient, so its lines stay together. */
 function storedUnit(unit: string, name: string, known: Known) {
   const same = known.filter(item => item.unit && singular(item.unit) === singular(unit))
-  return (same.find(item => item.name.toLowerCase() === name.toLowerCase()) ?? same.find(item => item.unit === unit) ?? same[0])?.unit
+  const named = same.filter(item => item.name.toLowerCase() === name.toLowerCase())
+  const candidates = named.length ? named : same
+  return (candidates.find(item => item.unit === unit) ?? candidates[0])?.unit
 }
 
 /** Lines without one clear amount, such as "2-3 carrots", "2% milk" or "7up", stay as typed. */
@@ -81,7 +83,7 @@ export function timer(step: string) {
 }
 
 const times = new RegExp('(?:\\d+\\s*(?:[-–]|to)\\s*)?' + span, 'gi')
-const temperatures = /(?:\d+\s*(?:[-–]|to)\s*)?\d+\s*(?:°|degrees|[CF]\b(?!\.))/g
+const temperatures = /(?:\d+\s*(?:[-–]|to)\s*)?(?:\d+\s*(?:°|degrees)|\d{2,3}\s*[cf]\b)/gi
 /** Whether a step states an amount, leaving aside its times and temperatures. */
 export const hasAmount = (step: string) => /[\d¼⅓½⅔¾]/.test(spaced(step).replace(times, '').replace(temperatures, ''))
 
