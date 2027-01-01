@@ -1,5 +1,5 @@
 import { useState, type ComponentProps } from 'react'
-import { Platform, Text, View } from 'react-native'
+import { Text, View } from 'react-native'
 import type { Recipe } from '../../../shared/types'
 import { dateText, id as newId, upsert, ymd } from '../record'
 import { Action, Field, Icon, Page, Row, styles, Tap } from '../ui'
@@ -7,7 +7,7 @@ import type { FoodProps } from './Food'
 import { isCooking, servingsCooking } from './cooking'
 import { Gone } from './Meals'
 import { merge } from './model'
-import { Empty, RecipeBody, RecipeFacts, Stepper } from './parts'
+import { Empty, RecipeBody, RecipeFacts, Save, Stepper } from './parts'
 import { ingredientLine, nutritionText, number, parseIngredients, parseSteps, stepLine } from './text'
 
 export function Recipes({ record, navigate, connect }: FoodProps) {
@@ -62,12 +62,14 @@ export function RecipePage({ record, save, navigate, id }: FoodProps & { id: str
 
 const text = (value?: number) => String(value ?? '')
 
-// iOS scrolls to a new line before the field grows, so it needs a spare line. Web reports the field's own height back, so only its borders are added.
-const spare = Platform.OS === 'web' ? 2 : 50
+/** Grows with its text and keeps a spare line, because iOS scrolls to a new line before the field has grown. A hidden copy is measured, since the field itself reports its own height back. */
 function Lines(props: ComponentProps<typeof Field>) {
   const [height, setHeight] = useState(0)
-  return <Field {...props} multiline scrollEnabled={false} style={{ minHeight: Math.max(170, height + spare) }}
-    onContentSizeChange={event => setHeight(event.nativeEvent.contentSize.height)} />
+  return <View>
+    <Field {...props} multiline scrollEnabled={false} style={{ minHeight: Math.max(170, height + 50) }} />
+    <Text aria-hidden onLayout={event => setHeight(event.nativeEvent.layout.height)}
+      style={[styles.field, { position: 'absolute', left: 0, right: 0, opacity: 0, pointerEvents: 'none' }]}>{props.value + ' '}</Text>
+  </View>
 }
 
 export function EditRecipe({ record, save, navigate, id }: FoodProps & { id?: string }) {
@@ -106,10 +108,8 @@ export function EditRecipe({ record, save, navigate, id }: FoodProps & { id?: st
       <Text style={styles.body}>Leave without saving this recipe?</Text>
       <Action title="Discard changes" tone="danger" onPress={() => navigate()} />
       <Action title="Keep editing" tone="outline" onPress={() => setLeaving(false)} />
-    </> : <>
-      {!valid && <Text accessibilityRole="alert" style={styles.hint}>Enter numbers for time and nutrition, like 30 or 12.5.</Text>}
-      <Action title="Save recipe" icon="check" disabled={!name.trim() || !valid} onPress={submit} />
-    </>}>
+    </> : <Save title="Save recipe" disabled={!name.trim()} onPress={submit}
+      problem={!valid && 'Enter numbers for time and nutrition, like 30 or 12.5.'} />}>
     <Field label="Name" value={name} onChangeText={setName} placeholder="Chicken rice bowl" />
     <Stepper value={servings} change={setServings} />
     <Lines label="Ingredients, one per line" value={ingredients} onChangeText={setIngredients}

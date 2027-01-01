@@ -4,12 +4,12 @@ import { portion } from '../../../shared/food'
 import type { FoodEntry, Nutrition } from '../../../shared/types'
 import DateField from '../DateField'
 import { id as newId, timestamp, upsert } from '../record'
-import { Action, Field, Page, Row, styles } from '../ui'
+import { Field, Page, Row, styles } from '../ui'
 import { finishCooking } from './cooking'
 import type { FoodProps } from './Food'
 import { Gone } from './Meals'
 import { eatenAt, merge, recentFoods, recipeOf, type FoodPage } from './model'
-import { Chips, Choice } from './parts'
+import { Chips, Choice, Save } from './parts'
 import { clockTime, nutritionText, number } from './text'
 
 const text = (values: Nutrition) => ({
@@ -67,12 +67,8 @@ export function LogFood({ record, save, navigate, offerUndo, page }: FoodProps &
   }
   const choices = initial || meal || picked ? [] : [...known].filter(([key]) => key.includes(query)).slice(0, 4)
   return <Page title={initial ? 'Edit food' : meal && recipe?.perServing ? 'How much did you eat?' : 'Log food'} label="Food" onBack={() => navigate()}
-    footer={<>
-      {(!numeric || !clock) && <Text accessibilityRole="alert" style={styles.hint}>
-        {numeric ? 'Enter the time, like 12:30.' : 'Enter numbers for nutrition, like 650 or 12.5.'}
-      </Text>}
-      <Action title={initial ? 'Save changes' : 'Log food'} icon="check" disabled={!valid} onPress={submit} />
-    </>}>
+    footer={<Save title={initial ? 'Save changes' : 'Log food'} disabled={!valid} onPress={submit}
+      problem={!numeric ? 'Enter numbers for nutrition, like 650 or 12.5.' : !clock && 'Enter the time, like 12:30.'} />}>
     {meal && !initial ? <Text style={styles.strong}>{meal.name}</Text>
       : <Field label="What did you eat?" value={name} onChangeText={rename} placeholder="Cheese sandwich" />}
     {choices.length > 0 && <View>

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Text, View } from 'react-native'
 import type { Ingredient, Recipe } from '../../../shared/types'
-import { colors, Icon, styles, Tap } from '../ui'
+import { Action, colors, Icon, styles, Tap } from '../ui'
 import { nutritionText, quantity } from './text'
 
 export function Chips<T extends string | number>({ options, value, change }: {
@@ -40,6 +40,12 @@ export function Choice({ title, detail, onPress }: { title: string; detail?: str
     {!!detail && <Text style={styles.detail}>{detail}</Text>}
     <Icon name="plus" size={17} />
   </Tap>
+}
+
+/** A problem takes the button's place at the same height, so the page never moves under the keyboard. */
+export function Save({ problem, ...action }: { title: string; disabled: boolean; onPress: () => void; problem: string | false }) {
+  if (!problem) return <Action icon="check" {...action} />
+  return <View style={{ minHeight: 57, justifyContent: 'center' }}><Text accessibilityRole="alert" style={styles.hint}>{problem}</Text></View>
 }
 
 export function Ingredients({ items, factor = 1 }: { items: Ingredient[]; factor?: number }) {
