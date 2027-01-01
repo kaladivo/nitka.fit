@@ -1,6 +1,7 @@
 import { render, type ComponentChildren } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { date, RecordBrowser } from './RecordBrowser'
+import { date, RecordBrowser, reference, shoppingWeeks, title } from './RecordBrowser'
+import { FoodDetail, MealDetail, RecipeDetail, ShoppingDetail } from './FoodRecords'
 import { Markdown } from './Markdown'
 import { duration, getFitnessContext } from '../shared/format'
 import { exerciseKey } from '../shared/exercises'
@@ -13,7 +14,8 @@ import { asOf, importFiles, inspect, inspectEvolu, inspectText, type Source } fr
 declare const EXAMPLE_FILES: Source[]
 const example = inspect(EXAMPLE_FILES)
 const groups = {
-  plans: 'Plans', sessions: 'Sessions', notes: 'Notes',
+  plans: 'Plans', sessions: 'Sessions', recipes: 'Recipes', meals: 'Meals',
+  food: 'Food', shopping: 'Shopping', notes: 'Notes',
   measurements: 'Measurements', profile: 'Profile', goals: 'Goals',
 }
 type Group = keyof typeof groups
@@ -22,11 +24,6 @@ type Open = (group: Selection, index?: number) => void
 const kinds = Object.keys(groups) as Group[]
 const first = (data: typeof example) => kinds.find(key => data.counts[key]) ?? 'plans'
 const status = (item: Session) => item.status.replace('_', ' ')
-const title = (text: string) => text[0].toUpperCase() + text.slice(1)
-const shortId = (id: string) => id.length > 14 ? id.slice(0, 8) + '…' : id
-function reference(id: string) {
-  return id === shortId(id) ? id : <span title={id}><span aria-hidden="true">{shortId(id)}</span><span class="visually-hidden">{id}</span></span>
-}
 
 function Target({ item }: {item: Activity}) {
   return <>
@@ -134,6 +131,25 @@ function describe(record: FitnessRecord, group: Group, index: number, open: Open
         </>
       }
     }
+    case 'recipes': {
+      const item = record.recipes[index]
+      return { heading: item.name, raw: item, body: <RecipeDetail {...{ record, item, open }} /> }
+    }
+    case 'meals': {
+      const item = record.meals[index]
+      return { heading: item.name, raw: item, body: <MealDetail {...{ record, item, open }} /> }
+    }
+    case 'food': {
+      const item = record.food[index]
+      return { heading: item.name, raw: item, body: <FoodDetail {...{ record, item, open }} /> }
+    }
+    case 'shopping': {
+      const week = shoppingWeeks(record)[index]
+      return {
+        heading: 'Week of ' + date(week), raw: record.shopping.filter(item => item.weekStart === week),
+        body: <ShoppingDetail {...{ record, item: week, open }} />
+      }
+    }
     default:
       return {
         heading: groups[group], raw: record[group],
@@ -222,7 +238,7 @@ function ImportPanel({ mode, done, close }: { mode: Mode; done: Opened; close: (
         <p>Keep the key private. Anyone with it can read future updates too. This browser decrypts a snapshot from your sync relays without saving the key.</p>
       </> : <>
         <h2>Paste one file</h2>
-        <p>Paste a plan, session, measurement or Markdown document. Add the filename if the content doesn’t identify it.</p>
+        <p>Paste one JSON record or Markdown document, such as a plan, session, recipe or meal. Add the filename if the content doesn’t identify it.</p>
         <p>To follow links across several files, choose Open files and select them together.</p>
       </>}
     </div>
@@ -293,7 +309,8 @@ function Viewer() {
   }, [busy, mode])
 
   const toggle = <button aria-pressed={source} onClick={() => setSource(!source)}>{source ? 'Show record' : 'View source'}</button>
-  const item = data && group !== 'context' && data.counts[group] ? describe(data.record, group, index, open) : null
+  const sizes = data && { ...data.counts, shopping: shoppingWeeks(data.record).length }
+  const item = data && sizes && group !== 'context' && sizes[group] ? describe(data.record, group, index, open) : null
   return <>
     <div class="toolbar">
       <p>Read-only. Files stay in this browser.</p>
@@ -309,7 +326,7 @@ function Viewer() {
     {mode ? <ImportPanel key={mode} mode={mode} close={() => setMode(undefined)} done={show} /> :
     !data ? <div class="empty">
       <h2>Open a fitness record</h2>
-      <p>Choose an export ZIP or several Markdown and JSON files together. You can also paste one file or open a synced record from Evolu.</p>
+      <p>See training, meals and shopping in one place. Choose an export ZIP or several Markdown and JSON files together. You can also paste one file or open a synced record from Evolu.</p>
       <button class="inline" onClick={() => show(example, 'Fictional example')}>Try example →</button>
     </div> : <>
       <div class="dataset">
@@ -326,14 +343,14 @@ function Viewer() {
       {!data.total ? <p>No readable records. Choose a Nitka ZIP or v1 files.</p> :
       <div class="explorer">
         <nav aria-label="Record types">
-          {kinds.map(key => <button disabled={!data.counts[key]} aria-pressed={group === key} onClick={() => open(key)}>
-            {groups[key]} <span>{data.counts[key]}</span>
+          {kinds.map(key => <button disabled={!sizes?.[key]} aria-pressed={group === key} onClick={() => open(key)}>
+            {groups[key]} <span>{sizes?.[key]}</span>
           </button>)}
           <button aria-pressed={group === 'context'} onClick={() => open('context')}>Agent context</button>
         </nav>
         <section class="panel" ref={panel}>
           {group === 'context' ? <Context key={data === example ? 'example' : 'local'} record={data.record} source={source} toggle={toggle} /> : item && <>
-            {group !== 'profile' && group !== 'goals' && data.counts[group] > 1 &&
+            {group !== 'profile' && group !== 'goals' &&
               <RecordBrowser key={group} record={data.record} group={group} index={index} choose={i => open(group, i)} />}
             <div class="file-title">
               <h2 class={group === 'notes' ? 'mono' : undefined} aria-live="polite">{item.heading}</h2>
