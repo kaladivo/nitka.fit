@@ -89,7 +89,7 @@ export default function Cook({ record, navigate, page }: FoodProps & { page: Ext
         if (!active) return <Tap key={index} label={'Step ' + (index + 1) + ', ' + item.text} onPress={() => go(index)}>{body}</Tap>
         return <View key={index} style={{ gap: 16 }}>
           {body}
-          {factor !== 1 && <Text style={[styles.detail, { paddingLeft: 38 }]}>
+          {factor !== 1 && /\d/.test(item.text) && <Text style={[styles.detail, { paddingLeft: 38 }]}>
             Cooking {servings} {servings === 1 ? 'serving' : 'servings'}. Amounts in the steps are for {recipe.servings}.
           </Text>}
           {used.length > 0 && <View style={{ paddingLeft: 38, gap: 4 }}>
