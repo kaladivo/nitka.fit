@@ -61,7 +61,7 @@ export default function Shopping({ record, save, navigate, offerUndo, initial }:
   }
   function add() {
     if (!draft.trim()) return
-    const { name, notes, amount, unit } = ingredient(draft.trim())
+    const { name, notes, amount, unit } = ingredient(draft.trim(), list)
     const line = findLine(list, week, { name, amount, unit })
     const stored = line?.item?.unit ?? line?.unit ?? unit
     const before = line?.item?.extra

@@ -136,7 +136,7 @@ export const home = page('Nitka Protocol', `
     <div>
       <p>You plan a chicken rice bowl for four on Thursday from a recipe that makes two, with 500 g of chicken already in the fridge. The shopping list scales the recipe to 800 g and asks for the remaining 300 g. Friday’s leftovers add nothing, and Saturday’s suggested breakfast stays off the list until you accept it.</p>
       <p>Planned meals never count as eaten. On Thursday you log the bowl at 620 kcal and a cheese sandwich without calories. The day’s total reads 620 kcal across one of two entries, so the sandwich never turns into zero.</p>
-      <a class="inline" href="/explore/#meals">Follow the dinner ${arrow}</a>
+      <a class="inline" href="/explore/#food">Follow the dinner ${arrow}</a>
       <a class="inline" href="/explore/#shopping">See the shopping list ${arrow}</a>
     </div>
   </section>

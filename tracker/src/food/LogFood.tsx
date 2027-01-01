@@ -27,6 +27,7 @@ export function LogFood({ record, save, navigate, offerUndo, page }: FoodProps &
   const [picked, setPicked] = useState(!initial && !!recipe)
   const [name, setName] = useState(initial?.name ?? meal?.name ?? recipe?.name ?? '')
   const [facts, setFacts] = useState(() => text(initial ?? (recipe ? portion(recipe, 1) : {})))
+  const [typed, setTyped] = useState<Partial<typeof facts>>({})
   const [servings, setServings] = useState<number | undefined>(initial ? undefined : 1)
   const [at] = useState(() => initial?.eatenAt ?? eatenAt(page.date, meal?.slot))
   const [date, setDate] = useState(at.slice(0, 10))
@@ -50,6 +51,7 @@ export function LogFood({ record, save, navigate, offerUndo, page }: FoodProps &
   const fact = (key: keyof typeof facts, label: string) => <View style={styles.grow}>
     <Field label={label} inputMode="decimal" value={facts[key]} onChangeText={value => {
       setFacts({ ...facts, [key]: value })
+      setTyped({ ...typed, [key]: value })
       setServings(undefined)
     }} />
   </View>
@@ -61,7 +63,7 @@ export function LogFood({ record, save, navigate, offerUndo, page }: FoodProps &
     if (!picked) return
     setPicked(false)
     setRecipeId(undefined)
-    if (servings !== undefined) setFacts(text({}))
+    setFacts({ ...text({}), ...typed })
   }
   const choices = initial || meal || picked ? [] : [...known].filter(([key]) => key.includes(query)).slice(0, 4)
   return <Page title={initial ? 'Edit food' : meal && recipe?.perServing ? 'How much did you eat?' : 'Log food'} label="Food" onBack={() => navigate()}
@@ -79,6 +81,7 @@ export function LogFood({ record, save, navigate, offerUndo, page }: FoodProps &
         setPicked(true)
         setName(item.name)
         setFacts(text(item))
+        setTyped({})
         setRecipeId(item.recipeId)
         setServings(1)
       }} />)}
@@ -88,6 +91,7 @@ export function LogFood({ record, save, navigate, offerUndo, page }: FoodProps &
       <Chips options={portions} value={servings} change={value => {
         setServings(value)
         setFacts(text(portion(recipe, value)))
+        setTyped({})
       }} />
     </View>}
     <View style={{ gap: 10 }}>

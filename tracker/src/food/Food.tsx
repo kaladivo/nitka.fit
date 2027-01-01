@@ -198,11 +198,11 @@ function Week({ record, save, navigate, connect, date, select, offerUndo }: Food
   </ScrollView>
 }
 
-function UndoBar({ undo, edit, restore }: { undo: Undo; edit: (entry: FoodEntry) => void; restore: () => void }) {
+function UndoBar({ undo, edit, restore }: { undo: Undo; edit?: (entry: FoodEntry) => void; restore: () => void }) {
   return <View style={{ backgroundColor: colors.ink, paddingHorizontal: 20 }}>
     <View style={[styles.spread, { minHeight: 56 }]}>
       <Text accessibilityRole="alert" numberOfLines={1} style={[styles.strong, styles.grow, { color: colors.bg }]}>{undo.text}</Text>
-      {undo.entry && <Tap label="Edit entry" onPress={() => edit(undo.entry!)} style={styles.touch}>
+      {undo.entry && edit && <Tap label="Edit entry" onPress={() => edit(undo.entry!)} style={styles.touch}>
         <Text style={[styles.strong, { color: colors.bg }]}>Edit</Text>
       </Tap>}
       <Tap label="Undo" onPress={restore} style={styles.touch}><Text style={[styles.strong, { color: colors.bg }]}>Undo</Text></Tap>
@@ -233,8 +233,8 @@ export default function Food(props: Omit<FoodProps, 'offerUndo'> & { page?: Food
     return () => clearTimeout(timeout)
   }, [undo])
   return <View style={styles.grow}>
-    <Content key={JSON.stringify(props.page)} {...props} offerUndo={offerUndo} />
-    {undo && <UndoBar undo={undo} edit={entry => {
+    <Content {...props} offerUndo={offerUndo} />
+    {undo && <UndoBar undo={undo} edit={props.page ? undefined : entry => {
       offerUndo(undefined)
       props.navigate({ kind: 'log', id: entry.id, date: props.date })
     }} restore={() => {
