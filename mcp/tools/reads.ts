@@ -3,26 +3,29 @@ import { monday } from '../../shared/dates.ts'
 import { duration, formatMeasurement, formatPlan, formatSession } from '../../shared/format.ts'
 import type { FitnessRecord, Session } from '../../shared/types.ts'
 
-export const range = z.strictObject({
-  id: z.string().min(1).optional(),
+export const dates = z.strictObject({
   from: z.iso.date().optional(),
   to: z.iso.date().optional(),
 }).refine(q => !q.from || !q.to || q.from <= q.to, 'from must be on or before to')
 
+export const format = z.enum(['markdown', 'json']).optional()
+
+export const range = dates.safeExtend({ id: z.string().min(1).optional() })
+
 export const view = range.safeExtend({
-  format: z.enum(['markdown', 'json']).optional(),
+  format,
   detail: z.enum(['summary', 'detailed', 'full']).optional(),
 })
 
 type Range = z.infer<typeof range>
 type View = z.infer<typeof view>
 
-function inRange(date: string, q: Range) {
+export function inRange(date: string, q: z.infer<typeof dates>) {
   if (!date) return !q.from && !q.to
   return (!q.from || date >= q.from) && (!q.to || date <= q.to)
 }
 
-function label(value: string) {
+export function label(value: string) {
   return value.replace(/[\r\n]/g, ' ').replace(/[\\`*_{}[\]()<>#!|]/g, '\\$&')
 }
 
@@ -31,7 +34,7 @@ function full(markdown: string, source: unknown, q: View) {
   return markdown + '\n\n```json\n' + JSON.stringify(source, null, 2) + '\n```'
 }
 
-function byTime<T extends { id: string }>(time: (item: T) => string) {
+export function byTime<T extends { id: string }>(time: (item: T) => string) {
   return (a: T, b: T) => {
     const left = time(a)
     const right = time(b)

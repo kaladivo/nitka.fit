@@ -21,9 +21,17 @@ Call `searchExercises` with `{"queries":["Reverse machine fly","Seated dumbbell 
 
 Keep the user's display name. Supply a matching `exerciseId` in `updatePlan` or when logging a spontaneous exercise with `logSet`. Leave it out for custom movements. The first unfinished occurrence with the requested name determines which exercise receives a set. Planned exercises inherit their link when logged. A swap takes a new `toExerciseId` for the replacement and leaves earlier sets intact. Read plans and sessions with `format: "json"` to see the stored links.
 
+## Food
+
+`updateRecipes`, `updateMeals` and `logFood` add or patch documents by ID and remove them with `removeIds`. Send recipes before the meals that link to them. A suggested meal carries `proposed: true` until the person accepts it. Retrying the suggestion leaves an accepted meal accepted. `logFood` refuses a second entry for the same planned meal unless it says `anotherPortion: true`, so the assistant and the person cannot both log one dinner by accident.
+
+`getShoppingList` works the list out from accepted meals and their recipes. It names any meal it could not count. `updateShoppingList` stores only extras and amounts already bought, and the server builds the item IDs. Kilograms and grams of one ingredient share an item, as do litres and millilitres. Other units stay separate, so recipes should use the same name and unit for an ingredient.
+
+Calories and macros stay unknown until someone supplies them. Totals marked partial cover only the entries with values.
+
 ## Tool safety
 
-Seven tools read the connected record. A separate read-only tool, `searchExercises`, searches the bundled catalog without opening the record. All tools require OAuth and declare `openWorldHint: false`. Only `addNote`, `startSession` and `logSet` are additive writes. The other nine writes declare `destructiveHint: true` because they can replace data, change a workout or mark an activity skipped. For example, `recordMeasurement` can overwrite an existing reading by ID.
+Ten tools read the connected record. A separate read-only tool, `searchExercises`, searches the bundled catalog without opening the record. All tools require OAuth and declare `openWorldHint: false`. Only `addNote`, `startSession` and `logSet` are additive writes. The other thirteen writes declare `destructiveHint: true` because they can replace or remove data, change a workout or mark an activity skipped. For example, `recordMeasurement` can overwrite an existing reading by ID.
 
 The [tool discovery test](tools.test.ts) checks the flags returned by `tools/list` against each tool’s intended effect. Recheck that list whenever a tool gains a new way to modify a record.
 
