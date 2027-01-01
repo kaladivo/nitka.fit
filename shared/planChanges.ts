@@ -1,3 +1,4 @@
+import { target as exerciseTarget } from './format.ts'
 import type { Activity, Plan } from './types.ts'
 
 export type PlanSummary = { title: string; date: string; target: string; exercises: string[] }
@@ -18,11 +19,9 @@ export function summarize(item: Activity): PlanSummary {
     title: item.title || item.activity,
     date: item.date,
     target: target.filter(Boolean).join(' · '),
-    exercises: (item.exercises ?? []).map(e => {
-      const reps = Array.isArray(e.reps) ? e.reps.join('–') : e.reps
-      return [e.name + ' · ' + e.sets + ' × ' + reps + ' reps',
-        e.restSec !== undefined && e.restSec + ' s rest', e.rir !== undefined && e.rir + ' RIR'].filter(Boolean).join(' · ')
-    }),
+    exercises: (item.exercises ?? []).map(e => [e.name, exerciseTarget(e),
+      e.restSec !== undefined && e.restSec + ' s rest', e.rir !== undefined && e.rir + ' RIR',
+      e.superset && 'superset ' + e.superset].filter(Boolean).join(' · ')),
   }
 }
 

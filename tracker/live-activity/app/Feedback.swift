@@ -83,13 +83,16 @@ final class Feedback: NSObject, AVAudioPlayerDelegate {
     defaults.set(enabled, forKey: "feedback." + name)
   }
 
+  // Reaching a hold target sounds like the end of a rest and shares its preference.
+  private func tone(_ cue: String) -> String { cue == "hold" ? "rest" : cue }
+
   func play(_ cue: String, preview: Bool = false) {
     guard UIApplication.shared.applicationState == .active else { return }
     if preview ? cue == "set" : enabled("haptics") {
       switch cue {
       case "set": UIImpactFeedbackGenerator(style: .light).impactOccurred()
       case "finish": UINotificationFeedbackGenerator().notificationOccurred(.success)
-      case "rest":
+      case "rest", "hold":
         let tap = UIImpactFeedbackGenerator(style: .soft)
         tap.impactOccurred()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.145) {
@@ -98,7 +101,8 @@ final class Feedback: NSObject, AVAudioPlayerDelegate {
       default: break
       }
     }
-    guard enabled(cue) || preview, let sound = sound(cue) else { return }
+    let tone = tone(cue)
+    guard enabled(tone) || preview, let sound = sound(tone) else { return }
     player?.stop()
     player = sound
     if !sound.play() { release(sound) }
@@ -126,7 +130,7 @@ final class Feedback: NSObject, AVAudioPlayerDelegate {
 
   func schedule(key: String?, card: WorkoutCard?) async {
     if let key, let card, let end = card.deadline, end > Date.now {
-      deadline = (key, end, card.rest == nil ? "bell" : "rest")
+      deadline = (key, end, card.rest != nil ? "rest" : card.holdStart != nil ? "hold" : "bell")
     } else {
       deadline = nil
     }
@@ -142,7 +146,7 @@ final class Feedback: NSObject, AVAudioPlayerDelegate {
       bell.player.stop()
       release(bell.player)
     }
-    guard let deadline, deadline.end > Date.now, !interrupted || deadline.cue == "rest" else { return }
+    guard let deadline, deadline.end > Date.now, !interrupted || deadline.cue != "bell" else { return }
     // Schedule on the audio clock so locking the phone doesn't suspend the bell.
     if deadline.cue == "bell", enabled("bell"), let sound = sound("bell") {
       if sound.play(atTime: sound.deviceCurrentTime + max(0, deadline.end.timeIntervalSinceNow)) {
@@ -164,17 +168,26 @@ final class Feedback: NSObject, AVAudioPlayerDelegate {
     center.removePendingNotificationRequests(withIdentifiers: [identifier])
     center.removeDeliveredNotifications(withIdentifiers: [identifier])
     guard enabled("alerts"), let (key, end, cue) = deadline, end > Date.now else { return }
-    let rest = cue == "rest"
+    let bellCue = cue == "bell"
     let settings = await center.notificationSettings()
     guard settings.authorizationStatus == .authorized else { return }
     let content = UNMutableNotificationContent()
-    content.title = rest ? "Rest complete" : "Meditation goal reached"
-    content.body = rest ? "Ready for your next set." : "Keep going or stop to save your time."
-    content.userInfo = ["workout": key, "deadline": Int((end.timeIntervalSince1970 * 1000).rounded())]
-    if enabled(cue), settings.soundSetting == .enabled, rest || bell?.end != end {
-      content.sound = UNNotificationSound(named: UNNotificationSoundName(cue + ".wav"))
+    switch cue {
+    case "rest":
+      content.title = "Rest complete"
+      content.body = "Ready for your next set."
+    case "hold":
+      content.title = "Hold target reached"
+      content.body = "Stop the timer to log your set."
+    default:
+      content.title = "Meditation goal reached"
+      content.body = "Keep going or stop to save your time."
     }
-    if rest {
+    content.userInfo = ["workout": key, "deadline": Int((end.timeIntervalSince1970 * 1000).rounded())]
+    if enabled(tone(cue)), settings.soundSetting == .enabled, !bellCue || bell?.end != end {
+      content.sound = UNNotificationSound(named: UNNotificationSoundName(tone(cue) + ".wav"))
+    }
+    if cue == "rest" {
       content.categoryIdentifier = "nitka.rest"
       if enabled("sensitive"), settings.timeSensitiveSetting == .enabled {
         content.interruptionLevel = .timeSensitive
@@ -182,7 +195,7 @@ final class Feedback: NSObject, AVAudioPlayerDelegate {
     }
     let interval = end.timeIntervalSinceNow
     guard interval > 0 else { return }
-    let bellFallback = !rest && content.sound != nil
+    let bellFallback = bellCue && content.sound != nil
     if bellFallback {
       content.categoryIdentifier = "nitka.bellFallback"
       timer?.invalidate()

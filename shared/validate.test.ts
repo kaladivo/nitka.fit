@@ -96,3 +96,17 @@ test('plan and session exercise IDs must be nonempty strings but may refer to a 
   expect(record.plans[0].activities[0].exercises?.[0].exerciseId).toBe('future-press')
   expect(record.sessions[0].exercises?.[0].exerciseId).toBe('future-press')
 })
+
+test('timed, drop and planned load fields are optional but checked when present', () => {
+  const exercise = { name: 'Carry', sets: 2, reps: 1, durationSeconds: 40, kgPerHand: 24, warmupSets: 1 }
+  const set = { reps: 1, durationSeconds: 40, kgPerHand: 24, isDrop: true, completedAt: session.startedAt }
+  const planned = (fields = {}) =>
+    json(planFile, { ...plan, activities: [{ ...activity, exercises: [{ ...exercise, ...fields }] }] })
+  const logged = (fields = {}) =>
+    json(sessionFile, { ...session, exercises: [{ name: 'Carry', superset: 'A', sets: [{ ...set, ...fields }] }] })
+  expect(parseFiles([planned(), logged()]).errors).toEqual([])
+  for (const file of [
+    planned({ durationSeconds: 0 }), planned({ kg: 48 }), planned({ warmupSets: -1 }), planned({ reps: undefined }),
+    logged({ durationSeconds: 0 }), logged({ isDrop: 'yes' }), logged({ completedAt: date + 'T10:00:00' }), logged({ reps: undefined }),
+  ]) expect(parseFiles([file]).errors).toHaveLength(1)
+})

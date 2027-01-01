@@ -444,7 +444,7 @@ function Tracker({ store, update, linkToOpen, consumeLink }: {
   }
 
   return <View style={[styles.grow, desktop && { flexDirection: 'row' }]}>
-    {desktop && root && <View accessibilityRole="navigation" style={{
+    {desktop && root && <View role="navigation" style={{
       width: 204, paddingTop: 40, borderRightWidth: 1, borderColor: colors.line, gap: 48,
     }}>
       <View style={[styles.row, { paddingHorizontal: 26, gap: 10 }]}>
@@ -485,7 +485,7 @@ function Tracker({ store, update, linkToOpen, consumeLink }: {
       {exercise && !store.deleted && <ExerciseDetails key={exercise.exerciseId ?? exercise.name} exercise={exercise} link={link} sessions={record.sessions} close={close} />}
       {ongoing.length > 0 && <SessionBanner sessions={ongoing} open={item => show(item, 'live')} />}
     </View>
-    {!desktop && root && <View accessibilityRole="navigation" style={{ ...styles.row, gap: 0, borderTopColor: colors.line, borderTopWidth: 1 }}>
+    {!desktop && root && <View role="navigation" style={{ ...styles.row, gap: 0, borderTopColor: colors.line, borderTopWidth: 1 }}>
       {tabs.map(([name, icon]) => {
         const color = tab === name ? colors.ink : colors.muted
         return <Tap key={name} onPress={() => setTab(name)} label={name} current={tab === name}

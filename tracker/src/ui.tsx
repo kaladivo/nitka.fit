@@ -70,7 +70,7 @@ export function Action({ title, icon, onPress, tone = 'accent', disabled }: {
       backgroundColor: { danger: colors.warning, dark: colors.ink, accent: colors.accent, outline: 'transparent' }[tone],
       borderColor: colors.line, borderWidth: tone === 'outline' ? 1 : 0 }}>
     {icon && <Icon name={icon} color={color} size={20} />}
-    <Text style={[styles.strong, { color, fontSize: 17 }]}>{title}</Text>
+    <Text style={[styles.strong, { color, fontSize: 17, flexShrink: 1, textAlign: 'center' }]}>{title}</Text>
   </Tap>
 }
 export function Row({ icon, title, detail, onPress, trailing, selected, completed, expanded, disabled }: {
@@ -136,4 +136,44 @@ export function Dialog({ label, close, children }: { label: string; close: () =>
       </SafeAreaView> : content}
     </View>
   </Modal>
+}
+
+export function Sheet({ label, title, close, children, footer }: {
+  label: string; title: string; close: () => void; children: ReactNode; footer?: ReactNode
+}) {
+  const desktop = useDesktop()
+  return <Modal transparent animationType="fade" accessibilityLabel={title} onRequestClose={close}>
+    <View style={{ flex: 1, backgroundColor: 'rgba(14,17,15,.5)', justifyContent: desktop ? 'center' : 'flex-end' }}>
+      <Pressable accessible={false} aria-hidden onPress={close} style={StyleSheet.absoluteFill} />
+      <View style={{ maxHeight: '90%', width: '100%', maxWidth: desktop ? 440 : 580, alignSelf: 'center', backgroundColor: colors.bg,
+        borderRadius: 20, borderBottomLeftRadius: desktop ? 20 : 0, borderBottomRightRadius: desktop ? 20 : 0 }}>
+        <SafeAreaView edges={desktop ? [] : ['bottom']}>
+          <View style={[styles.spread, { paddingHorizontal: 22, paddingTop: 16, paddingBottom: 6 }]}>
+            <View style={styles.grow}>
+              <Text style={styles.label}>{label}</Text>
+              <Text accessibilityRole="header" numberOfLines={2} style={styles.heading}>{title}</Text>
+            </View>
+            <Tap label="Close" onPress={close} style={{ ...styles.touch, marginRight: -8 }}><Icon name="x" /></Tap>
+          </View>
+          <ScrollView keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }}
+            contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 6, paddingBottom: 18, gap: 14 }}>
+            {children}
+          </ScrollView>
+          {footer && <View style={{ paddingHorizontal: 22, paddingBottom: 14 }}>{footer}</View>}
+        </SafeAreaView>
+      </View>
+    </View>
+  </Modal>
+}
+
+export function Segments<T extends string>({ options, value, change }: {
+  options: readonly (readonly [T, string])[]; value: T; change: (value: T) => void
+}) {
+  return <View style={{ flexDirection: 'row', gap: 6 }}>{options.map(([key, title]) => {
+    const selected = key === value
+    return <Tap key={key} label={title} selected={selected} onPress={() => { if (!selected) change(key) }} style={{ ...styles.grow, ...styles.touch,
+      borderWidth: 1, borderRadius: 10, borderColor: selected ? colors.ink : colors.line, backgroundColor: selected ? colors.ink : 'transparent' }}>
+      <Text style={[styles.strong, { fontSize: 15, color: selected ? colors.bg : colors.ink }]}>{title}</Text>
+    </Tap>
+  })}</View>
 }

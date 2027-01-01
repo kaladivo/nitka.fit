@@ -24,9 +24,18 @@ struct WorkoutCard: Codable, Hashable {
   let clock: Double
   let rest: Double?
   let duration: Double?
+  let hold: Double?
+  let holdTarget: Double?
+  let timed: Bool?
 
   var start: Date { Date(timeIntervalSince1970: clock / 1000) }
+  // A few seconds ahead during the lead-in.
+  var holdStart: Date? {
+    guard !paused, rest == nil, let hold else { return nil }
+    return start.addingTimeInterval(hold)
+  }
   var deadline: Date? {
+    if let holdStart { return holdTarget.map(holdStart.addingTimeInterval) }
     guard !paused, let seconds = rest ?? duration else { return nil }
     return start.addingTimeInterval(seconds)
   }

@@ -7,8 +7,8 @@ const list = (values: string[]) => escape(values.join(', '))
 const demos = library.filter(item => item.video)
 const play = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M10 8l6 4-6 4z" fill="currentColor" stroke="none"/></svg>'
 
-export const catalogJSON = JSON.stringify(library.map(({ id, name, aliases, primary, secondary, equipment, cues, video }) => ({
-  id, name, aliases, primary, secondary, equipment, cues,
+export const catalogJSON = JSON.stringify(library.map(({ id, name, aliases, primary, secondary, equipment, timed, cues, video }) => ({
+  id, name, aliases, primary, secondary, equipment, timed, cues,
   video: video && 'https://nitka.fit' + media(video), url: base + '/' + id + '/',
 })))
 
@@ -19,6 +19,7 @@ This public catalog is versioned independently of the [fitness record](https://n
 
 Each exercise has a stable \`id\`, a display \`name\`, arrays of \`primary\` and \`secondary\` muscle groups, an \`equipment\` array and a public \`url\`.
 Some entries also have \`aliases\`, technique \`cues\` and a silent MP4 \`video\` URL.
+\`timed: true\` marks holds, carries and other movements logged by time. Plan and log them with \`durationSeconds\` and \`reps: 1\`.
 
 ## Planning and logging
 

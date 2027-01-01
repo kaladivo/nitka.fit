@@ -1,10 +1,11 @@
 import { elapsedMs } from '../../../shared/elapsed'
+import { isWorking } from '../../../shared/workout'
 import type { Activity, FitnessRecord, LoggedSet } from '../../../shared/types'
-import { entries, nameOf, ongoingSessions } from '../record'
+import { entries, nameOf, ongoingSessions, timestamp } from '../record'
 import { isMeditation } from './bell'
 import {
-  editSet, isStrength, logSet, nextStep, previousSets, running, seconds, selectStep, setsFor,
-  steps, suggestedSet, toggleTimer, update, type LiveSession,
+  clock, heldStep, isStrength, logSet, nextStep, previousSets, reopenSet, running, seconds, setsFor,
+  startHold, steps, stopHold, toggleTimer, upcomingSets, update, type LiveSession,
 } from './model'
 
 export type Workout = { meditated?: number; activity: Activity; session: LiveSession; history: Record<string, LoggedSet[]> }
@@ -19,13 +20,17 @@ export function activeWorkout(record: FitnessRecord): Workout | undefined {
 
 function target({ activity, session, history }: Workout) {
   const list = steps(activity, session)
-  const step = nextStep(list, session)
-  const set = step && step.done < step.sets
-    ? suggestedSet(step, history[step.slot] ?? [], setsFor(session, step)) : undefined
-  return { list, step, set: set && label(set).length <= 18 ? set : undefined }
+  // A running hold stays in charge, even while you look at another exercise or after its last planned set.
+  const held = heldStep(list, session)
+  const step = held ?? nextStep(list, session)
+  const upcoming = step ? upcomingSets(step, history[step.slot] ?? [], setsFor(session, step)) : []
+  const set = held ? session.nitkaLive!.hold!.set : upcoming.at(0)
+  return { list, step, held, set, fits: !!set && label(set).length <= 18 }
 }
 
-function label({ kg, kgPerHand, reps }: LoggedSet) {
+function label({ kg, kgPerHand, reps, durationSeconds }: LoggedSet) {
+  const load = kgPerHand != null ? kgPerHand + ' kg/hand' : kg != null ? kg + ' kg' : ''
+  if (durationSeconds) return [load, clock(durationSeconds)].filter(Boolean).join(' × ')
   if (kgPerHand != null) return kgPerHand + ' kg/hand × ' + reps
   return kg != null ? kg + ' kg × ' + reps : reps + (reps === 1 ? ' rep' : ' reps')
 }
@@ -38,7 +43,7 @@ function lastQuickSet(session: LiveSession) {
 
 export function workoutCard(workout: Workout, now: number) {
   const { activity, session } = workout
-  const { list, step, set } = target(workout)
+  const { list, step, held, set, fits } = target(workout)
   const paused = !running(session)
   const elapsed = elapsedMs(session, now) + (workout.meditated ?? 0) * 1000
   const strength = isStrength(activity, session)
@@ -48,17 +53,21 @@ export function workoutCard(workout: Workout, now: number) {
     ? (step.superset.length === 1 ? step.superset : 'Superset ') + (pair.indexOf(step) + 1) + ' · ' : ''
   const done = strength && list.length > 0 && !step
   const rest = step && session.nitkaLive?.restEnd
+  const hold = held && session.nitkaLive?.hold?.start
+  const setName = !step ? '' : !set || isWorking(set) ? step.pending.length ? 'Set ' + (step.done + 1) + '/' + step.sets : 'Extra set'
+    : set.isWarmup ? 'Warm-up' : 'Drop set'
   const duration = quiet ? Math.round((activity.targetMinutes ?? 0) * 60) : 0
   return {
     kind: strength ? 'strength' : quiet ? 'meditation' : 'timer',
     title: (done ? 'All sets logged' : step?.name ?? nameOf(activity)).slice(0, 60),
-    progress: step && set ? (step.done + 1) + '/' + step.sets : undefined,
-    detail: step ? position + (step.done < step.sets ? 'Set ' + (step.done + 1) + '/' + step.sets : 'Extra set')
+    progress: step && set ? set.isWarmup ? 'W' : set.isDrop ? 'Drop' : (step.done + 1) + '/' + step.sets : undefined,
+    detail: step ? position + setName
       : session.distanceKm != null ? session.distanceKm.toFixed(2) + ' km last saved' : undefined,
-    set: set ? label(set) : undefined,
+    set: set && (fits || held) ? label(set) : undefined,
     undo: !!lastQuickSet(session), done, paused,
     clock: paused ? elapsed : now - elapsed,
     rest: rest && rest * 1000 > elapsed ? rest : undefined, duration: duration > 0 ? duration : undefined,
+    hold, holdTarget: hold != null ? set?.durationSeconds : undefined, timed: !!set?.durationSeconds,
   }
 }
 
@@ -77,14 +86,16 @@ export function applyControl(workout: Workout, action: string, id: string, now: 
     const quick = lastQuickSet(session)
     if (!quick || !session.exercises?.length) return
     const exercise = session.exercises.length - 1
-    const undone = editSet(activity, session, { exercise, index: session.exercises[exercise].sets.length - 1 }, undefined, now)
-    const step = steps(activity, undone).find(item => item.slot === quick.slot)
-    return step && selectStep(undone, step)
+    const index = session.exercises[exercise].sets.length - 1
+    return reopenSet(activity, session, { exercise, index, set: session.exercises[exercise].sets[index] }, now)
   }
-  if (action !== 'log' || resting) return
-  const { list, step, set } = target(workout)
-  if (!step || !set) return
-  const logged = logSet(session, list, step, { ...set, id }, now)
+  if (action !== 'log' && action !== 'start' && action !== 'stop') return
+  const { list, step, held, set, fits } = target(workout)
+  if (!step || !set || resting || !held && !fits) return
+  const holding = !!held
+  if (action === 'start') return holding || !set.durationSeconds ? undefined : startHold(session, step, set, now)
+  if (holding !== (action === 'stop')) return
+  const logged = (holding ? stopHold : logSet)(session, list, step, { ...set, id, completedAt: timestamp(new Date(now)) }, now)
   if (logged === session) return
   return { ...logged, nitkaLive: { ...logged.nitkaLive, quickSet: { id, slot: step.slot } } }
 }

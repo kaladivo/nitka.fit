@@ -1,6 +1,7 @@
 import { monday, shift } from '../../shared/dates'
 import { isMeditation } from './live/bell'
-import { isStrength, running } from './live/model'
+import { clock, isStrength, running } from './live/model'
+import { isWorking } from '../../shared/workout'
 import type { Activity, FitnessRecord, LoggedSet, Plan, Session } from '../../shared/types'
 
 const pad = (n: number) => String(Math.abs(n)).padStart(2, '0')
@@ -57,7 +58,7 @@ export function duration(seconds: number) {
 }
 export const statuses = { completed: 'Completed', skipped: 'Skipped', in_progress: 'In progress' }
 export function actual(session: Session) {
-  const sets = session.exercises?.reduce((total, ex) => total + ex.sets.filter(set => !set.isWarmup).length, 0)
+  const sets = session.exercises?.reduce((total, ex) => total + ex.sets.filter(isWorking).length, 0)
   return [
     sets && sets + (sets === 1 ? ' set' : ' sets'),
     session.distanceKm !== undefined && session.distanceKm + ' km',
@@ -66,9 +67,11 @@ export function actual(session: Session) {
 }
 export function setText(set: LoggedSet) {
   const load = set.kg !== undefined ? set.kg + ' kg' : set.kgPerHand !== undefined ? set.kgPerHand + ' kg per hand' : ''
+  const amount = set.durationSeconds ? clock(set.durationSeconds) : set.reps + (set.reps === 1 ? ' rep' : ' reps')
   return [
     set.isWarmup && 'Warm-up',
-    set.reps + (set.reps === 1 ? ' rep' : ' reps') + (load && ' × ' + load),
+    set.isDrop && 'Drop set',
+    amount + (load && ' × ' + load),
     set.rir !== undefined && set.rir + ' RIR',
   ].filter(Boolean).join(' · ')
 }

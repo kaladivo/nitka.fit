@@ -12,6 +12,8 @@ export type Movement = {
   equipment: string[]
   video?: string
   cues?: string[]
+  // Logged by time instead of reps.
+  timed?: boolean
 }
 
 export const library: Movement[] = catalog

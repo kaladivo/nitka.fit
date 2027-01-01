@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { Text, View } from 'react-native'
 import type { Activity, Exercise } from '../../shared/types'
-import { Action, colors, Field, Icon, Page, styles, Tap, useDesktop, type IconName } from './ui'
+import { resolveExercise } from '../../shared/exercises'
+import { Action, colors, Field, Icon, Page, Segments, styles, Tap, useDesktop, type IconName } from './ui'
 import { dateText, id, nameOf, ymd } from './record'
 import { ExerciseField } from './exercises/Search'
+import { linkedToNext, moveAt, removeAt, toggleLink } from './supersets'
 import Calendar from './Calendar'
 import DateField from './DateField'
 
@@ -19,10 +21,14 @@ export function activityIcon(activity: string): IconName {
 
 type Draft = ReturnType<typeof draft>
 function draft(exercise?: Exercise) {
+  const timed = !!exercise?.durationSeconds
   return {
     key: id(), original: exercise, name: exercise?.name ?? '', exerciseId: exercise?.exerciseId,
     sets: String(exercise?.sets ?? 3),
-    reps: Array.isArray(exercise?.reps) ? exercise.reps.join('-') : String(exercise?.reps ?? 10),
+    timed, seconds: String(exercise?.durationSeconds ?? 30),
+    reps: Array.isArray(exercise?.reps) ? exercise.reps.join('-') : String(timed ? 10 : exercise?.reps ?? 10),
+    load: String(exercise?.kgPerHand ?? exercise?.kg ?? ''), perHand: exercise?.kgPerHand !== undefined,
+    warmups: String(exercise?.warmupSets ?? ''),
     rest: String(exercise ? exercise.restSec ?? '' : 90),
     rir: String(exercise?.rir ?? ''), superset: exercise?.superset ?? '', notes: exercise?.notes ?? '',
   }
@@ -34,56 +40,83 @@ function number(text: string, label: string, whole = false, min = 0) {
   }
   return value
 }
-function exercise(d: Draft, index: number): Exercise {
-  if (!d.name.trim()) throw new Error('Give exercise ' + (index + 1) + ' a name.')
+function amount(d: Draft): Pick<Exercise, 'reps' | 'durationSeconds'> {
+  if (d.timed) return { reps: 1, durationSeconds: number(d.seconds, 'time', true, 1) }
   const [low, high, extra] = d.reps.split(/[-–]/)
   const min = number(low, 'reps', true, 1)
   if (extra !== undefined) throw new Error('Use a count or range for reps, like 8 or 8-12.')
+  return { reps: high === undefined ? min : [min, number(high, 'upper rep limit', true, min)], durationSeconds: undefined }
+}
+function exercise(d: Draft, index: number): Exercise {
+  if (!d.name.trim()) throw new Error('Give exercise ' + (index + 1) + ' a name.')
+  const load = d.load.trim() ? number(d.load, 'weight') : undefined
   return {
     ...d.original, name: d.name.trim(), exerciseId: d.exerciseId, sets: number(d.sets, 'sets', true, 1),
-    reps: high === undefined ? min : [min, number(high, 'upper rep limit', true, min)],
+    ...amount(d), kg: d.perHand ? undefined : load, kgPerHand: d.perHand ? load : undefined,
+    warmupSets: d.warmups.trim() ? number(d.warmups, 'warm-up sets', true) : undefined,
     restSec: d.rest.trim() ? number(d.rest, 'rest time', true) : undefined,
-    rir: d.rir.trim() ? number(d.rir, 'reps in reserve', true) : undefined,
-    superset: d.superset.trim() || undefined, notes: d.notes.trim() || undefined,
+    rir: d.rir.trim() ? number(d.rir, 'reps left', true) : undefined,
+    superset: d.superset || undefined, notes: d.notes.trim() || undefined,
   }
 }
 
-function ExerciseForm({ item, index, change, remove }: {
-  item: Draft; index: number; change: (item: Draft) => void; remove: () => void
+function ExerciseForm({ item, index, count, change, move, remove }: {
+  item: Draft; index: number; count: number; change: (item: Draft) => void; move: (by: -1 | 1) => void; remove: () => void
 }) {
   const desktop = useDesktop()
-  const [advanced, setAdvanced] = useState(Boolean(item.superset || item.rir || item.notes))
-  function input(key: keyof Omit<Draft, 'original' | 'key'>) {
+  const [advanced, setAdvanced] = useState(Boolean(item.load || item.warmups || item.rir || item.notes))
+  function input(key: keyof Omit<Draft, 'original' | 'key' | 'timed' | 'perHand'>) {
     return { value: item[key], onChangeText: (value: string) => change({ ...item, [key]: value }) }
+  }
+  function rename(name: string, exerciseId?: string) {
+    const movement = resolveExercise(name, exerciseId)
+    change({ ...item, name, exerciseId, timed: movement ? !!movement.timed : item.timed })
   }
   const trash = <Tap label={'Remove exercise ' + (index + 1)} style={{ ...styles.touch, height: 49, marginTop: 24 }} onPress={remove}>
     <Icon name="trash-2" size={18} color={colors.muted} />
   </Tap>
-  return <View style={{ gap: 10, paddingTop: 14, borderTopColor: colors.line, borderTopWidth: 1 }}>
+  return <View style={{ gap: 10 }}>
     <View style={desktop ? [styles.row, { alignItems: 'flex-start' }] : { gap: 10 }}>
       <View style={[styles.row, { alignItems: 'flex-start', gap: 6 }, desktop && styles.grow]}>
         <View style={styles.grow}>
-          <ExerciseField label={'Exercise ' + (index + 1)} value={item.name}
-            onChange={(name, exerciseId) => change({ ...item, name, exerciseId })} />
+          <ExerciseField label={'Exercise ' + (index + 1)} value={item.name} onChange={rename} />
         </View>
         {!desktop && trash}
       </View>
       <View style={[styles.row, desktop && { width: 252 }]}>
         <View style={styles.grow}><Field label="Sets" inputMode="numeric" {...input('sets')} /></View>
-        <View style={styles.grow}><Field label="Reps" placeholder="8-12" {...input('reps')} /></View>
+        <View style={styles.grow}>{item.timed
+          ? <Field label="Time (s)" inputMode="numeric" {...input('seconds')} />
+          : <Field label="Reps" placeholder="8-12" {...input('reps')} />}</View>
         <View style={styles.grow}><Field label="Rest (s)" inputMode="numeric" {...input('rest')} /></View>
       </View>
       {desktop && trash}
     </View>
-    <Tap style={{ ...styles.row, minHeight: 44, gap: 7 }} onPress={() => setAdvanced(!advanced)}>
-      <Icon name={advanced ? 'minus' : 'plus'} size={16} /><Text style={styles.detail}>Superset, RIR and cues</Text>
-    </Tap>
+    <View style={[styles.row, { gap: 0 }]}>
+      <Tap expanded={advanced} style={{ ...styles.row, ...styles.grow, minHeight: 44, gap: 7 }} onPress={() => setAdvanced(!advanced)}>
+        <Icon name={advanced ? 'minus' : 'plus'} size={16} />
+        <Text style={[styles.detail, { flexShrink: 1 }]}>Time, weight, warm-ups and more</Text>
+      </Tap>
+      {count > 1 && ([[-1, 'up'], [1, 'down']] as const).map(([by, direction]) => <Tap key={direction}
+        label={'Move exercise ' + (index + 1) + ' ' + direction} disabled={index + by < 0 || index + by === count}
+        style={{ ...styles.touch, width: 44 }} onPress={() => move(by)}>
+        <Icon name={by < 0 ? 'arrow-up' : 'arrow-down'} size={18} color={colors.muted} />
+      </Tap>)}
+    </View>
     {advanced && <>
-      <View style={styles.row}>
-        <View style={styles.grow}><Field label="Superset" placeholder="A" {...input('superset')} /></View>
-        <View style={styles.grow}><Field label="Reps in reserve" inputMode="numeric" {...input('rir')} /></View>
+      <Segments options={[['reps', 'Reps'], ['time', 'Time']]} value={item.timed ? 'time' : 'reps'}
+        change={value => change({ ...item, timed: value === 'time' })} />
+      <View style={[styles.row, { alignItems: 'flex-end' }]}>
+        <View style={styles.grow}><Field label="Weight (kg)" inputMode="decimal" placeholder="Optional" {...input('load')} /></View>
+        <Tap label="Weight per hand" selected={item.perHand} style={{ ...styles.row, ...styles.grow, minHeight: 49, gap: 7 }}
+          onPress={() => change({ ...item, perHand: !item.perHand })}>
+          <Icon name={item.perHand ? 'check-square' : 'square'} size={17} /><Text style={styles.body}>Per hand</Text>
+        </Tap>
       </View>
-      <Text style={styles.detail}>Use the same letter on exercises you want to alternate.</Text>
+      <View style={styles.row}>
+        <View style={styles.grow}><Field label="Warm-up sets" inputMode="numeric" placeholder="0" {...input('warmups')} /></View>
+        <View style={styles.grow}><Field label="Reps left (RIR)" inputMode="numeric" {...input('rir')} /></View>
+      </View>
       <Field label="Exercise cues" placeholder="Pause at the chest" {...input('notes')} />
     </>}
   </View>
@@ -158,9 +191,21 @@ export default function Planner({ date, initial, type, choose, onBack, onSave }:
     </View>
   </>
   const movements = strength && <>
-    {exercises.map((item, index) => <ExerciseForm key={item.key} item={item} index={index}
-      change={next => setExercises(exercises.map(x => x === item ? next : x))}
-      remove={() => setExercises(exercises.filter(x => x !== item))} />)}
+    <View>{exercises.map((item, index) => {
+      const follows = linkedToNext(exercises, index - 1)
+      const linked = linkedToNext(exercises, index)
+      return <View key={item.key} style={!follows && { paddingTop: 14, borderTopColor: colors.line, borderTopWidth: 1 }}>
+        {!!item.superset && !follows && <Text style={[styles.label, { marginBottom: 10 }]}>Superset {item.superset}</Text>}
+        <ExerciseForm item={item} index={index} count={exercises.length}
+          change={next => setExercises(exercises.map(x => x === item ? next : x))}
+          move={by => setExercises(moveAt(exercises, index, by))}
+          remove={() => setExercises(removeAt(exercises, index))} />
+        {index < exercises.length - 1 && <Tap label={'Superset with next, exercises ' + (index + 1) + ' and ' + (index + 2)}
+          selected={linked} style={{ ...styles.row, minHeight: 44, gap: 7 }} onPress={() => setExercises(toggleLink(exercises, index))}>
+          <Icon name={linked ? 'check-square' : 'square'} size={17} /><Text style={styles.detail}>Superset with next</Text>
+        </Tap>}
+      </View>
+    })}</View>
     <Action title="Add exercise" icon="plus" tone="outline" onPress={() => setExercises([...exercises, draft()])} />
   </>
   const targets = <View style={styles.row}>

@@ -48,10 +48,11 @@ test('the public catalog, static pages and tracker links agree on each exercise 
   expect(index).toContain('https://nitka.fit/exercises/v1/index.md')
   expect(index).toContain('https://nitka.fit/exercises/v1/exercises.json')
   expect(catalog).toHaveLength(library.length)
-  for (const [i, {id, name, video}] of library.entries()) {
+  for (const [i, {id, name, video, timed}] of library.entries()) {
     const path = '/exercises/' + id + '/'
     expect(catalog[i]).toMatchObject({id, name, url: 'https://nitka.fit' + path})
     expect(catalog[i]).not.toHaveProperty('sha256')
+    expect(catalog[i].timed).toBe(timed)
     expect(list.includes('href="' + path + '"')).toBe(true)
     const page = readFileSync(join(output, path, 'index.html'), 'utf8')
     expect(page).toContain('href="https://app.nitka.fit/?exercise=' + id + '"')

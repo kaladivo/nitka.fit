@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { monday } from '../../shared/dates.ts'
 import { duration, formatMeasurement, formatPlan, formatSession } from '../../shared/format.ts'
 import type { FitnessRecord, Session } from '../../shared/types.ts'
+import { isWorking } from '../../shared/workout.ts'
 
 export const range = z.strictObject({
   id: z.string().min(1).optional(),
@@ -85,7 +86,7 @@ function sessionSummary(sessions: Session[], date: (s: Session) => string) {
       if (completed.length) {
         parts.push(completed.length + ' completed')
         const withSets = completed.filter(s => s.exercises)
-        const sets = withSets.flatMap(s => s.exercises ?? []).flatMap(e => e.sets).filter(s => !s.isWarmup)
+        const sets = withSets.flatMap(s => s.exercises ?? []).flatMap(e => e.sets).filter(isWorking)
         if (withSets.length) {
           const partial = withSets.length < completed.length ? ' (partial)' : ''
           parts.push(sets.length + (sets.length === 1 ? ' working set' : ' working sets') + partial)

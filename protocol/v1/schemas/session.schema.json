@@ -24,6 +24,8 @@
         "properties": {
           "name": { "type": "string", "minLength": 1 },
           "exerciseId": { "type": "string", "minLength": 1, "description": "Optional stable Nitka catalog ID for this movement. Keep the display name even when linked." },
+          "superset": { "type": "string", "description": "Exercises with the same label were alternated as a superset." },
+          "replaces": { "type": "string", "description": "Name of the exercise this one replaced during the session." },
           "sets": { "type": "array", "items": { "$ref": "#/$defs/set" } },
           "notes": { "type": "string" }
         }
@@ -38,13 +40,17 @@
       "type": "object",
       "required": ["reps"],
       "properties": {
-        "reps": { "type": "integer", "minimum": 0 },
+        "reps": { "type": "integer", "minimum": 0, "description": "For a timed set, the number of holds or carries, usually 1." },
+        "durationSeconds": { "type": "integer", "minimum": 1, "description": "Time under tension for a hold, carry or other timed set." },
         "kg": { "type": "number", "minimum": 0 },
         "kgPerHand": { "type": "number", "minimum": 0 },
         "rir": { "type": "integer", "minimum": 0 },
-        "isWarmup": { "type": "boolean" }
+        "isWarmup": { "type": "boolean" },
+        "isDrop": { "type": "boolean", "description": "A lighter continuation of the previous working set without rest." },
+        "completedAt": { "type": "string", "format": "date-time", "description": "When the set ended. Consecutive times show the pace and rest between sets." }
       },
-      "dependentSchemas": { "kg": { "properties": { "kgPerHand": false } } }
+      "dependentSchemas": { "kg": { "properties": { "kgPerHand": false } } },
+      "not": { "properties": { "isWarmup": { "const": true }, "isDrop": { "const": true } }, "required": ["isWarmup", "isDrop"] }
     }
   }
 }

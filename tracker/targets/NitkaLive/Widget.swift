@@ -34,19 +34,26 @@ private struct Reading {
     guard let duration = card.duration else { return false }
     return card.paused ? card.clock >= duration * 1000 : context.isStale
   }
+  var hold: Date? { notice == nil ? card.holdStart : nil }
+  var timing: Bool { rest || hold != nil || card.kind != "strength" }
   var label: String {
     if notice != nil { return "Nitka" }
     if card.paused { return card.kind == "strength" ? "Paused" : card.title + " · Paused" }
     if rest { return "Rest" }
+    if hold != nil { return card.title }
     if card.done { return "Strength" }
     return card.kind == "strength" ? card.detail ?? "Strength" : card.title
+  }
+
+  func time(_ seconds: Int) -> String {
+    Duration.seconds(seconds).formatted(.time(pattern: seconds >= 3600 ? .hourMinuteSecond : .minuteSecond))
   }
 
   @ViewBuilder func timer(_ target: Double? = nil) -> some View {
     if card.paused {
       let elapsed = Int(card.clock / 1000)
       let seconds = target.map { max(0, Int($0) - elapsed) } ?? elapsed
-      Text(Duration.seconds(seconds), format: .time(pattern: seconds >= 3600 ? .hourMinuteSecond : .minuteSecond))
+      Text(time(seconds))
     } else if let target, target > 0 {
       Text(timerInterval: card.start...card.start.addingTimeInterval(target), countsDown: true)
     } else {
@@ -58,6 +65,7 @@ private struct Reading {
     if notice != nil { Image(systemName: "exclamationmark.circle") }
     else if card.paused { Image(systemName: "pause.fill") }
     else if rest { timer(card.rest) }
+    else if let hold { Text(hold, style: .timer) }
     else if card.done || reached { Image(systemName: "checkmark") }
     else if card.kind == "strength" { Text(card.progress ?? "–") }
     else { timer(card.duration) }
@@ -66,13 +74,15 @@ private struct Reading {
   @ViewBuilder var headline: some View {
     if let notice { Text(notice) }
     else if rest { timer(card.rest) }
+    else if let hold { Text(hold, style: .timer) }
     else if card.kind == "strength" { Text(card.title) }
     else { timer(reached ? nil : card.duration) }
   }
 
   var caption: String? {
     if notice != nil { return nil }
-    if rest { return "Next · " + card.title }
+    if rest { return ["Next · " + card.title, card.set].compactMap { $0 }.joined(separator: "\n") }
+    if hold != nil { return card.holdTarget.map { "Target " + time(Int($0)) } }
     if reached { return "Goal reached" }
     if card.duration != nil { return "Remaining" }
     if card.kind == "strength" { return card.paused ? card.detail : card.set }
@@ -113,9 +123,9 @@ private struct Controls: View {
       HStack {
         reading.headline.font(.system(size: 32, weight: .bold).width(.condensed))
           .minimumScaleFactor(0.58)
-          .frame(maxWidth: reading.rest || card.kind != "strength" ? 128 : nil, alignment: .leading)
-        if let caption = reading.caption, reading.rest || card.kind != "strength" || card.paused {
-          Text(caption).font(.subheadline).foregroundStyle(.white.opacity(0.78)).minimumScaleFactor(0.74)
+          .frame(maxWidth: reading.timing ? 128 : nil, alignment: .leading)
+        if let caption = reading.caption, reading.timing || card.paused {
+          Text(caption).font(.subheadline).foregroundStyle(.white.opacity(0.78)).minimumScaleFactor(0.74).lineLimit(2)
         }
         Spacer(minLength: 0)
         if card.kind == "strength" && !card.paused && !card.done && reading.notice == nil {
@@ -129,12 +139,16 @@ private struct Controls: View {
           control("resume", "Resume", "play.fill", primary: true)
           link("Finish", finish: true)
         } else if card.kind == "strength" {
-          if card.undo { control("undo", "Undo", "arrow.uturn.backward").frame(width: 90) }
+          if card.undo && reading.hold == nil { control("undo", "Undo", "arrow.uturn.backward").frame(width: 90) }
           if reading.rest {
             control("extend", "+15s", "").accessibilityLabel("Add 15 seconds")
             control("skip", "Skip rest", "forward.end.fill")
           } else if card.done {
             link("Open to finish", finish: true)
+          } else if card.set != nil, reading.hold != nil {
+            control("stop", "Stop and log", "stop.fill", primary: true)
+          } else if let set = card.set, card.timed == true {
+            control("start", "Start " + set, "play.fill", primary: true)
           } else if let set = card.set {
             control("log", "Log " + set, "checkmark", primary: true)
           } else {

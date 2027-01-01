@@ -2,11 +2,11 @@ import { render, type ComponentChildren } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { date, RecordBrowser } from './RecordBrowser'
 import { Markdown } from './Markdown'
-import { duration, getFitnessContext } from '../shared/format'
+import { amount, duration, getFitnessContext, load, target } from '../shared/format'
 import { exerciseKey } from '../shared/exercises'
 import { ExerciseName } from './ExerciseName'
 import { readNote } from '../shared/note'
-import type { Activity, FitnessRecord, LoggedSet, Session } from '../shared/types'
+import type { Activity, FitnessRecord, Session } from '../shared/types'
 import { isViewerKey, readEvolu } from '../sync/reader.ts'
 import { asOf, importFiles, inspect, inspectEvolu, inspectText, type Source } from './local'
 
@@ -34,7 +34,7 @@ function Target({ item }: {item: Activity}) {
     {item.targetMinutes != null && <p>{item.targetMinutes} min target</p>}
     {item.targetKm != null && <p>{item.targetKm} km target</p>}
     {item.exercises?.map(exercise => <p>
-      <ExerciseName {...exercise} /> · {exercise.sets} × {Array.isArray(exercise.reps) ? exercise.reps.join('–') : exercise.reps} reps
+      <ExerciseName {...exercise} /> · {target(exercise)}
       {exercise.restSec != null && ' · ' + exercise.restSec + ' s rest'}
       {exercise.rir != null && ' · RIR ' + exercise.rir}
       {exercise.superset && ' · Superset ' + exercise.superset}
@@ -42,11 +42,6 @@ function Target({ item }: {item: Activity}) {
     </p>)}
     {item.notes && <p>{item.notes}</p>}
   </>
-}
-
-function load(set: LoggedSet) {
-  if (set.kgPerHand != null) return set.kgPerHand + ' kg per hand × '
-  return set.kg != null ? set.kg + ' kg × ' : ''
 }
 
 function SessionDetail({record, session, open}: {record: FitnessRecord; session: Session; open: Open}) {
@@ -75,8 +70,9 @@ function SessionDetail({record, session, open}: {record: FitnessRecord; session:
             <span class="signal">Not in plan</span>}
         </strong>
         <div>{exercise.sets.map(set => <p>
-          {set.isWarmup ? 'Warm-up · ' : ''}{load(set)}{set.reps} reps{set.rir != null && ' · RIR ' + set.rir}
-        </p>)}</div>
+          {set.isWarmup && 'Warm-up · '}{set.isDrop && 'Drop · '}{load(set) && load(set) + ' × '}{amount(set)}
+          {!set.durationSeconds && ' reps'}{set.rir != null && ' · RIR ' + set.rir}
+        </p>)}{exercise.superset && <p>Superset {exercise.superset}</p>}</div>
         {exercise.notes && <p>{exercise.notes}</p>}
       </div>)}
       {session.notes && <p>{session.notes}</p>}

@@ -9,12 +9,18 @@ const exercise = z.strictObject({
   name: z.string().min(1),
   exerciseId: z.string().min(1).optional(),
   sets: positive,
-  reps: z.union([positive, repRange]),
+  reps: z.union([positive, repRange]).optional(),
+  durationSeconds: positive.optional(),
+  kg: z.number().nonnegative().optional(),
+  kgPerHand: z.number().nonnegative().optional(),
+  warmupSets: z.int().nonnegative().optional(),
   restSec: z.int().nonnegative().optional(),
   rir: z.int().nonnegative().optional(),
   superset: z.string().optional(),
   notes: z.string().optional(),
-})
+}).refine(e => e.reps !== undefined || e.durationSeconds !== undefined, 'Provide reps, or durationSeconds for a timed exercise.')
+  .refine(e => e.kg === undefined || e.kgPerHand === undefined, 'Provide kg or kgPerHand, never both.')
+  .transform(({ reps = 1, ...rest }) => ({ ...rest, reps }))
 
 const activity = z.strictObject({
   id: z.string().min(1),
@@ -53,7 +59,7 @@ function mergeExercises(previous: Exercise[], next: Exercise[]) {
     }
     const original = matched[index] ?? (available.has(previous[index]) ? previous[index] : undefined)
     if (!original) return item
-    const { restSec, rir, superset, notes, ...retained } = original
+    const { durationSeconds, kg, kgPerHand, warmupSets, restSec, rir, superset, notes, ...retained } = original
     if (!matched[index]) delete retained.exerciseId
     return { ...retained, ...item }
   })

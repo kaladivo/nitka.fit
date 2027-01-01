@@ -39,6 +39,25 @@ Every planned or logged exercise has a display `name`. Its optional `exerciseId`
 
 The [catalog format](https://nitka.fit/exercises/v1/index.md) is versioned independently of the record. Published IDs stay stable across renames and media changes. Never derive them from a display name, video filename or position in the list.
 
+## Timed sets, drop sets and planned load
+
+These fields are optional. Records without them stay valid.
+
+| Field | On | Meaning |
+| --- | --- | --- |
+| `durationSeconds` | Planned exercise, logged set | Time per set for a hold or carry. Set `reps` to 1 for a single hold. |
+| `kg` or `kgPerHand` | Planned exercise, logged set | Total load or load per hand, never both. On a planned exercise, this is the target for working sets. |
+| `warmupSets` | Planned exercise | Warm-up sets before the working sets. `sets` does not include them. |
+| `isWarmup`, `isDrop` | Logged set | A warm-up, or a lighter set straight after the previous working set without rest. Neither counts as a working set. Never set both. |
+| `completedAt` | Logged set | When the set ended, with a UTC offset or `Z`. Omit if unknown. |
+| `superset` | Planned exercise, logged exercise | Exercises with the same label alternate. Rest after each round uses the `restSec` of the last member in that round. |
+
+`reps` stays required on a timed set so older v1 readers validate the record and show one rep, while readers that know `durationSeconds` show the time. If a set has several holds, `reps` is the hold count and `durationSeconds` is the time of each hold. See the [session view](v1/formats/session.md#timed-sets-and-drop-sets) for an example.
+
+Movements marked `timed: true` in the [catalog](https://nitka.fit/exercises/v1/index.md) default to timed sets.
+
+When a person swaps an exercise during a session, a client can write `replaces` on the logged exercise with the name of the exercise it replaced.
+
 ## How records change
 
 1. **Plan.** Assign the week and each planned activity stable IDs. Use local calendar dates. Include each occurrence of a recurring activity separately, so a change to Thursday leaves Friday alone. Keep an activity's ID when moving it, even across weeks.

@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test'
-import { formatSession, getFitnessContext } from './format'
+import { formatPlan, formatSession, getFitnessContext } from './format'
+import { summarize } from './planChanges'
 import { emptyRecord, type Measurement, type Session } from './types'
 
 const date = '2027-01-03'
@@ -61,6 +62,40 @@ test('consecutive sets preserve warm-ups, load changes, RIR positions and zero v
   expect(text).toContain('warm-up · 5 kg × 3 · 5 kg × 4/5/6 · RIR 0/–/1 · 5 kg per hand × 4 · 5 kg × 0')
   expect(text).toContain('3 reps · sets (last) · Form')
   expect(text).toContain('- Good')
+})
+
+test('timed sets show time, drops stay out of working counts and neither joins a different kind of set', () => {
+  const session = completed('s', date, { activity: 'lift', exercises: [
+    { name: 'Plank', superset: 'A', sets: [
+      { reps: 1, durationSeconds: 45 }, { reps: 1, durationSeconds: 90 }, { reps: 2, durationSeconds: 20 }, { reps: 12 },
+    ] },
+    { name: 'Carry', sets: [{ reps: 1, durationSeconds: 60, kgPerHand: 24, isWarmup: true }, { reps: 1, durationSeconds: 40, kgPerHand: 24 }] },
+    { name: 'Row', sets: [{ reps: 8, kg: 60 }, { reps: 6, kg: 60, isDrop: true }, { reps: 5, kg: 60, isDrop: true }, { reps: 7, kg: 60 }] },
+  ] })
+  const text = formatSession(session)
+  expect(text).toContain('- Plank · 45 s/1 min 30 s/2 × 20 s · 12 reps · superset A')
+  expect(text).toContain('- Carry · warm-up · 24 kg per hand × 1 min · 24 kg per hand × 40 s')
+  expect(text).toContain('- Row · 60 kg × 8 · drop · 60 kg × 6/5 · 60 kg × 7')
+  const record = emptyRecord()
+  record.sessions.push(session)
+  expect(getFitnessContext(record, date)).toContain('Lift · 1 completed · 7 working sets')
+})
+
+test('plans and change summaries show time, load, warm-ups and supersets', () => {
+  const activity = { id: 'a', activity: 'lift', date, exercises: [
+    { name: 'Plank', sets: 3, reps: 1, durationSeconds: 90, superset: 'A' },
+    { name: 'Squat', sets: 3, reps: 5, kg: 100, warmupSets: 1, restSec: 0 },
+    { name: 'Press', sets: 2, reps: [8, 10] as [number, number], kgPerHand: 20, warmupSets: 2 },
+  ] }
+  const text = formatPlan({ version: 1, id: 'p', weekStart: '2026-12-28', activities: [activity] })
+  expect(text).toContain('- Plank · 3 × 1 min 30 s · superset A')
+  expect(text).toContain('- Squat · 3 × 5 reps · 100 kg · 1 warm-up set · rest 0 s')
+  expect(text).toContain('- Press · 2 × 8–10 reps · 20 kg per hand · 2 warm-up sets')
+  expect(summarize(activity).exercises).toEqual([
+    'Plank · 3 × 1 min 30 s · superset A',
+    'Squat · 3 × 5 reps · 100 kg · 1 warm-up set · 0 s rest',
+    'Press · 2 × 8–10 reps · 20 kg per hand · 2 warm-up sets',
+  ])
 })
 
 test('latest observations are separated by unit, exclude future dates and break ties by ID', () => {
