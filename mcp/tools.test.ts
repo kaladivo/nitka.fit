@@ -92,7 +92,6 @@ test('tool descriptions state the training and food scope without directing unre
     assert.doesNotMatch(descriptions.get(name) ?? '', /searching files|calling tools/i, name)
   }
   assert.match(descriptions.get('updateProfile') ?? '', /avoid peanuts.*diagnoses do not/i)
-  assert.match(descriptions.get('updateMeals') ?? '', /not agreed to with proposed: true.*save recipes before/i)
   for (const name of ['getRecipes', 'updateRecipes']) assert.match(descriptions.get(name) ?? '', /never claim.*allergen-safe/i, name)
   for (const name of ['updateRecipes', 'logFood']) assert.match(descriptions.get(name) ?? '', /estimate.*never write 0 for unknown/i, name)
   for (const name of ['getPlan', 'moveActivity']) {

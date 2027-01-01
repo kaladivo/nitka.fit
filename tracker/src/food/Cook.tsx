@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
-import { Platform, ScrollView, Text, View } from 'react-native'
+import { ScrollView, Text, View } from 'react-native'
 import { ingredientText } from '../../../shared/food'
 import { duration } from '../../../shared/format'
 import { Progress } from '../live/Frame'
@@ -20,7 +20,7 @@ export default function Cook({ record, navigate, page }: FoodProps & { page: Ext
   const meal = record.meals.find(m => m.id === page.mealId)
   const key = page.mealId ?? page.recipeId
   const [session] = useState(() => cooking(key))
-  const [step, setStep] = useState(session.step)
+  const [place, setStep] = useState(session.step)
   const [showAll, setShowAll] = useState(false)
   const [now, setNow] = useState(Date.now)
   const ticking = [...session.timers.values()].some(timer => timer.end > now)
@@ -33,6 +33,7 @@ export default function Cook({ record, navigate, page }: FoodProps & { page: Ext
   if (!recipe) return <Gone close={() => navigate()} />
   const { steps, ingredients } = recipe
   const factor = (meal?.servings || page.servings || recipe.servings) / recipe.servings
+  const step = Math.min(place, Math.max(steps.length - 1, 0))
   const last = step >= steps.length - 1
 
   function go(next: number) {
@@ -49,13 +50,14 @@ export default function Cook({ record, navigate, page }: FoodProps & { page: Ext
     setNow(Date.now())
   }
   const finish = () => navigate({ kind: 'log', mealId: meal?.id, recipeId: page.recipeId, date: meal?.date ?? ymd() })
+  const servings = recipe.servings * factor
   const elsewhere = [...session.timers].filter(([index]) => index !== step)
   return <View style={[styles.grow, desktop && { width: '100%', maxWidth: 820, alignSelf: 'center' }]}>
     <View style={{ paddingHorizontal: 22, paddingTop: 12, gap: 10 }}>
       <View style={styles.spread}>
         <Tap label="Leave cooking" onPress={() => navigate()} style={{ ...styles.touch, marginLeft: -9 }}><Icon name="chevron-down" size={25} /></Tap>
         <Text numberOfLines={1} style={[styles.strong, styles.grow, { textAlign: 'center' }]}>{recipe.name}</Text>
-<Tap label="Ingredients" expanded={showAll} onPress={() => setShowAll(!showAll)} style={{ ...styles.touch, marginRight: -9 }}>
+        <Tap label="Ingredients" expanded={showAll} onPress={() => setShowAll(!showAll)} style={{ ...styles.touch, marginRight: -9 }}>
           <Icon name={showAll ? 'x' : 'list'} size={23} />
         </Tap>
       </View>
@@ -87,6 +89,9 @@ export default function Cook({ record, navigate, page }: FoodProps & { page: Ext
         if (!active) return <Tap key={index} label={'Step ' + (index + 1) + ', ' + item.text} onPress={() => go(index)}>{body}</Tap>
         return <View key={index} style={{ gap: 16 }}>
           {body}
+          {factor !== 1 && <Text style={[styles.detail, { paddingLeft: 38 }]}>
+            Cooking {servings} {servings === 1 ? 'serving' : 'servings'}. Amounts in the steps are for {recipe.servings}.
+          </Text>}
           {used.length > 0 && <View style={{ paddingLeft: 38, gap: 4 }}>
             {used.map((ingredient, i) => <Text key={i} style={styles.body}>
               <Text style={styles.strong}>{ingredientText(ingredient, factor)}{ingredient.amount !== undefined && ' '}</Text>{ingredient.name}
@@ -99,9 +104,9 @@ export default function Cook({ record, navigate, page }: FoodProps & { page: Ext
                 {timer.end > now ? clock(Math.ceil((timer.end - now) / 1000)) : 'Time’s up'}
               </Text>
               <Action title={timer.end > now ? 'Cancel' : 'Clear'} tone="outline" onPress={() => stop(index)} />
-            </View> : <Action title={'Start timer, ' + duration(item.timerSeconds)} icon="clock" tone="outline"
+            </View> : <Action title={'Start ' + duration(item.timerSeconds) + ' timer'} icon="clock" tone="outline"
               onPress={() => start(index, item.timerSeconds!)} />}
-            {timer && timer.end > now && Platform.OS !== 'web' && <Text style={styles.detail}>Keep Nitka open to hear it.</Text>}
+            {timer && timer.end > now && <Text style={styles.detail}>Keep Nitka open to hear the timer.</Text>}
           </View>}
         </View>
       })}

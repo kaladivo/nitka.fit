@@ -29,7 +29,8 @@ export function amountText(amount: number, unit?: string) {
   }
   const whole = Math.floor(amount)
   const fraction = { 0.25: '¼', 0.33: '⅓', 0.5: '½', 0.67: '⅔', 0.75: '¾' }[round(amount - whole)]
-  return (fraction ? (whole || '') + fraction : round(amount)) + (unit ? ' ' + unit : '')
+  const name = amount <= 1 ? unit?.replace(/(?<=[a-z]{2}[^s])s$/, '') : unit
+  return (fraction ? (whole || '') + fraction : round(amount)) + (name ? ' ' + name : '')
 }
 
 export function ingredientText({ amount, unit }: Ingredient, factor = 1) {

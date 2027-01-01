@@ -16,9 +16,10 @@ function Item({ line, toggle, remove }: { line: ShoppingLine; toggle: () => void
   const { name, unit, need, remaining, done, partial, meals, item } = line
   const started = !done && remaining < need
   const amount = done ? need && amountText(need, unit) : remaining && amountText(remaining, unit)
-  const detail = [started && 'Have ' + amountText(need - remaining, unit), partial && (item?.extra === true ? 'Plus the extra you added' : 'Plus an unmeasured amount'), meals.join(', ')].filter(Boolean).join(' · ')
+  const detail = [started && 'Have ' + amountText(need - remaining, unit), typeof item?.extra === 'number' && meals.length > 0 && 'Includes ' + amountText(item.extra, item.unit) + ' extra',
+    partial && (item?.extra === true ? 'Plus your extra' : 'Plus more (no amount)'), meals.join(', ')].filter(Boolean).join(' · ')
   return <View style={[styles.row, styles.rule, { gap: 0 }]}>
-    <Tap label={[name, amount && (started ? amount + ' more' : amount), done ? 'done' : 'to buy'].filter(Boolean).join(', ')} selected={done} onPress={toggle}
+    <Tap label={[name, amount && (started ? amount + ' more' : amount), !done && detail, done ? 'done' : 'to buy'].filter(Boolean).join(', ')} selected={done} onPress={toggle}
       style={{ ...styles.row, ...styles.grow, minHeight: 62, paddingVertical: 10, gap: 14 }}>
       <View style={{ width: 28, height: 28, borderRadius: 8, borderWidth: done ? 0 : 1.5, borderColor: colors.muted,
         backgroundColor: done ? colors.ink : colors.paper, alignItems: 'center', justifyContent: 'center' }}>
@@ -34,7 +35,7 @@ function Item({ line, toggle, remove }: { line: ShoppingLine; toggle: () => void
   </View>
 }
 
-export default function Shopping({ record, save, navigate, initial }: FoodProps & { initial: string }) {
+export default function Shopping({ record, save, navigate, offerUndo, initial }: FoodProps & { initial: string }) {
   const [week, setWeek] = useState(monday(initial))
   const [draft, setDraft] = useState('')
   const before = useRef(new Map<string, ShoppingItem['got']>())
@@ -63,21 +64,28 @@ export default function Shopping({ record, save, navigate, initial }: FoodProps 
     const { name, notes, amount, unit } = ingredient(draft.trim())
     const line = findLine(list, week, { name, amount, unit })
     const stored = line?.item?.unit ?? line?.unit ?? unit
-    const extra = amount ? base(amount, unit).amount / base(1, stored).amount : true
-    const got = typeof line?.item?.got === 'number' && amount ? line.item.got : undefined
+    const before = line?.item?.extra
+    const added = typeof before === 'number' ? before : 0
+    const extra = amount ? added + base(amount, unit).amount / base(1, stored).amount : before ?? true
+    // A ticked line reopens for the new item. Otherwise what is already bought still counts.
+    const got = typeof line?.item?.got === 'number' && (amount || !line.done) ? line.item.got : undefined
     put(line?.name ?? [name, notes].filter(Boolean).join(', '), stored, { extra, got }, line?.item)
     setDraft('')
   }
+  function remove({ name, unit, meals, item }: ShoppingLine) {
+    put(name, unit, { extra: undefined, got: meals.length ? item?.got : undefined }, item)
+    offerUndo({ text: 'Removed ' + name, restore: current => ({ ...current, shopping: upsert(current.shopping, item!) }) })
+  }
   const row = (line: ShoppingLine) => <Item key={line.id} line={line} toggle={() => toggle(line)}
-    remove={line.item?.extra ? () => put(line.name, line.unit, { extra: undefined, got: line.meals.length ? line.item?.got : undefined }, line.item) : undefined} />
+    remove={line.item?.extra ? () => remove(line) : undefined} />
 
   return <Page title="Shopping" onBack={() => navigate()} action={<View style={[styles.row, { gap: 0 }]}>
     <Tap label="Previous week" onPress={() => setWeek(shift(week, -7))} style={styles.touch}><Icon name="chevron-left" /></Tap>
-    <Text style={styles.label}>{dateText(week, { day: 'numeric', month: 'short' })} – {dateText(shift(week, 6), { day: 'numeric', month: 'short' })}</Text>
+    <Text style={styles.label}>{dateText(week, { day: 'numeric', month: 'short' })}–{dateText(shift(week, 6), { day: 'numeric', month: 'short' })}</Text>
     <Tap label="Next week" onPress={() => setWeek(shift(week, 7))} style={styles.touch}><Icon name="chevron-right" /></Tap>
   </View>}>
     {list.length > 0 && <View style={{ gap: 8 }}>
-      <Text accessibilityRole="alert" style={styles.strong}>{left.length ? left.length + ' to buy · ' + done.length + ' done' : 'Nothing left to buy'}</Text>
+      <Text style={styles.strong}>{left.length ? left.length + ' to buy · ' + done.length + ' done' : 'Nothing left to buy'}</Text>
       <Progress ratio={done.length / list.length} />
     </View>}
     <View style={[styles.row, { alignItems: 'flex-end' }]}>
@@ -93,7 +101,7 @@ export default function Shopping({ record, save, navigate, initial }: FoodProps 
     {!list.length && <Empty title="Nothing to buy this week">Plan a meal with a recipe to list its ingredients, or add items above.</Empty>}
     {unlisted.length > 0 && <Text style={styles.detail}>No recipe for {unlisted.map(m => m.name).join(', ')}. Add anything you need for {unlisted.length === 1 ? 'it' : 'them'} above.</Text>}
     {suggested > 0 && <Row title={suggested === 1 ? '1 suggested meal isn’t included' : suggested + ' suggested meals aren’t included'}
-      detail="Add them to your plan to get their ingredients" onPress={() => navigate({ kind: 'suggestions' })} />}
+      detail={suggested === 1 ? 'Add it to your plan to include its ingredients' : 'Add them to your plan to include their ingredients'} onPress={() => navigate({ kind: 'suggestions' })} />}
     {done.length > 0 && <View>
       <Text accessibilityRole="header" style={styles.label}>Done</Text>
       {done.map(row)}

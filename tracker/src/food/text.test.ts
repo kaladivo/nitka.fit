@@ -16,6 +16,11 @@ test('mixed fractions count, and amounts that can’t be scaled stay as typed', 
     { name: 'flour', amount: 1.5, unit: 'cups' }, { name: 'sugar', amount: 1, unit: 'tbsp' },
     { name: '2-3 carrots', notes: 'sliced' }, { name: '100g/4oz butter' },
   ])
+  expect(parseIngredients('2% milk\n7up\n2 x 400 g tins tomatoes\n1/0 cup rice\n, diced\n0,125 l milk\n1,250 kg beef\n1 clove garlic\n2 tablespoons oil')).toEqual([
+    { name: '2% milk' }, { name: '7up' }, { name: '2 x 400 g tins tomatoes' }, { name: '1/0 cup rice' }, { name: ', diced' },
+    { name: 'milk', amount: 0.125, unit: 'l' }, { name: 'beef', amount: 1.25, unit: 'kg' },
+    { name: 'garlic', amount: 1, unit: 'cloves' }, { name: 'oil', amount: 2, unit: 'tbsp' },
+  ])
 })
 
 test('numbers and times read the way people type them', () => {
@@ -32,12 +37,16 @@ test('editing one line keeps what an assistant stored on the others', () => {
   expect(parseIngredients([lines[0], '300 g rice'].join('\n'), saved)).toEqual([
     saved[0], { name: 'rice', amount: 300, unit: 'g', aisle: 'Pantry' },
   ])
+  expect(parseIngredients('3 sprigs Thyme', [{ ...saved[0], name: 'Thyme' }])).toEqual([{ name: 'Thyme', amount: 3, unit: 'sprigs', aisle: 'Produce' }])
 })
 
 test('steps pick up their timer and survive a round trip', () => {
   const saved = [{ text: 'Simmer the rice.', timerSeconds: 720 }, { text: 'Serve.' }]
   expect(stepLine(saved[0])).toBe('Simmer the rice. (12 min)')
   expect(parseSteps(saved.map(stepLine).join('\n'), saved)).toEqual(saved)
+  expect(parseSteps('Turn after 1 hour. (30 min)\n(12 min)')).toEqual([
+    { text: 'Turn after 1 hour.', timerSeconds: 1800 }, { text: '(12 min)', timerSeconds: 720 },
+  ])
   expect(parseSteps('1. Simmer the rice. (10 min)\nRest for 30 seconds\nBake 1 hour\nServe 4 people')).toEqual([
     { text: 'Simmer the rice.', timerSeconds: 600 }, { text: 'Rest for 30 seconds', timerSeconds: 30 },
     { text: 'Bake 1 hour', timerSeconds: 3600 }, { text: 'Serve 4 people' },

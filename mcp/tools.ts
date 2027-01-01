@@ -137,12 +137,12 @@ export function registerTools(server: McpServer, record: FitnessRecord): void {
     mealPatch, updateMeals)
   read('getRecipes', `List saved recipes, or read full recipes by ID or search text in a recipe or ingredient name. ${allergens}`,
     recipeView, getRecipes)
-  write('updateRecipes', 'change', `Save, patch or remove recipes by ID. New recipes need name, servings, ingredients and steps. Supplied ingredients, steps or perServing replace the stored ones completely. Use one consistent name and unit per ingredient across recipes so the shopping list adds up. ${estimates} ${allergens}`,
+  write('updateRecipes', 'change', `Save, patch or remove recipes by ID. New recipes need name, servings, ingredients and steps. Supplied ingredients, steps or perServing replace the stored ones completely. Use one consistent name and unit per ingredient across recipes so the shopping list adds up. List every measured ingredient, including water, and keep amounts out of the steps, because only ingredients scale with servings. ${estimates} ${allergens}`,
     recipePatch, updateRecipes)
   read('getShoppingList', 'Read the shopping list for the week containing weekStart, worked out from accepted meals and extras. States meals that could not be included. Defaults to UTC today.',
     shoppingView, getShoppingList)
   write('updateShoppingList', 'change', 'Set what to buy on top of the planned meals (extra) and what is bought or already at home (got) for the week containing weekStart. Use the name and unit shown on the list. Amounts are totals, not additions. Use true when no amount is given and false to clear.',
     shoppingPatch, updateShoppingList)
-  write('logFood', 'change', `Log, correct or remove food eaten, by ID. Reuse the ID on retry. New entries need name and eatenAt with an offset. Nutrition values are totals for what was eaten. Link a planned meal with plannedMealId. If that meal is already logged, update its entry, or set anotherPortion: true for a further portion. ${estimates}`,
+  write('logFood', 'change', `Log, correct or remove food eaten, by ID. Reuse the ID on retry. New entries need name and eatenAt, the person’s local time with their UTC offset rather than Z, so the food counts on the right day. Nutrition values are totals for what was eaten. Link a planned meal with plannedMealId. If that meal is already logged, update its entry, or set anotherPortion: true for a further portion. ${estimates}`,
     foodPatch, logFood)
 }

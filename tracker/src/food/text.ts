@@ -1,20 +1,24 @@
 import { amountText, nutrients } from '../../../shared/food'
 import type { Ingredient, Nutrition, Recipe } from '../../../shared/types'
 
-const units = ['g', 'kg', 'ml', 'l', 'tsp', 'tbsp', 'cup', 'cups', 'oz', 'lb', 'clove', 'cloves', 'slice', 'slices',
-  'can', 'cans', 'tin', 'tins', 'pack', 'packs', 'head', 'bunch', 'pinch', 'handful']
+// Each spelling maps to one stored unit, so "1 clove" and "2 cloves" share a shopping line.
+const units = new Map(Object.entries({
+  g: 'gram grams', kg: 'kilogram kilograms', ml: 'millilitre millilitres milliliter milliliters', l: 'litre litres liter liters',
+  tsp: 'teaspoon teaspoons', tbsp: 'tablespoon tablespoons', oz: 'ounce ounces', lb: 'lbs pound pounds', cups: 'cup', cloves: 'clove',
+  slices: 'slice', cans: 'can', tins: 'tin', packs: 'pack', heads: 'head', sprigs: 'sprig', bunch: 'bunches', pinch: 'pinches', handful: 'handfuls',
+}).flatMap(([unit, spellings]) => [unit, ...spellings.split(' ')].map(spelling => [spelling, unit] as const)))
 const fractions: Record<string, number> = { '¼': 0.25, '⅓': 1 / 3, '½': 0.5, '⅔': 2 / 3, '¾': 0.75 }
 
 /** Reads "1,250", "12,5" and "650 kcal" the way people type them. */
 export function number(text: string) {
   const [, digits] = /^([\d.,]+)\s*(?:kcal|cal|g|min)?$/i.exec(text.trim()) ?? []
-  const value = digits ? Number(/^\d{1,3}(,\d{3})+$/.test(digits) ? digits.replaceAll(',', '') : digits.replace(',', '.')) : NaN
+  const value = digits ? Number(/^[1-9]\d{0,2}(,\d{3})+$/.test(digits) ? digits.replaceAll(',', '') : digits.replace(',', '.')) : NaN
   return Number.isFinite(value) && value >= 0 ? value : undefined
 }
 
 function amount(text: string) {
   const [, whole, fraction, ones, top, bottom] = /^(\d*(?:[.,]\d+)?)\s*([¼⅓½⅔¾])?$|^(?:(\d+)\s+)?(\d+)\/(\d+)$/.exec(text) ?? []
-  if (bottom) return Number(ones ?? 0) + Number(top) / Number(bottom) || undefined
+  if (bottom) return Number(bottom) ? Number(ones ?? 0) + Number(top) / Number(bottom) : undefined
   return (number(whole ?? '') ?? 0) + (fractions[fraction] ?? 0) || undefined
 }
 
@@ -22,18 +26,17 @@ export function ingredientLine({ name, amount, unit, notes }: Ingredient) {
   return [amount !== undefined && amountText(amount, unit), name].filter(Boolean).join(' ') + (notes ? ', ' + notes : '')
 }
 
-/** "2-3 carrots" and "100g/4oz butter" have no single amount, so they stay as typed. */
-export function ingredient(line: string): Ingredient {
-  const [, quantity, rest] = /^(\d+\s+\d+\/\d+|[\d.,/]*\s?[¼⅓½⅔¾]|[\d.,/]+)\s*(.+)$/.exec(line) ?? []
-  const value = quantity && !/^[-–]|^[a-z]*\//i.test(rest) && amount(quantity.trim())
-  const [text, ...notes] = (value ? rest : line).split(/,\s+/)
-  const [first, ...words] = text.split(/\s+/)
+/** Lines without one clear amount, such as "2-3 carrots", "2% milk" or "7up", stay as typed. */
+export function ingredient(line: string, known: (string | undefined)[] = []): Ingredient {
+  const [, quantity, gap, rest] = /^(\d+\s+\d+\/\d+|[\d.,/]*\s?[¼⅓½⅔¾]|[\d.,/]+)(\s*)(.+)$/.exec(line) ?? []
+  const [first = '', ...words] = (rest ?? '').split(/\s+/)
   const short = first.replace(/\.$/, '')
-  const unit = value && words.length && units.includes(short.toLowerCase()) ? short : undefined
-  return {
-    name: unit ? words.join(' ') : text, ...(value && { amount: value }), ...(unit && { unit }),
-    ...(notes.length && { notes: notes.join(', ') }),
-  }
+  const unit = words.length ? known.includes(short) ? short : units.get(short.toLowerCase()) : undefined
+  const clear = quantity && (unit || gap) && !/^(?:[-–%×]|x\b|[a-z]*\/)/i.test(rest)
+  const value = clear ? amount(/^(kg|l)$/.test(unit ?? '') ? quantity.trim().replace(',', '.') : quantity.trim()) : undefined
+  const [name, ...notes] = (!value ? line : unit ? words.join(' ') : rest).split(/,\s+/)
+  if (!name) return { name: line }
+  return { name, ...(value && { amount: value }), ...(value && unit && { unit }), ...(notes.length && { notes: notes.join(', ') }) }
 }
 
 const lines = (text: string) => text.split(/\r?\n/).map(line => line.trim().replace(/^[-•*]\s+/, '')).filter(Boolean)
@@ -45,7 +48,7 @@ export function parseIngredients(text: string, previous: Ingredient[] = []): Ing
   return lines(text).map(line => {
     const kept = original.get(line)
     if (kept) return kept
-    const item = ingredient(line)
+    const item = ingredient(line, previous.map(item => item.unit))
     const aisle = aisles.get(item.name.toLowerCase())
     return aisle ? { ...item, aisle } : item
   })
@@ -54,7 +57,10 @@ export function parseIngredients(text: string, previous: Ingredient[] = []): Ing
 const count = '(\\d+\\s+\\d+/\\d+|\\d+/\\d+|\\d*(?:[.,]\\d+)?[¼⅓½⅔¾]|\\d+(?:[.,]\\d+)?)'
 const duration = new RegExp(count + '\\s*(s|secs?|seconds?|m|mins?|minutes?|h|hrs?|hours?)\\b(?:\\s*(?:and\\s+)?(\\d+)\\s*(s|secs?|seconds?|m|mins?|minutes?)\\b)?', 'i')
 const inSeconds = (count = '', unit = '') => (amount(count) ?? 0) * (/^s/i.test(unit) ? 1 : /^m/i.test(unit) ? 60 : 3600)
+const written = /\s*\((\d+)\s*(s|min|h)\)$/
 export function timer(text: string) {
+  const [, exact, size] = written.exec(text) ?? []
+  if (exact) return inSeconds(exact, size) || undefined
   const [, first, unit, second, smaller] = duration.exec(text) ?? []
   return Math.round(inSeconds(first, unit) + (second ? inSeconds(second, smaller) : 0)) || undefined
 }
@@ -77,7 +83,7 @@ export function parseSteps(text: string, previous: Recipe['steps'] = []): Recipe
     const kept = original.get(line)
     if (kept) return kept
     const timerSeconds = timer(line)
-    const text = line.replace(/^\d+[.)]\s+/, '').replace(/\s*\(\d+\s*(s|min|h)\)$/, '')
+    const text = line.replace(/^\d+[.)]\s+/, '').replace(written, '') || line
     return { text, ...(timerSeconds && { timerSeconds }) }
   })
 }

@@ -59,8 +59,8 @@ test('shopping IDs are stable, safe filenames that keep names and units apart', 
 })
 
 test('amounts read the way a cook would say them', () => {
-  expect([amountText(1300, 'g'), amountText(0.25, 'l'), amountText(1.5, 'tbsp'), amountText(0.5), amountText(3)])
-    .toEqual(['1.3 kg', '250 ml', '1½ tbsp', '½', '3'])
+  expect([amountText(1300, 'g'), amountText(0.25, 'l'), amountText(1.5, 'tbsp'), amountText(0.5), amountText(3), amountText(1, 'cloves'), amountText(2, 'cloves')])
+    .toEqual(['1.3 kg', '250 ml', '1½ tbsp', '½', '3', '1 clove', '2 cloves'])
 })
 
 test('unknown nutrition stays unknown in portions, totals and the assistant view', () => {

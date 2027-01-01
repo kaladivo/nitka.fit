@@ -39,12 +39,20 @@ export function accept(meals: Meal[], accepted: Meal[]) {
   })
 }
 
+/** Applies only what the person changed in a form, so an edit that synced meanwhile survives. */
+export function merge<T extends object>(live: T | undefined, opened: T | undefined, edited: T): T {
+  if (!live || !opened) return edited
+  const before = new Map(Object.entries(opened))
+  const changed = Object.entries(edited).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(before.get(key)))
+  return { ...live, ...Object.fromEntries(changed) }
+}
+
 /** Most recent first, one per name, with the portion last logged. */
-export function recentFoods(food: FoodEntry[], count = 6): (Nutrition & { name: string })[] {
+export function recentFoods(food: FoodEntry[]): (Nutrition & { name: string })[] {
   const recent = new Map<string, FoodEntry>()
   for (const entry of food.toSorted((a, b) => Date.parse(b.eatenAt) - Date.parse(a.eatenAt))) {
     const key = entry.name.trim().toLowerCase()
     if (!recent.has(key)) recent.set(key, entry)
   }
-  return [...recent.values()].slice(0, count)
+  return [...recent.values()]
 }

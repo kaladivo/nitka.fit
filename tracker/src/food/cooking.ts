@@ -16,6 +16,7 @@ export function isCooking(key: string) {
 export function cooking(key: string) {
   const current = isCooking(key) && sessions.get(key)
   if (current) return current
+  finishCooking(key)
   const session: Cooking = { step: 0, timers: new Map(), startedAt: Date.now() }
   sessions.set(key, session)
   return session
@@ -33,5 +34,7 @@ export function stopTimer(timers: Cooking['timers'], step: number) {
   timers.delete(step)
 }
 
-/** Forgets the place. A timer still running keeps its ring. */
-export const finishCooking = (key: string) => { sessions.delete(key) }
+export function finishCooking(key: string) {
+  sessions.get(key)?.timers.forEach(timer => timer.stop())
+  sessions.delete(key)
+}

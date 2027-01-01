@@ -23,17 +23,25 @@ export function Stepper({ label, value, change, min = 1, zero }: {
   return <View style={[styles.spread, styles.rule, { paddingBottom: 10 }]}>
     <Text style={[styles.strong, styles.grow]}>{value || !zero ? label : zero}</Text>
     <View style={[styles.row, { gap: 4 }]}>
-      <Tap label={'Fewer, ' + label} disabled={value <= min} onPress={() => change(Math.max(min, Math.ceil(value) - 1))} style={styles.touch}>
+      <Tap label={'Fewer ' + label.toLowerCase()} disabled={value <= min} onPress={() => change(Math.max(min, Math.ceil(value) - 1))} style={styles.touch}>
         <Icon name="minus" />
       </Tap>
       <Text style={[styles.heading, { minWidth: 34, textAlign: 'center', fontVariant: ['tabular-nums'] }]}>{value}</Text>
-      <Tap label={'More, ' + label} onPress={() => change(Math.floor(value) + 1)} style={styles.touch}><Icon name="plus" /></Tap>
+      <Tap label={'More ' + label.toLowerCase()} onPress={() => change(Math.floor(value) + 1)} style={styles.touch}><Icon name="plus" /></Tap>
     </View>
   </View>
 }
 
 export const ServingsToCook = (props: { value: number; change: (value: number) => void }) =>
-  <Stepper label={props.value === 1 ? 'Serving to cook' : 'Servings to cook'} zero="Leftovers, nothing to cook or buy" min={0} {...props} />
+  <Stepper label={props.value === 1 ? 'Serving to cook' : 'Servings to cook'} zero="Leftovers · nothing to buy" min={0} {...props} />
+
+export function Choice({ title, detail, onPress }: { title: string; detail?: string; onPress: () => void }) {
+  return <Tap label={'Use ' + title} style={{ ...styles.row, ...styles.rule, minHeight: 48, paddingVertical: 8 }} onPress={onPress}>
+    <Text style={[styles.body, styles.grow]}>{title}</Text>
+    {!!detail && <Text style={styles.detail}>{detail}</Text>}
+    <Icon name="plus" size={17} />
+  </Tap>
+}
 
 export function Ingredients({ items, factor = 1 }: { items: Ingredient[]; factor?: number }) {
   return <View>{items.map((item, i) => <View key={i} style={[styles.row, styles.rule, { paddingVertical: 11, alignItems: 'baseline' }]}>

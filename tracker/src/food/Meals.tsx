@@ -6,9 +6,9 @@ import DateField from '../DateField'
 import { dateText, id, upsert } from '../record'
 import { Action, colors, Field, Icon, Page, Row, styles, Tap } from '../ui'
 import type { FoodProps } from './Food'
-import { accept, recipeOf, suggestions, type FoodPage } from './model'
+import { accept, merge, recipeOf, suggestions, type FoodPage } from './model'
 import { isCooking } from './cooking'
-import { Chips, RecipeBody, RecipeFacts, ServingsToCook } from './parts'
+import { Chips, Choice, RecipeBody, RecipeFacts, ServingsToCook } from './parts'
 import { nutritionText } from './text'
 
 const slotOptions = slots.map(slot => [slot, slot[0].toUpperCase() + slot.slice(1)] as const)
@@ -56,10 +56,10 @@ export function MealPage({ record, save, navigate, offerUndo, id }: FoodProps & 
       <RecipeFacts recipe={leftovers ? { ...recipe, minutes: undefined } : recipe} />
       <ServingsToCook value={servings} change={value => save({ ...record, meals: upsert(record.meals, { ...meal, servings: value }) })} />
       {!leftovers && <RecipeBody recipe={recipe} factor={servings / recipe.servings} />}
-    </> : <Text style={styles.detail}>{meal.recipeId ? 'Linked recipe was deleted.' : 'No recipe linked.'} Choose one to get its ingredients on your shopping list.</Text>}
+    </> : <Text style={styles.detail}>{meal.recipeId ? 'This meal’s recipe was deleted.' : 'No recipe linked.'} Choose one to add its ingredients to your shopping list.</Text>}
     <View>
       {!recipe && <Row title="Choose a recipe" icon="book" onPress={() => navigate({ kind: 'plan', id: meal.id, date: meal.date })} />}
-      {recipe && leftovers && <Row title="View recipe" icon="book" onPress={() => navigate({ kind: 'recipe', id: recipe.id })} />}
+      {recipe && <Row title="View recipe" icon="book" onPress={() => navigate({ kind: 'recipe', id: recipe.id })} />}
       <Row title="Edit or move" icon="edit-2" onPress={() => navigate({ kind: 'plan', id: meal.id, date: meal.date })} />
       {!meal.proposed && <Row title="Remove from plan" icon="trash-2" onPress={remove} />}
     </View>
@@ -67,7 +67,8 @@ export function MealPage({ record, save, navigate, offerUndo, id }: FoodProps & 
 }
 
 export function PlanMeal({ record, save, navigate, select, page }: FoodProps & { page: Extract<FoodPage, { kind: 'plan' }> }) {
-  const initial = record.meals.find(m => m.id === page.id)
+  const live = record.meals.find(m => m.id === page.id)
+  const [initial] = useState(live)
   const [recipeId, setRecipeId] = useState(initial?.recipeId ?? page.recipeId)
   const recipe = recipeOf(record, { recipeId })
   const [name, setName] = useState(initial?.name ?? recipe?.name ?? '')
@@ -80,7 +81,7 @@ export function PlanMeal({ record, save, navigate, select, page }: FoodProps & {
   const validDate = /^\d{4}-\d\d-\d\d$/.test(date)
   function submit() {
     const meal: Meal = { ...initial ?? { version: 1, id: id() }, date, slot, name: name.trim(), recipeId, servings: recipe ? servings : undefined }
-    save({ ...record, meals: upsert(record.meals, meal) })
+    save({ ...record, meals: upsert(record.meals, merge(live, initial, meal)) })
     select(date)
     if (initial) navigate()
     else navigate(undefined, 'finish')
@@ -95,13 +96,13 @@ export function PlanMeal({ record, save, navigate, select, page }: FoodProps & {
         <Tap label="Unlink recipe" onPress={() => setRecipeId(undefined)} style={styles.touch}><Icon name="x" size={18} /></Tap>
       </View> : matches.length > 0 && <View>
         <Text style={[styles.label, { marginTop: 8 }]}>Your recipes</Text>
-        {matches.map(item => <Row key={item.id} title={item.name} detail={facts(item)} onPress={() => {
+        {matches.map(item => <Choice key={item.id} title={item.name} detail={facts(item)} onPress={() => {
           setRecipeId(item.id)
           setName(item.name)
           setServings(item.servings)
         }} />)}
       </View>}
-      {initial && !record.recipes.length && <Row title="New recipe" icon="plus" onPress={() => navigate({ kind: 'edit-recipe' })} />}
+      {!record.recipes.length && (initial || !name) && <Row title="New recipe" icon="plus" onPress={() => navigate({ kind: 'edit-recipe' })} />}
     </View>
     <Chips options={slotOptions} value={slot} change={value => setSlot(slot === value ? undefined : value)} />
     {recipe && <View style={{ gap: 8 }}>
@@ -128,8 +129,8 @@ export function Suggestions({ record, save, navigate, offerUndo }: FoodProps) {
     <Text style={styles.detail}>No suggestions waiting.</Text>
   </Page>
   return <Page title="Meal suggestions" label={meals.length + (meals.length === 1 ? ' meal' : ' meals')} onBack={close}
-    footer={<Action title={meals.length === 1 ? 'Add this meal' : 'Add all ' + meals.length + ' meals'} icon="check" onPress={() => take(meals)} />}>
-    <Text style={styles.body}>Nothing goes on your shopping list until you add it.</Text>
+    footer={meals.length > 1 && <Action title={'Add all ' + meals.length + ' meals'} icon="check" onPress={() => take(meals)} />}>
+    <Text style={styles.body}>Suggested meals stay off your shopping list until you add them.</Text>
     <View>{meals.map((meal, i) => <View key={meal.id}>
       {meals[i - 1]?.date !== meal.date && <Text style={[styles.label, { paddingTop: i ? 22 : 0, paddingBottom: 4 }]}>{dateText(meal.date)}</Text>}
       <View style={[styles.row, styles.rule, { gap: 4 }]}>

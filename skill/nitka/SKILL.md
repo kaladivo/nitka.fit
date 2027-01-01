@@ -49,6 +49,6 @@ Give every reading its own ID, even on the same day. Record `measuredAt`, metric
 
 ## Verify changes
 
-Resolve relative dates locally. Use timestamps with an offset or `Z`. Read current source records before edits. Never reconstruct them from summaries. Preserve unknown fields and leave unsupported versions untouched.
+Resolve relative dates locally. Use timestamps with an offset or `Z`. Log food with the user's local time and UTC offset, not `Z`, so it counts on the right day. Read current source records before edits. Never reconstruct them from summaries. Preserve unknown fields and leave unsupported versions untouched.
 
 After a timeout or conflict, re-read before retrying. Reuse IDs and supported idempotency keys. If the outcome remains unclear, stop and flag it. Verify affected records, report partial failures and distinguish server confirmation from device sync.

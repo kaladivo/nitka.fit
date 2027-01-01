@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { emptyRecord, type Meal } from '../../../shared/types'
-import { accept, logged, recentFoods } from './model'
+import { logged, merge, recentFoods } from './model'
 
 const meal: Meal = { version: 1, id: 'p', date: '2026-12-15', slot: 'dinner', name: 'Curry', recipeId: 'r', servings: 4, proposed: true }
 
@@ -12,11 +12,9 @@ test('logging a planned meal records one serving, not the whole pot', () => {
   expect(entry).not.toHaveProperty('proteinG')
 })
 
-test('accepting one suggestion leaves the rest waiting', () => {
-  const other = { ...meal, id: 'q' }
-  const [first, second] = accept([meal, other], [meal])
-  expect(first).not.toHaveProperty('proposed')
-  expect(second).toBe(other)
+test('saving a form keeps a change that synced while it was open', () => {
+  const live = { ...meal, notes: 'Use the big pan', servings: 6 }
+  expect(merge(live, meal, { ...meal, name: 'Green curry', slot: undefined })).toEqual({ ...live, name: 'Green curry', slot: undefined })
 })
 
 test('recent foods list each name once with its latest values', () => {

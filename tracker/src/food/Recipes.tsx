@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ComponentProps } from 'react'
 import { Text, View } from 'react-native'
 import type { Recipe } from '../../../shared/types'
 import { dateText, id as newId, upsert, ymd } from '../record'
@@ -6,6 +6,7 @@ import { Action, Field, Icon, Page, Row, styles, Tap } from '../ui'
 import type { FoodProps } from './Food'
 import { isCooking } from './cooking'
 import { Gone } from './Meals'
+import { merge } from './model'
 import { Empty, RecipeBody, RecipeFacts, Stepper } from './parts'
 import { ingredientLine, nutritionText, number, parseIngredients, parseSteps, stepLine } from './text'
 
@@ -34,7 +35,7 @@ export function RecipePage({ record, save, navigate, id }: FoodProps & { id: str
   const [servings, setServings] = useState(recipe?.servings ?? 1)
   const [confirm, setConfirm] = useState(false)
   if (!recipe) return <Gone close={() => navigate()} />
-  const upcoming = record.meals.filter(m => m.recipeId === id && m.date >= ymd()).map(m => m.date).sort().map(date => dateText(date))
+  const upcoming = [...new Set(record.meals.filter(m => m.recipeId === id && !m.proposed && m.date >= ymd()).map(m => m.date))].sort().map(date => dateText(date))
   return <Page title={recipe.name} onBack={() => navigate()} action={
     <Tap label="Edit" onPress={() => navigate({ kind: 'edit-recipe', id })} style={{ ...styles.row, minHeight: 44, gap: 7 }}>
       <Icon name="edit-2" size={16} /><Text style={styles.strong}>Edit</Text>
@@ -60,10 +61,16 @@ export function RecipePage({ record, save, navigate, id }: FoodProps & { id: str
 }
 
 const text = (value?: number) => String(value ?? '')
-const tall = (value: string) => Math.max(170, value.split('\n').length * 23 + 50)
+
+function Lines(props: ComponentProps<typeof Field>) {
+  const [height, setHeight] = useState(0)
+  return <Field {...props} multiline scrollEnabled={false} style={{ minHeight: Math.max(170, height + 2) }}
+    onContentSizeChange={event => setHeight(event.nativeEvent.contentSize.height)} />
+}
 
 export function EditRecipe({ record, save, navigate, id }: FoodProps & { id?: string }) {
-  const initial = record.recipes.find(r => r.id === id)
+  const live = record.recipes.find(r => r.id === id)
+  const [initial] = useState(live)
   const [name, setName] = useState(initial?.name ?? '')
   const [servings, setServings] = useState(initial?.servings ?? 2)
   const [minutes, setMinutes] = useState(text(initial?.minutes))
@@ -76,7 +83,7 @@ export function EditRecipe({ record, save, navigate, id }: FoodProps & { id?: st
   const draft = JSON.stringify([name, servings, minutes, ingredients, steps, facts])
   const [saved] = useState(draft)
   const [leaving, setLeaving] = useState(false)
-  if (id && !initial) return <Gone close={() => navigate()} />
+  if (id && !live) return <Gone close={() => navigate()} />
   const valid = [minutes, ...Object.values(facts)].every(value => !value.trim() || number(value) !== undefined)
   const nutrition = { kcal: number(facts.kcal), proteinG: number(facts.proteinG), carbsG: number(facts.carbsG), fatG: number(facts.fatG) }
   function submit() {
@@ -85,14 +92,14 @@ export function EditRecipe({ record, save, navigate, id }: FoodProps & { id?: st
       ingredients: parseIngredients(ingredients, initial?.ingredients), steps: parseSteps(steps, initial?.steps),
       perServing: Object.values(nutrition).some(value => value !== undefined) ? { ...initial?.perServing, ...nutrition } : undefined,
     }
-    save({ ...record, recipes: upsert(record.recipes, recipe) })
+    save({ ...record, recipes: upsert(record.recipes, merge(live, initial, recipe)) })
     if (initial) navigate()
     else navigate({ kind: 'recipe', id: recipe.id }, 'replace')
   }
   const fact = (key: keyof typeof facts, label: string) => <View style={styles.grow}>
     <Field label={label} inputMode="decimal" value={facts[key]} onChangeText={value => setFacts({ ...facts, [key]: value })} />
   </View>
-  return <Page title={initial ? 'Edit recipe' : 'New recipe'} onBack={() => draft === saved ? navigate() : setLeaving(true)}
+  return <Page title={initial ? 'Edit recipe' : 'New recipe'} label="Food" onBack={() => draft === saved ? navigate() : setLeaving(true)}
     footer={leaving ? <>
       <Text style={styles.body}>Leave without saving this recipe?</Text>
       <Action title="Discard changes" tone="danger" onPress={() => navigate()} />
@@ -100,9 +107,9 @@ export function EditRecipe({ record, save, navigate, id }: FoodProps & { id?: st
     </> : <Action title="Save recipe" icon="check" disabled={!name.trim() || !valid} onPress={submit} />}>
     <Field label="Name" value={name} onChangeText={setName} placeholder="Chicken rice bowl" />
     <Stepper label={servings === 1 ? 'Serving' : 'Servings'} value={servings} change={setServings} />
-    <Field label="Ingredients, one per line" multiline scrollEnabled={false} style={{ minHeight: tall(ingredients) }} value={ingredients} onChangeText={setIngredients}
+    <Lines label="Ingredients, one per line" value={ingredients} onChangeText={setIngredients}
       placeholder={'400 g chicken breast, diced\n150 g rice\nsalt'} />
-    <Field label="Method, one step per line" multiline scrollEnabled={false} style={{ minHeight: tall(steps) }} value={steps} onChangeText={setSteps}
+    <Lines label="Method, one step per line" value={steps} onChangeText={setSteps}
       placeholder={'Simmer the rice for 12 min\nFry the chicken for 8 min'} />
     <Text style={styles.detail}>A time in a step, like 12 min, becomes a timer when you cook.</Text>
     <Field label="Total time (min)" inputMode="numeric" value={minutes} onChangeText={setMinutes} />
@@ -110,7 +117,7 @@ export function EditRecipe({ record, save, navigate, id }: FoodProps & { id?: st
       <Text style={styles.strong}>Per serving, if you know it</Text>
       <View style={styles.row}>{fact('kcal', 'Calories')}{fact('proteinG', 'Protein (g)')}</View>
       <View style={styles.row}>{fact('carbsG', 'Carbs (g)')}{fact('fatG', 'Fat (g)')}</View>
-      {!valid && <Text accessibilityRole="alert" style={styles.hint}>Use plain numbers for time and nutrition, such as 90 or 12.5.</Text>}
+      {!valid && <Text accessibilityRole="alert" style={styles.hint}>Enter numbers for time and nutrition, like 30 or 12.5.</Text>}
     </View>
   </Page>
 }

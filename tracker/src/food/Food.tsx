@@ -30,9 +30,9 @@ function calories(entries: FoodEntry[]) {
   return known ? sum.toLocaleString('en') + (known < entries.length ? '+' : '') + '\u00a0kcal' : ''
 }
 
-function Circle({ done, suggested }: { done?: boolean; suggested?: boolean }) {
+function Circle({ done, suggested, color = colors.muted }: { done?: boolean; suggested?: boolean; color?: string }) {
   return <View style={{ width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center',
-    borderWidth: done ? 0 : 1, borderStyle: suggested ? 'dashed' : 'solid', borderColor: colors.muted,
+    borderWidth: done ? 0 : 1, borderStyle: suggested ? 'dashed' : 'solid', borderColor: color,
     backgroundColor: done ? colors.ink : 'transparent' }}>
     {done && <Icon name="check" size={15} color={colors.bg} />}
   </View>
@@ -43,8 +43,8 @@ function Line({ title, detail, done, suggested, open, tick }: {
 }) {
   return <View style={[styles.row, { gap: 0 }]}>
     {tick && <Tap label={'Log ' + title} onPress={tick} style={{ ...styles.touch, minHeight: 50 }}><Circle /></Tap>}
-    <Tap label={[title, detail].filter(Boolean).join(', ')} onPress={open} style={{ ...styles.row, ...styles.grow, minHeight: 50, gap: 6 }}>
-      {!tick && <View style={{ width: 34, alignItems: 'center' }}>{(done || suggested) && <Circle done={done} suggested={suggested} />}</View>}
+    <Tap label={[title, detail, done && 'eaten'].filter(Boolean).join(', ')} onPress={open} style={{ ...styles.row, ...styles.grow, minHeight: 50, gap: 6 }}>
+      {!tick && <View style={{ width: 34, alignItems: 'center' }}><Circle done={done} suggested={suggested} color={suggested ? colors.muted : colors.line} /></View>}
       <View style={styles.grow}>
         <Text style={[styles.strong, { lineHeight: 20 }]}>{title}</Text>
         {!!detail && <Text style={[styles.detail, { fontSize: 13, lineHeight: 18 }]}>{detail}</Text>}
@@ -234,7 +234,10 @@ export default function Food(props: Omit<FoodProps, 'offerUndo'> & { page?: Food
   }, [undo])
   return <View style={styles.grow}>
     <Content {...props} offerUndo={offerUndo} />
-    {undo && <UndoBar undo={undo} edit={entry => props.navigate({ kind: 'log', id: entry.id, date: props.date })} restore={() => {
+    {undo && <UndoBar undo={undo} edit={entry => {
+      offerUndo(undefined)
+      props.navigate({ kind: 'log', id: entry.id, date: props.date })
+    }} restore={() => {
       props.save(undo.restore(props.record))
       offerUndo(undefined)
     }} />}
