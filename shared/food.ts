@@ -6,10 +6,11 @@ export const slots = ['breakfast', 'lunch', 'dinner', 'snack']
 const round = (n: number) => Math.round(n * 100) / 100
 
 /** Folds kg and l into g and ml so the same ingredient adds up. No other units convert. */
-function base(amount: number, unit?: string) {
-  const metric = /^(kg|g|l|ml)$/i.exec(unit ?? '')?.[1].toLowerCase()
+export function base(amount: number, unit = '') {
+  const name = unit.trim()
+  const metric = /^(kg|g|l|ml)$/i.exec(name)?.[0].toLowerCase()
   if (metric === 'kg' || metric === 'l') return { amount: amount * 1000, unit: metric === 'kg' ? 'g' : 'ml' }
-  return { amount, unit: metric ?? unit?.trim() }
+  return { amount, unit: metric ?? (name || undefined) }
 }
 
 const slug = (text: string) => text.trim().replace(/[\s\\/\x00-\x1f\x7f.,:;'"()-]+/g, '-').replace(/^-|-$/g, '')
@@ -38,14 +39,17 @@ export function ingredientText({ amount, unit }: Ingredient, factor = 1) {
 export type ShoppingLine = {
   id: string; name: string; unit?: string; aisle?: string; meals: string[]
   need: number; remaining: number; done: boolean; item?: ShoppingItem
+  /** Another recipe or extra wants this too without saying how much, so `need` is a minimum. */
+  partial: boolean
 }
 
 export function shoppingList(record: FitnessRecord, weekStart: string): ShoppingLine[] {
   const recipes = new Map(record.recipes.map(r => [r.id, r]))
   const lines = new Map<string, ShoppingLine>()
+  const unspecified = new Set<ShoppingLine>()
   function line(name: string, unit?: string) {
     const id = shoppingId(weekStart, name, unit)
-    const current = lines.get(id) ?? { id, name, unit: base(1, unit).unit, meals: [], need: 0, remaining: 0, done: false }
+    const current = lines.get(id) ?? { id, name, unit: base(1, unit).unit, meals: [], need: 0, remaining: 0, done: false, partial: false }
     lines.set(id, current)
     return current
   }
@@ -55,6 +59,7 @@ export function shoppingList(record: FitnessRecord, weekStart: string): Shopping
     for (const { name, unit, amount, aisle } of recipe.ingredients) {
       const entry = line(name, unit)
       if (amount) entry.need += base(amount, unit).amount * (meal.servings ?? recipe.servings) / recipe.servings
+      else unspecified.add(entry)
       entry.aisle ??= aisle
       if (!entry.meals.includes(meal.name)) entry.meals.push(meal.name)
     }
@@ -65,12 +70,14 @@ export function shoppingList(record: FitnessRecord, weekStart: string): Shopping
     const entry = line(item.name, item.unit)
     entry.item = item
     if (typeof item.extra === 'number') entry.need += base(item.extra, item.unit).amount
+    else if (item.extra) unspecified.add(entry)
   }
   for (const entry of lines.values()) {
     const got = entry.item?.got
     entry.need = round(entry.need)
+    entry.partial = entry.need > 0 && unspecified.has(entry)
     entry.remaining = typeof got === 'number' ? Math.max(0, round(entry.need - base(got, entry.item?.unit).amount)) : entry.need
-    entry.done = got === true || got !== undefined && !entry.remaining
+    entry.done = got === true || got !== undefined && !entry.remaining && !entry.partial
   }
   return [...lines.values()].sort((a, b) => a.name.localeCompare(b.name))
 }

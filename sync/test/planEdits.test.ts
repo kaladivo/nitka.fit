@@ -3,7 +3,7 @@ import test from 'node:test'
 import { createRun, createSharedOwner, Millis, testOwnerSecret, uint8ArrayToBase64Url } from '@evolu/common'
 import { applyProtocolMessageAsRelay, type RelayStorage } from '@evolu/common/local-first'
 import type { PlanEdit } from '../../shared/planChanges.ts'
-import { emptyRecord, type Plan } from '../../shared/types.ts'
+import { emptyRecord, type Meal, type Plan } from '../../shared/types.ts'
 import { changes, planWrites, readRecord, recordRows } from '../rows.ts'
 import { memoryStorage } from '../memory.ts'
 import { replay } from '../relay.ts'
@@ -77,7 +77,11 @@ test('only acknowledged edits trigger a push, and the encrypted edit survives re
   const credential = uint8ArrayToBase64Url(testOwnerSecret)
   const sent: string[] = []
   const source = { actor: 'a', onChange: (event: string) => sent.push(event) }
-  await withRecord(credential, async record => { record.plans.push(week) })
+  const meal: Meal = { id: 'p1', version: 1, date: '2026-06-16', name: 'Soup', proposed: true }
+  await withRecord(credential, async record => {
+    record.plans.push(week)
+    record.meals.push(meal)
+  })
   const move = () => withRecord(credential, async record => {
     record.plans[0].activities[0].date = '2026-06-20'
   }, source)
@@ -85,6 +89,7 @@ test('only acknowledged edits trigger a push, and the encrypted edit survives re
   await move()
   assert.equal(sent.length, 1)
   const snapshot = replay(createSharedOwner(testOwnerSecret), [messages, messages], Millis.orThrow(Date.now()))
+  assert.deepEqual(snapshot.record.meals, [meal])
   assert.equal(snapshot.edits[0].event, sent[0])
   assert.equal(snapshot.edits[0].actor, 'a')
   assert.equal(snapshot.edits[0].before?.date, '2026-06-19')

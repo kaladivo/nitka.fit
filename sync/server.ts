@@ -10,7 +10,7 @@ import {
 import type { FitnessRecord } from '../shared/types.ts'
 import { memoryStorage } from './memory.ts'
 import { collect, deps, replay } from './relay.ts'
-import { changes, planWrites, recordRows } from './rows.ts'
+import { changes, nutritionRows, planWrites, recordRows } from './rows.ts'
 
 function sync(owner: SharedOwner, writes?: CrdtMessage[]) {
   return collect(owner.id, async request => {
@@ -43,18 +43,23 @@ export async function withRecord<T>(
   let { clock, record, edits } = replay(owner, await sync(owner), Millis.orThrow(Date.now()))
   const plans = structuredClone(record.plans)
   const previous = recordRows(record)
+  const previousNutrition = nutritionRows(record)
   const result = await callback(record)
   const now = Millis.orThrow(Date.now())
   const rows = changes(previous, recordRows(record))
   const event = crypto.randomUUID()
   const edited = planWrites(rows, plans, record.plans, edits, source && { actor: source.actor, event, at: now })
-  const writes = rows.map(({ id, payload }) => {
+  const nutrition = changes(previousNutrition, nutritionRows(record))
+  const writes = [
+    ...rows.map(row => ({ ...row, table: 'fitness' })),
+    ...nutrition.map(row => ({ ...row, table: 'nutrition' })),
+  ].map(({ table, id, payload }) => {
     const next = sendTimestamp(deps)(clock, now)
     clock = next.ok ? next.value : next.error.timestamp
     const message = {
       timestamp: clock,
       change: DbChange.orThrow({
-        table: 'fitness', id, values: { payload }, isInsert: true, isDelete: false,
+        table, id, values: { payload }, isInsert: true, isDelete: false,
       }),
     }
     const buffer = createBuffer()

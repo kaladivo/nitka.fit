@@ -41,8 +41,16 @@ test('a tick remembers the amount, so a bigger plan asks only for the difference
   expect(removed.map(l => l.name)).toEqual(['Dish soap'])
 })
 
+test('an unspecified amount keeps a line open until it is ticked as enough', () => {
+  const roast: Recipe = { ...curry, id: 'roast', ingredients: [{ name: 'Chicken breast', unit: 'g' }] }
+  const list = (got: number | true) => record({ recipes: [curry, roast], meals: [meal('a'), meal('b', { recipeId: 'roast' })],
+    shopping: [item('Chicken breast', { unit: 'g', got })] })
+  expect(find(list(400), 'chicken breast')).toMatchObject({ need: 400, remaining: 0, partial: true, done: false })
+  expect(find(list(true), 'chicken breast')?.done).toBe(true)
+})
+
 test('shopping IDs are stable, safe filenames that keep names and units apart', () => {
-  expect(shoppingId(weekStart, ' Chicken  Breast ', 'KG')).toBe('2026-12-14-chicken-breast--g')
+  expect(shoppingId(weekStart, ' Chicken  Breast ', 'KG ')).toBe('2026-12-14-chicken-breast--g')
   expect(shoppingId(weekStart, 'Half/half', 'T')).not.toBe(shoppingId(weekStart, 'half half', 't'))
   expect(shoppingId(weekStart, 'rice g')).not.toBe(shoppingId(weekStart, 'rice', 'g'))
   const saved = [item('Half/half', { extra: 2, unit: 'fl. oz' }), item('Jogurt 3,5 % bílý', { extra: true })]

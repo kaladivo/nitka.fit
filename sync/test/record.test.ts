@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import test from 'node:test'
-import { emptyRecord } from '../../shared/types.ts'
-import { changes, readRecord, recordRows } from '../rows.ts'
+import { emptyRecord, type FitnessRecord } from '../../shared/types.ts'
+import { changes, nutritionRows, readNutrition, readRecord, recordRows } from '../rows.ts'
 import { withRecord } from '../server.ts'
 
 test('a stale goals edit preserves newer remote work', () => {
@@ -24,6 +24,35 @@ test('row identity does not depend on dates and unsupported versions are rejecte
   assert.deepEqual(readRecord(patch), record)
   patch[0].payload = patch[0].payload.replace('"version":1', '"version":2')
   assert.throws(() => readRecord(patch), /Unsupported record version/)
+})
+
+const dish: FitnessRecord = {
+  ...emptyRecord(),
+  goals: 'Eat well',
+  recipes: [{ id: 'r1', version: 1, name: 'Soup', servings: 2, ingredients: [], steps: [] }],
+  meals: [{ id: 'p1', version: 1, date: '2026-01-05', name: 'Soup', recipeId: 'r1' }],
+  food: [{ id: 'f1', version: 1, eatenAt: '2026-01-05T12:00:00+01:00', name: 'Soup' }],
+  shopping: [{ id: 's1', version: 1, weekStart: '2026-01-05', name: 'Salt', extra: true }],
+}
+
+test('food never enters the fitness table, where installed apps throw on unknown kinds', () => {
+  const { recipes, meals, food, shopping } = dish
+  assert.deepEqual(readRecord(changes(new Map(), recordRows(dish))), { ...emptyRecord(), goals: dish.goals })
+  assert.deepEqual(readNutrition(changes(new Map(), nutritionRows(dish))), { recipes, meals, food, shopping })
+})
+
+test('unreadable food rows are skipped and survive later edits', () => {
+  const [recipe, meal, food, shopping] = changes(new Map(), nutritionRows(dish))
+  const stored = [
+    { ...recipe, payload: recipe.payload.replace('"recipes"', '"supplements"') },
+    { ...meal, payload: meal.payload.replace('"version":1', '"version":2') },
+    { ...shopping, payload: '{"kind":"shopping"' },
+    { ...shopping, payload: 'null' },
+    food,
+  ]
+  const before = { ...emptyRecord(), ...readNutrition(stored) }
+  assert.deepEqual(before, { ...emptyRecord(), food: dish.food })
+  assert.deepEqual(changes(nutritionRows(before), nutritionRows(emptyRecord())), [{ id: food.id, payload: '' }])
 })
 
 test('malformed credentials never reach the callback', async () => {

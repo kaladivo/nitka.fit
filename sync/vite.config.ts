@@ -7,7 +7,7 @@ export default defineConfig({
   // a SharedWorker that opened the database before the new tables existed.
   worker: {
     format: 'es',
-    rolldownOptions: { output: { entryFileNames: 'assets/[name]-v3-[hash].js' } },
+    rolldownOptions: { output: { entryFileNames: 'assets/[name]-v4-[hash].js' } },
   },
   build: {
     target: 'es2022',

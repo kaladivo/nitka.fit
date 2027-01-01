@@ -7,7 +7,7 @@ import { confirmSync } from './logout.ts'
 import { relays, type Row } from './rows.ts'
 
 const table = { id: id('NitkaRow'), payload: Text }
-export const schema = { fitness: table, connection: table, membership: table, _alerts: table }
+export const schema = { fitness: table, nutrition: table, connection: table, membership: table, _alerts: table }
 export const membershipId = createIdFromString<'NitkaRow'>('account')
 const query = createQueryBuilder(schema)
 
@@ -20,18 +20,21 @@ export function profileData(db: AppOwnerEvolu<typeof schema>, syncState: Readonl
   const release = db.useOwner(fitness)
   const data = query(q => q.selectFrom('fitness').select(['id', 'payload'])
     .where('ownerId', '=', fitness.id).orderBy('id'))
+  const nutrition = query(q => q.selectFrom('nutrition').select(['id', 'payload'])
+    .where('ownerId', '=', fitness.id).orderBy('id'))
   const privateData = query(q => q.selectFrom('connection').select(['id', 'payload'])
     .where('ownerId', '=', master.id).orderBy('id'))
 
   const membership = query(q => q.selectFrom('membership').select(['id', 'payload'])
     .where('ownerId', '=', master.id).where('id', '=', membershipId))
 
-  async function commit(target: keyof typeof schema, owner: Owner, rows: Row[]) {
-    if (rows.some(row => db.getMutationSize(target, row) > maxMutationSize)) {
+  async function commit(owner: Owner, ...batches: [table: keyof typeof schema, rows: Row[]][]) {
+    const writes = batches.flatMap(([table, rows]) => rows.map(row => ({ table, row })))
+    if (writes.some(({ table, row }) => db.getMutationSize(table, row) > maxMutationSize)) {
       throw new Error('One of these documents is too large to sync.')
     }
-    await Promise.all(rows.map(row => new Promise<void>((onSuccess, onError) => {
-      db.upsert(target, row, { owner, onSuccess, onError })
+    await Promise.all(writes.map(({ table, row }) => new Promise<void>((onSuccess, onError) => {
+      db.upsert(table, row, { owner, onSuccess, onError })
     })))
   }
 
@@ -46,25 +49,28 @@ export function profileData(db: AppOwnerEvolu<typeof schema>, syncState: Readonl
     }
     const clear = (rows: readonly { id: Row['id']; payload: string | null }[]) =>
       rows.filter(row => row.payload).map(({ id }) => ({ id, payload: '' }))
-    const records = await db.loadQuery(data, { cache: false })
-    if (!records.length && !links.length && await db.devicePersistence === 'NotPersisted') {
+    const [records, food] = await Promise.all([data, nutrition].map(q => db.loadQuery(q, { cache: false })))
+    if (!records.length && !food.length && !links.length && await db.devicePersistence === 'NotPersisted') {
       const [receipt] = await db.loadQuery(membership, { cache: false })
       if (!receipt) throw new ProfileError('No synced profile found. Check your secret or try deleting from a device with your record.')
     }
-    await Promise.all([commit('fitness', fitness, clear(records)), commit('connection', master, clear(links))])
+    await Promise.all([
+      commit(fitness, ['fitness', clear(records)], ['nutrition', clear(food)]),
+      commit(master, ['connection', clear(links)]),
+    ])
     async function verifyClear() {
       if (!await reconcile()) throw new ProfileError('Couldn’t confirm deletion on both relays. Retry to finish.')
-      const results = await Promise.all([data, privateData].map(q => db.loadQuery(q, { cache: false })))
+      const results = await Promise.all([data, nutrition, privateData].map(q => db.loadQuery(q, { cache: false })))
       if (results.some(rows => rows.some(row => row.payload))) {
         throw new ProfileError('Deletion is incomplete. Stop editing on other devices and try again.')
       }
     }
     await verifyClear()
-    await commit('membership', master, [{ id: membershipId, payload: 'deleted' }])
+    await commit(master, ['membership', [{ id: membershipId, payload: 'deleted' }]])
     await verifyClear()
     const [marker] = await db.loadQuery(membership, { cache: false })
     if (marker?.payload !== 'deleted') throw new ProfileError('Couldn’t confirm deletion. Please try again.')
   }
 
-  return { master, fitness, secret, release, data, privateData, membership, commit, clearAccount }
+  return { master, fitness, secret, release, data, nutrition, privateData, membership, commit, clearAccount }
 }
