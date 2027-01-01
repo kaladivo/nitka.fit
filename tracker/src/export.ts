@@ -34,6 +34,11 @@ export function archive(record: FitnessRecord) {
   for (const measurement of record.measurements) {
     put('measurements/' + measurement.measuredAt.slice(0, 10) + '-' + fileId(measurement.id) + '.json', json(measurement))
   }
+  for (const kind of ['recipes', 'shopping'] as const) {
+    for (const item of record[kind]) put(kind + '/' + fileId(item.id) + '.json', json(item))
+  }
+  for (const meal of record.meals) put('meals/' + meal.date + '-' + fileId(meal.id) + '.json', json(meal))
+  for (const entry of record.food) put('food/' + entry.eatenAt.slice(0, 10) + '-' + fileId(entry.id) + '.json', json(entry))
   return zipSync(files)
 }
 

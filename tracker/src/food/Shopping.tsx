@@ -1,0 +1,92 @@
+import { useLayoutEffect, useState } from 'react'
+import { Text, View } from 'react-native'
+import { monday, shift } from '../../../shared/dates'
+import { amountText, base, shoppingId, shoppingList, type ShoppingLine } from '../../../shared/food'
+import type { ShoppingItem } from '../../../shared/types'
+import { Progress } from '../live/Frame'
+import { stayAwake } from '../platform'
+import { dateText, upsert } from '../record'
+import { colors, Field, Icon, Page, styles, Tap } from '../ui'
+import type { FoodProps } from './Food'
+import { recipeOf } from './model'
+import { Empty } from './parts'
+
+function Item({ line, toggle, remove }: { line: ShoppingLine; toggle: () => void; remove?: () => void }) {
+  const { name, unit, need, remaining, done, partial, meals } = line
+  const started = !done && remaining < need
+  const amount = done ? need && amountText(need, unit) : remaining && amountText(remaining, unit)
+  const detail = [started && 'You have ' + amountText(need - remaining, unit), !done && partial && 'Another meal needs it without an amount', meals.join(', ')].filter(Boolean).join(' · ')
+  return <View style={[styles.row, styles.rule, { gap: 0 }]}>
+    <Tap label={[name, amount, done ? 'done' : 'to buy'].filter(Boolean).join(', ')} selected={done} onPress={toggle}
+      style={{ ...styles.row, ...styles.grow, minHeight: 62, paddingVertical: 10, gap: 14 }}>
+      <View style={{ width: 28, height: 28, borderRadius: 8, borderWidth: done ? 0 : 1.5, borderColor: colors.muted,
+        backgroundColor: done ? colors.ink : colors.paper, alignItems: 'center', justifyContent: 'center' }}>
+        {done && <Icon name="check" size={19} color={colors.bg} />}
+      </View>
+      <View style={styles.grow}>
+        <Text style={[styles.strong, { fontSize: 18, lineHeight: 24 }, done && { color: colors.muted, textDecorationLine: 'line-through' }]}>{name}</Text>
+        {!done && !!detail && <Text style={styles.detail}>{detail}</Text>}
+      </View>
+      {!!amount && <Text style={[styles.strong, { fontVariant: ['tabular-nums'] }, done && { color: colors.muted }]}>{amount}{started && ' more'}</Text>}
+    </Tap>
+    {remove && <Tap label={'Remove ' + name} onPress={remove} style={styles.touch}><Icon name="x" size={17} color={colors.muted} /></Tap>}
+  </View>
+}
+
+export default function Shopping({ record, save, navigate, initial }: FoodProps & { initial: string }) {
+  const [week, setWeek] = useState(monday(initial))
+  const [draft, setDraft] = useState('')
+  useLayoutEffect(() => stayAwake(), [])
+  const list = shoppingList(record, week)
+  const left = list.filter(line => !line.done)
+  const done = list.filter(line => line.done)
+  const aisles = Map.groupBy(left, line => line.aisle ?? 'Other')
+  const names = [...aisles.keys()].sort((a, b) => Number(a === 'Other') - Number(b === 'Other') || a.localeCompare(b))
+  const unlisted = record.meals.filter(m => monday(m.date) === week && !m.proposed && m.servings !== 0 && !recipeOf(record, m))
+
+  function put(name: string, unit: string | undefined, patch: Pick<ShoppingItem, 'extra' | 'got'>, item?: ShoppingItem) {
+    const next: ShoppingItem = { ...item ?? { version: 1, id: shoppingId(week, name, unit), weekStart: week, name, unit }, ...patch }
+    save({ ...record, shopping: next.extra || next.got ? upsert(record.shopping, next) : record.shopping.filter(s => s.id !== next.id) })
+  }
+  function toggle(line: ShoppingLine) {
+    const unit = line.item?.unit ?? line.unit
+    const got = line.done ? undefined : line.need && !line.partial ? line.need / base(1, unit).amount : true
+    put(line.name, unit, { got }, line.item)
+  }
+  function add() {
+    const name = draft.trim()
+    if (!name) return
+    const current = list.find(line => line.id === shoppingId(week, name))
+    put(name, undefined, { extra: true, got: undefined }, current?.item)
+    setDraft('')
+  }
+  const row = (line: ShoppingLine) => <Item key={line.id} line={line} toggle={() => toggle(line)}
+    remove={line.item?.extra && !line.meals.length ? () => put(line.name, line.unit, { extra: undefined, got: undefined }, line.item) : undefined} />
+
+  return <Page title="Shopping" onBack={() => navigate()} action={<View style={[styles.row, { gap: 0 }]}>
+    <Tap label="Previous week" onPress={() => setWeek(shift(week, -7))} style={styles.touch}><Icon name="chevron-left" /></Tap>
+    <Text style={styles.label}>{dateText(week, { day: 'numeric', month: 'short' })} – {dateText(shift(week, 6), { day: 'numeric', month: 'short' })}</Text>
+    <Tap label="Next week" onPress={() => setWeek(shift(week, 7))} style={styles.touch}><Icon name="chevron-right" /></Tap>
+  </View>}>
+    {list.length > 0 && <View style={{ gap: 8 }}>
+      <Text accessibilityRole="alert" style={styles.strong}>{left.length ? left.length + ' to buy · ' + done.length + ' done' : 'Everything’s in the basket'}</Text>
+      <Progress ratio={done.length / list.length} />
+    </View>}
+    <View style={[styles.row, { alignItems: 'flex-end' }]}>
+      <View style={styles.grow}><Field label="Add an item" value={draft} onChangeText={setDraft} placeholder="Dish soap"
+        returnKeyType="done" submitBehavior="submit" onSubmitEditing={add} /></View>
+      <Tap label="Add item" disabled={!draft.trim()} onPress={add}
+        style={{ ...styles.touch, width: 49, height: 49, borderRadius: 9, backgroundColor: colors.ink }}><Icon name="plus" color={colors.bg} /></Tap>
+    </View>
+    {names.map(name => <View key={name}>
+      {names.length > 1 && <Text accessibilityRole="header" style={styles.label}>{name}</Text>}
+      {aisles.get(name)!.map(row)}
+    </View>)}
+    {!list.length && <Empty title="Nothing to buy this week">Plan a meal with a recipe and its ingredients appear here. You can also add anything else you need.</Empty>}
+    {unlisted.length > 0 && <Text style={styles.detail}>No recipe for {unlisted.map(m => m.name).join(', ')}. Add anything you need for {unlisted.length === 1 ? 'it' : 'them'} above.</Text>}
+    {done.length > 0 && <View>
+      <Text accessibilityRole="header" style={styles.label}>Done</Text>
+      {done.map(row)}
+    </View>}
+  </Page>
+}

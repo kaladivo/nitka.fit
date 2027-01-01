@@ -24,6 +24,8 @@ import { linkExercise, type ExerciseRef } from './exercises/library'
 import { ExerciseDetails, ShowExercise } from './exercises/Details'
 import MoveWorkout from './MoveWorkout'
 import { reminderDestination, unchangedPlan } from './reminders'
+import Food from './food/Food'
+import type { FoodPage } from './food/model'
 import Planner from './Planner'
 import Preview from './Preview'
 import RecordBook, { type RecordPage } from './RecordBook'
@@ -33,13 +35,13 @@ import Settings, { DeleteAccount, Logout, type SettingsPage } from './Settings'
 import { Backup, Login, Welcome } from './Account'
 import { offerPasswordSave } from './password'
 
-const tabs = [['Plan', 'calendar'], ['Record', 'book-open'], ['Settings', 'settings']] as const
+const tabs = [['Plan', 'calendar'], ['Food', 'coffee'], ['Record', 'book-open'], ['Settings', 'settings']] as const
 type Tab = typeof tabs[number][0]
 type Screen = { kind: 'logout' | 'backup' } | { kind: 'approve'; request: string } | { kind: 'connections'; explorer?: boolean }
   | { kind: 'changes'; event?: string }
   | { kind: 'move'; activityId: string; date: string }
   | { kind: 'plan'; activityId?: string; date: string; type?: string }
-  | { kind: 'record'; page: RecordPage } | { kind: 'settings'; page: SettingsPage }
+  | { kind: 'record'; page: RecordPage } | { kind: 'food'; page: FoodPage } | { kind: 'settings'; page: SettingsPage }
   | { kind: 'preview' | 'live'; activityId: string; sessionId?: string; page?: LivePage; cancel?: boolean; editing?: SetTarget }
 type Route = { tab: Tab; screen?: Screen; exercise?: ExerciseRef }
 
@@ -294,12 +296,11 @@ function Tracker({ store, update, linkToOpen, consumeLink }: {
   }
 
   const close = nav.back
-  function recordPage(page?: RecordPage, mode?: 'replace' | 'finish') {
+  function showPage(screen?: Screen, mode?: 'replace' | 'finish') {
     if (mode === 'finish') return nav.finish(r => !r.screen)
-    if (!page) return close()
-    const route = { tab, screen: { kind: 'record' as const, page } }
-    if (mode === 'replace') nav.replace(route)
-    else nav.push(route)
+    if (!screen) return close()
+    if (mode === 'replace') nav.replace({ tab, screen })
+    else nav.push({ tab, screen })
   }
   const connect = () => setScreen({ kind: 'connections' })
   async function logout() {
@@ -430,7 +431,10 @@ function Tracker({ store, update, linkToOpen, consumeLink }: {
         undo={removeSession} />{editor}</>
     }
     if (tab === 'Record') return <RecordBook record={record} entries={all} save={save} open={show}
-      page={screen?.kind === 'record' ? screen.page : undefined} navigate={recordPage} />
+      page={screen?.kind === 'record' ? screen.page : undefined} navigate={(page, mode) => showPage(page && { kind: 'record', page }, mode)} />
+    if (tab === 'Food') return <Food record={record} save={save} connect={connect} date={date} select={select}
+      page={screen?.kind === 'food' ? screen.page : undefined}
+      navigate={(page, mode) => showPage(page && { kind: 'food', page }, mode)} />
     if (tab === 'Settings') return <Settings record={record} store={store} connect={connect}
       page={screen?.kind === 'settings' ? screen.page : undefined}
       setPage={page => page ? setScreen({ kind: 'settings', page }) : close()}

@@ -3,6 +3,8 @@ import type { ProfileRequest, ProfileStore } from '../../shared/types'
 import type { ReminderDevice } from './reminders'
 import type { Feedback } from './live/feedback'
 import type { AppLink } from './links'
+import { prepareBell } from './live/bell'
+import { keepScreenAwake } from './live/wakeLock'
 import { watchUpdates, type Update } from './updates'
 
 export const healthDevice: HealthDevice | undefined = undefined
@@ -56,3 +58,9 @@ export function watchLinks(receive: (link: AppLink) => void) {
 }
 
 export const copyText = (text: string) => navigator.clipboard.writeText(text)
+
+export const stayAwake = () => keepScreenAwake(navigator.wakeLock, document)
+export function chime() {
+  const bell = prepareBell()
+  return { ring: () => bell?.ring(), stop: () => bell?.close() }
+}
