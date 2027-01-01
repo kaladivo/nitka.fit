@@ -5,7 +5,7 @@ import type { Ingredient, Nutrition, Recipe } from '../../../shared/types'
 const units = new Map(Object.entries({
   g: 'gram grams', kg: 'kilogram kilograms', ml: 'millilitre millilitres milliliter milliliters', l: 'litre litres liter liters',
   tsp: 'teaspoon teaspoons', tbsp: 'tablespoon tablespoons', oz: 'ounce ounces', lb: 'lbs pound pounds', cups: 'cup', cloves: 'clove',
-  slices: 'slice', cans: 'can', tins: 'tin', packs: 'pack', heads: 'head', sprigs: 'sprig', bunch: 'bunches', pinch: 'pinches', handful: 'handfuls',
+  slices: 'slice', cans: 'can', tins: 'tin', packs: 'pack', heads: 'head', sprigs: 'sprig', bunches: 'bunch', pinches: 'pinch', handfuls: 'handful',
 }).flatMap(([unit, spellings]) => [unit, ...spellings.split(' ')].map(spelling => [spelling, unit] as const)))
 const fractions: Record<string, number> = { '¼': 0.25, '⅓': 1 / 3, '½': 0.5, '⅔': 2 / 3, '¾': 0.75 }
 
@@ -22,8 +22,13 @@ function amount(text: string) {
   return (number(whole ?? '') ?? 0) + (fractions[fraction] ?? 0) || undefined
 }
 
+const singular = (unit: string) => unit.replace(/(?<=ch|sh|x)es$|(?<=[a-z]{2}[^s])s$/, '')
+
+/** Reads "1 clove" where the record holds "cloves". Assistants need the stored unit, so this stays in the app. */
+export const quantity = (amount: number, unit?: string) => amountText(amount, unit && amount <= 1 ? singular(unit) : unit)
+
 export function ingredientLine({ name, amount, unit, notes }: Ingredient) {
-  return [amount !== undefined && amountText(amount, unit), name].filter(Boolean).join(' ') + (notes ? ', ' + notes : '')
+  return [amount !== undefined && quantity(amount, unit), name].filter(Boolean).join(' ') + (notes ? ', ' + notes : '')
 }
 
 /** Lines without one clear amount, such as "2-3 carrots", "2% milk" or "7up", stay as typed. */
@@ -31,8 +36,9 @@ export function ingredient(line: string, known: (string | undefined)[] = []): In
   const [, quantity, gap, rest] = /^(\d+\s+\d+\/\d+|[\d.,/]*\s?[¼⅓½⅔¾]|[\d.,/]+)(\s*)(.+)$/.exec(line) ?? []
   const [first = '', ...words] = (rest ?? '').split(/\s+/)
   const short = first.replace(/\.$/, '')
-  const unit = words.length ? known.includes(short) ? short : units.get(short.toLowerCase()) : undefined
-  const clear = quantity && (unit || gap) && !/^(?:[-–%×]|x\b|[a-z]*\/)/i.test(rest)
+  const stored = known.find(unit => unit && (unit === short || singular(unit) === short))
+  const unit = words.length ? stored ?? units.get(short.toLowerCase()) : undefined
+  const clear = quantity && (unit || gap) && !/^(?:[-–%×]|(?:x|to|or)\b|[a-z]*\/)/i.test(rest)
   const value = clear ? amount(/^(kg|l)$/.test(unit ?? '') ? quantity.trim().replace(',', '.') : quantity.trim()) : undefined
   const [name, ...notes] = (!value ? line : unit ? words.join(' ') : rest).split(/,\s+/)
   if (!name) return { name: line }
@@ -55,14 +61,20 @@ export function parseIngredients(text: string, previous: Ingredient[] = []): Ing
 }
 
 const count = '(\\d+\\s+\\d+/\\d+|\\d+/\\d+|\\d*(?:[.,]\\d+)?[¼⅓½⅔¾]|\\d+(?:[.,]\\d+)?)'
-const duration = new RegExp(count + '\\s*(s|secs?|seconds?|m|mins?|minutes?|h|hrs?|hours?)\\b(?:\\s*(?:and\\s+)?(\\d+)\\s*(s|secs?|seconds?|m|mins?|minutes?)\\b)?', 'i')
+const span = count + '\\s*(s|secs?|seconds?|m|mins?|minutes?|h|hrs?|hours?)(?![a-z])(?:\\s*(?:and\\s+)?(\\d+)\\s*(s|secs?|seconds?|m|mins?|minutes?)(?![a-z]))?'
+const duration = new RegExp(span, 'i')
+const trailing = new RegExp('\\(' + span + '\\)$', 'i')
 const inSeconds = (count = '', unit = '') => (amount(count) ?? 0) * (/^s/i.test(unit) ? 1 : /^m/i.test(unit) ? 60 : 3600)
-const written = /\s*\((\d+)\s*(s|min|h)\)$/
-export function timer(text: string) {
-  const [, exact, size] = written.exec(text) ?? []
-  if (exact) return inSeconds(exact, size) || undefined
-  const [, first, unit, second, smaller] = duration.exec(text) ?? []
+/** A time in brackets at the end of a step wins over one in its wording. */
+export function timer(step: string) {
+  const text = step.replace(/(\dh)(\d+)\b/gi, '$1 $2 min')
+  const [, first, unit, second, smaller] = trailing.exec(text) ?? duration.exec(text) ?? []
   return Math.round(inSeconds(first, unit) + (second ? inSeconds(second, smaller) : 0)) || undefined
+}
+
+/** Whether a step states an amount, leaving aside its times and temperatures. */
+export function hasAmount(step: string) {
+  return /[\d¼⅓½⅔¾]/.test(step.replace(new RegExp('(?:\\d+\\s*(?:[-–]|to)\\s*)?(?:' + span + '|\\d+\\s*(?:°|degrees|[CF]\\b))', 'gi'), ''))
 }
 
 /** "8:30", "0830" and "8.30" all mean 08:30. */
@@ -71,7 +83,9 @@ export function clockTime(text: string) {
   return hours && Number(hours) < 24 && Number(minutes) < 60 ? hours.padStart(2, '0') + ':' + minutes : undefined
 }
 
-export function stepLine({ text, timerSeconds }: Recipe['steps'][number]) {
+export function stepLine(step: Recipe['steps'][number]) {
+  const { timerSeconds } = step
+  const text = step.text.replace(/\s*\n\s*/g, ' ')
   if (!timerSeconds || timer(text) === timerSeconds) return text
   return text + ' (' + (timerSeconds % 60 ? timerSeconds + ' s' : timerSeconds / 60 + ' min') + ')'
 }
@@ -83,7 +97,7 @@ export function parseSteps(text: string, previous: Recipe['steps'] = []): Recipe
     const kept = original.get(line)
     if (kept) return kept
     const timerSeconds = timer(line)
-    const text = line.replace(/^\d+[.)]\s+/, '').replace(written, '') || line
+    const text = line.replace(/^\d+[.)]\s+/, '').replace(/\s*\(\d+\s*(s|min|h)\)$/, '') || line
     return { text, ...(timerSeconds && { timerSeconds }) }
   })
 }

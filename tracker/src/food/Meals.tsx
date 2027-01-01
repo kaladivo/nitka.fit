@@ -74,10 +74,11 @@ export function PlanMeal({ record, save, navigate, select, page }: FoodProps & {
   const [name, setName] = useState(initial?.name ?? recipe?.name ?? '')
   const [date, setDate] = useState(initial?.date ?? page.date)
   const [slot, setSlot] = useState(initial ? initial.slot : 'dinner')
-  const [servings, setServings] = useState(initial?.servings ?? page.servings ?? recipe?.servings ?? 2)
+  const [servings, setServings] = useState(initial ? initial.servings : page.servings ?? recipe?.servings)
   const query = name === initial?.name ? '' : name.trim().toLowerCase()
   const matches = recipe ? [] : record.recipes.filter(r => r.name.toLowerCase().includes(query))
     .sort((a, b) => a.name.localeCompare(b.name)).slice(0, query ? 5 : 8)
+  if (page.id && !live) return <Gone close={() => navigate()} />
   const validDate = /^\d{4}-\d\d-\d\d$/.test(date)
   function submit() {
     const meal: Meal = { ...initial ?? { version: 1, id: id() }, date, slot, name: name.trim(), recipeId, servings: recipe ? servings : undefined }
@@ -106,8 +107,8 @@ export function PlanMeal({ record, save, navigate, select, page }: FoodProps & {
     </View>
     <Chips options={slotOptions} value={slot} change={value => setSlot(slot === value ? undefined : value)} />
     {recipe && <View style={{ gap: 8 }}>
-      <ServingsToCook value={servings} change={setServings} />
-      {servings > 0 && <Text style={styles.detail}>Eating leftovers? Set this to 0.</Text>}
+      <ServingsToCook value={servings ?? recipe.servings} change={setServings} />
+      {servings !== 0 && <Text style={styles.detail}>Eating leftovers? Set this to 0.</Text>}
     </View>}
     <DateField value={date} onChange={setDate} />
   </Page>
@@ -131,22 +132,25 @@ export function Suggestions({ record, save, navigate, offerUndo }: FoodProps) {
   return <Page title="Meal suggestions" label={meals.length + (meals.length === 1 ? ' meal' : ' meals')} onBack={close}
     footer={meals.length > 1 && <Action title={'Add all ' + meals.length + ' meals'} icon="check" onPress={() => take(meals)} />}>
     <Text style={styles.body}>Suggested meals stay off your shopping list until you add them.</Text>
-    <View>{meals.map((meal, i) => <View key={meal.id}>
-      {meals[i - 1]?.date !== meal.date && <Text style={[styles.label, { paddingTop: i ? 22 : 0, paddingBottom: 4 }]}>{dateText(meal.date)}</Text>}
-      <View style={[styles.row, styles.rule, { gap: 4 }]}>
-        <Tap label={meal.name} onPress={() => navigate({ kind: 'meal', id: meal.id })}
-          style={{ ...styles.grow, minHeight: 64, justifyContent: 'center', paddingVertical: 10 }}>
-          <Text style={styles.strong}>{meal.name}</Text>
-          <Text style={styles.detail}>{[meal.slot && meal.slot[0].toUpperCase() + meal.slot.slice(1), facts(recipeOf(record, meal), meal.servings === 0)].filter(Boolean).join(' · ')}</Text>
-        </Tap>
-        <Tap label={'Decline ' + meal.name} onPress={() => decline(meal)} style={{ ...styles.touch, width: 48, height: 48 }}>
-          <Icon name="x" color={colors.muted} />
-        </Tap>
-        <Tap label={'Add ' + meal.name} onPress={() => take([meal])}
-          style={{ ...styles.touch, width: 48, height: 48, borderWidth: 1, borderColor: colors.line, borderRadius: 9 }}>
-          <Icon name="check" />
-        </Tap>
+    <View>{meals.map((meal, i) => {
+      const detail = [meal.slot && meal.slot[0].toUpperCase() + meal.slot.slice(1), facts(recipeOf(record, meal), meal.servings === 0)].filter(Boolean).join(' · ')
+      return <View key={meal.id}>
+        {meals[i - 1]?.date !== meal.date && <Text style={[styles.label, { paddingTop: i ? 22 : 0, paddingBottom: 4 }]}>{dateText(meal.date)}</Text>}
+        <View style={[styles.row, styles.rule, { gap: 4 }]}>
+          <Tap label={[meal.name, detail].filter(Boolean).join(', ')} onPress={() => navigate({ kind: 'meal', id: meal.id })}
+            style={{ ...styles.grow, minHeight: 64, justifyContent: 'center', paddingVertical: 10 }}>
+            <Text style={styles.strong}>{meal.name}</Text>
+            <Text style={styles.detail}>{detail}</Text>
+          </Tap>
+          <Tap label={'Decline ' + meal.name} onPress={() => decline(meal)} style={{ ...styles.touch, width: 48, height: 48 }}>
+            <Icon name="x" color={colors.muted} />
+          </Tap>
+          <Tap label={'Add ' + meal.name} onPress={() => take([meal])}
+            style={{ ...styles.touch, width: 48, height: 48, borderWidth: 1, borderColor: colors.line, borderRadius: 9 }}>
+            <Icon name="check" />
+          </Tap>
+        </View>
       </View>
-    </View>)}</View>
+    })}</View>
   </Page>
 }

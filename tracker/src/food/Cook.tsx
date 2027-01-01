@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { ScrollView, Text, View } from 'react-native'
-import { ingredientText } from '../../../shared/food'
 import { duration } from '../../../shared/format'
 import { Progress } from '../live/Frame'
 import { clock } from '../live/model'
@@ -12,14 +11,14 @@ import type { FoodProps } from './Food'
 import { Gone } from './Meals'
 import { recipeOf, type FoodPage } from './model'
 import { Ingredients } from './parts'
-import { mentioned } from './text'
+import { hasAmount, mentioned, quantity } from './text'
 
 export default function Cook({ record, navigate, page }: FoodProps & { page: Extract<FoodPage, { kind: 'cook' }> }) {
   const desktop = useDesktop()
   const recipe = recipeOf(record, page)
   const meal = record.meals.find(m => m.id === page.mealId)
   const key = page.mealId ?? page.recipeId
-  const [session] = useState(() => cooking(key))
+  const [session] = useState(() => cooking(key, page.servings))
   const [place, setStep] = useState(session.step)
   const [showAll, setShowAll] = useState(false)
   const [now, setNow] = useState(Date.now)
@@ -32,7 +31,8 @@ export default function Cook({ record, navigate, page }: FoodProps & { page: Ext
   }, [ticking])
   if (!recipe) return <Gone close={() => navigate()} />
   const { steps, ingredients } = recipe
-  const factor = (meal?.servings || page.servings || recipe.servings) / recipe.servings
+  const servings = meal?.servings || page.servings || recipe.servings
+  const factor = servings / recipe.servings
   const step = Math.min(place, Math.max(steps.length - 1, 0))
   const last = step >= steps.length - 1
 
@@ -50,8 +50,7 @@ export default function Cook({ record, navigate, page }: FoodProps & { page: Ext
     setNow(Date.now())
   }
   const finish = () => navigate({ kind: 'log', mealId: meal?.id, recipeId: page.recipeId, date: meal?.date ?? ymd() })
-  const servings = recipe.servings * factor
-  const elsewhere = [...session.timers].filter(([index]) => index !== step)
+  const elsewhere = [...session.timers].filter(([index]) => showAll || index !== step)
   return <View style={[styles.grow, desktop && { width: '100%', maxWidth: 820, alignSelf: 'center' }]}>
     <View style={{ paddingHorizontal: 22, paddingTop: 12, gap: 10 }}>
       <View style={styles.spread}>
@@ -63,16 +62,19 @@ export default function Cook({ record, navigate, page }: FoodProps & { page: Ext
       </View>
       <Progress ratio={(step + 1) / Math.max(steps.length, 1)} />
     </View>
-    {elsewhere.length > 0 && <View style={{ marginTop: 10 }}>{elsewhere.map(([index, { end }]) => <View key={index}
-      style={[styles.row, { gap: 0, paddingLeft: 22, paddingRight: end > now ? 22 : 13, backgroundColor: end > now ? colors.paper : colors.accent }]}>
-      <Tap label={'Go to step ' + (index + 1)} onPress={() => go(index)} style={{ ...styles.spread, ...styles.grow, minHeight: 52 }}>
-        <Text style={styles.strong}>Step {index + 1}</Text>
-        <Text style={[styles.strong, { fontVariant: ['tabular-nums'] }]}>{end > now ? clock(Math.ceil((end - now) / 1000)) : 'Time’s up'}</Text>
-      </Tap>
-      {end <= now && <Tap label={'Clear timer for step ' + (index + 1)} onPress={() => stop(index)} style={{ ...styles.touch, marginLeft: 8 }}>
-        <Icon name="x" size={20} />
-      </Tap>}
-    </View>)}</View>}
+    {elsewhere.length > 0 && <View style={{ marginTop: 10 }}>{elsewhere.map(([index, { end }]) => {
+      const left = end > now ? clock(Math.ceil((end - now) / 1000)) : 'Time’s up'
+      return <View key={index}
+        style={[styles.row, { gap: 0, paddingLeft: 22, paddingRight: end > now ? 22 : 13, backgroundColor: end > now ? colors.paper : colors.accent }]}>
+        <Tap label={'Go to step ' + (index + 1) + ', ' + left} onPress={() => go(index)} style={{ ...styles.spread, ...styles.grow, minHeight: 52 }}>
+          <Text style={styles.strong}>Step {index + 1}</Text>
+          <Text style={[styles.strong, { fontVariant: ['tabular-nums'] }]}>{left}</Text>
+        </Tap>
+        {end <= now && <Tap label={'Clear timer for step ' + (index + 1)} onPress={() => stop(index)} style={{ ...styles.touch, marginLeft: 8 }}>
+          <Icon name="x" size={20} />
+        </Tap>}
+      </View>
+    })}</View>}
     <ScrollView key={showAll ? 'ingredients' : step} contentContainerStyle={{ padding: 22, gap: 26, flexGrow: 1 }}>
       {!steps.length && <Text style={styles.body}>This recipe has no steps yet.</Text>}
       {showAll || !steps.length ? <Ingredients items={ingredients} factor={factor} /> : steps.slice(step).map((item, offset) => {
@@ -89,12 +91,12 @@ export default function Cook({ record, navigate, page }: FoodProps & { page: Ext
         if (!active) return <Tap key={index} label={'Step ' + (index + 1) + ', ' + item.text} onPress={() => go(index)}>{body}</Tap>
         return <View key={index} style={{ gap: 16 }}>
           {body}
-          {factor !== 1 && /\d/.test(item.text) && <Text style={[styles.detail, { paddingLeft: 38 }]}>
-            Cooking {servings} {servings === 1 ? 'serving' : 'servings'}. Amounts in the steps are for {recipe.servings}.
+          {factor !== 1 && hasAmount(item.text) && <Text style={[styles.detail, { paddingLeft: 38 }]}>
+            Cooking {servings} {servings === 1 ? 'serving' : 'servings'}. Amounts in this step are for {recipe.servings}.
           </Text>}
           {used.length > 0 && <View style={{ paddingLeft: 38, gap: 4 }}>
             {used.map((ingredient, i) => <Text key={i} style={styles.body}>
-              <Text style={styles.strong}>{ingredientText(ingredient, factor)}{ingredient.amount !== undefined && ' '}</Text>{ingredient.name}
+              <Text style={styles.strong}>{ingredient.amount !== undefined && quantity(ingredient.amount * factor, ingredient.unit) + ' '}</Text>{ingredient.name}
               {!!ingredient.notes && ', ' + ingredient.notes}
             </Text>)}
           </View>}

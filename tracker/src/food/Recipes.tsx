@@ -4,7 +4,7 @@ import type { Recipe } from '../../../shared/types'
 import { dateText, id as newId, upsert, ymd } from '../record'
 import { Action, Field, Icon, Page, Row, styles, Tap } from '../ui'
 import type { FoodProps } from './Food'
-import { isCooking } from './cooking'
+import { isCooking, servingsCooking } from './cooking'
 import { Gone } from './Meals'
 import { merge } from './model'
 import { Empty, RecipeBody, RecipeFacts, Stepper } from './parts'
@@ -32,7 +32,7 @@ export function Recipes({ record, navigate, connect }: FoodProps) {
 
 export function RecipePage({ record, save, navigate, id }: FoodProps & { id: string }) {
   const recipe = record.recipes.find(r => r.id === id)
-  const [servings, setServings] = useState(recipe?.servings ?? 1)
+  const [servings, setServings] = useState(servingsCooking(id) ?? recipe?.servings ?? 1)
   const [confirm, setConfirm] = useState(false)
   if (!recipe) return <Gone close={() => navigate()} />
   const upcoming = [...new Set(record.meals.filter(m => m.recipeId === id && !m.proposed && m.date >= ymd()).map(m => m.date))].sort().map(date => dateText(date))
@@ -54,7 +54,7 @@ export function RecipePage({ record, save, navigate, id }: FoodProps & { id: str
   </>}>
     <RecipeFacts recipe={recipe} />
     {upcoming.length > 0 && <Text style={styles.detail}>Planned for {upcoming.join(', ')}</Text>}
-    <Stepper label={servings === 1 ? 'Serving' : 'Servings'} value={servings} change={setServings} />
+    <Stepper value={servings} change={setServings} />
     <RecipeBody recipe={recipe} factor={servings / recipe.servings} />
     {!confirm && <Row title="Delete recipe" icon="trash-2" onPress={() => setConfirm(true)} />}
   </Page>
@@ -87,12 +87,12 @@ export function EditRecipe({ record, save, navigate, id }: FoodProps & { id?: st
   const [leaving, setLeaving] = useState(false)
   if (id && !live) return <Gone close={() => navigate()} />
   const valid = [minutes, ...Object.values(facts)].every(value => !value.trim() || number(value) !== undefined)
-  const nutrition = { kcal: number(facts.kcal), proteinG: number(facts.proteinG), carbsG: number(facts.carbsG), fatG: number(facts.fatG) }
+  const nutrition = merge(live?.perServing ?? {}, initial?.perServing ?? {}, { kcal: number(facts.kcal), proteinG: number(facts.proteinG), carbsG: number(facts.carbsG), fatG: number(facts.fatG) })
   function submit() {
     const recipe: Recipe = {
       ...initial ?? { version: 1, id: newId() }, name: name.trim(), servings, minutes: number(minutes) || undefined,
       ingredients: parseIngredients(ingredients, initial?.ingredients), steps: parseSteps(steps, initial?.steps),
-      perServing: Object.values(nutrition).some(value => value !== undefined) ? { ...initial?.perServing, ...nutrition } : undefined,
+      perServing: Object.values(nutrition).some(value => value !== undefined) ? nutrition : undefined,
     }
     save({ ...record, recipes: upsert(record.recipes, merge(live, initial, recipe)) })
     if (initial) navigate()
@@ -111,7 +111,7 @@ export function EditRecipe({ record, save, navigate, id }: FoodProps & { id?: st
       <Action title="Save recipe" icon="check" disabled={!name.trim() || !valid} onPress={submit} />
     </>}>
     <Field label="Name" value={name} onChangeText={setName} placeholder="Chicken rice bowl" />
-    <Stepper label={servings === 1 ? 'Serving' : 'Servings'} value={servings} change={setServings} />
+    <Stepper value={servings} change={setServings} />
     <Lines label="Ingredients, one per line" value={ingredients} onChangeText={setIngredients}
       placeholder={'400 g chicken breast, diced\n150 g rice\nsalt'} />
     <Lines label="Method, one step per line" value={steps} onChangeText={setSteps}

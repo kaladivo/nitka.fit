@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import type { Ingredient } from '../../../shared/types'
-import { clockTime, ingredientLine, mentioned, number, parseIngredients, parseSteps, stepLine, timer } from './text'
+import { clockTime, hasAmount, ingredientLine, mentioned, number, parseIngredients, parseSteps, stepLine, timer } from './text'
 
 test('pasted ingredient lines become amounts, units, names and notes', () => {
   expect(parseIngredients('400 g chicken breast, diced\n2 eggs\n1½ tbsp soy sauce\n- 1/2 onion\n0,5 l milk\nsalt\n200g rice\n2 head-on prawns')).toEqual([
@@ -16,10 +16,11 @@ test('mixed fractions count, and amounts that can’t be scaled stay as typed', 
     { name: 'flour', amount: 1.5, unit: 'cups' }, { name: 'sugar', amount: 1, unit: 'tbsp' },
     { name: '2-3 carrots', notes: 'sliced' }, { name: '100g/4oz butter' },
   ])
-  expect(parseIngredients('2% milk\n7up\n2 x 400 g tins tomatoes\n1/0 cup rice\n, diced\n0,125 l milk\n1,250 kg beef\n1 clove garlic\n2 tablespoons oil')).toEqual([
+  expect(parseIngredients('2% milk\n7up\n2 x 400 g tins tomatoes\n1/0 cup rice\n, diced\n0,125 l milk\n1,250 kg beef\n1 clove garlic\n2 tablespoons oil\n2 to 3 carrots\n1 bunch basil')).toEqual([
     { name: '2% milk' }, { name: '7up' }, { name: '2 x 400 g tins tomatoes' }, { name: '1/0 cup rice' }, { name: ', diced' },
     { name: 'milk', amount: 0.125, unit: 'l' }, { name: 'beef', amount: 1.25, unit: 'kg' },
     { name: 'garlic', amount: 1, unit: 'cloves' }, { name: 'oil', amount: 2, unit: 'tbsp' },
+    { name: '2 to 3 carrots' }, { name: 'basil', amount: 1, unit: 'bunches' },
   ])
 })
 
@@ -37,13 +38,17 @@ test('editing one line keeps what an assistant stored on the others', () => {
   expect(parseIngredients([lines[0], '300 g rice'].join('\n'), saved)).toEqual([
     saved[0], { name: 'rice', amount: 300, unit: 'g', aisle: 'Pantry' },
   ])
-  expect(parseIngredients('3 sprigs Thyme', [{ ...saved[0], name: 'Thyme' }])).toEqual([{ name: 'Thyme', amount: 3, unit: 'sprigs', aisle: 'Produce' }])
+  const celery = { name: 'celery', amount: 1, unit: 'stalks', aisle: 'Produce' }
+  expect(ingredientLine(celery)).toBe('1 stalk celery')
+  expect(parseIngredients('1 stalk celery, chopped', [celery])).toEqual([{ ...celery, notes: 'chopped' }])
 })
 
 test('steps pick up their timer and survive a round trip', () => {
   const saved = [{ text: 'Simmer the rice.', timerSeconds: 720 }, { text: 'Serve.' }]
   expect(stepLine(saved[0])).toBe('Simmer the rice. (12 min)')
   expect(parseSteps(saved.map(stepLine).join('\n'), saved)).toEqual(saved)
+  expect(['Roast 1h30m', 'Roast 1h30', 'Turn after 1 hour. (30 minutes)', 'Bake 40 min (turn after 20 min)'].map(timer)).toEqual([5400, 5400, 1800, 2400])
+  expect(['Bake at 200 °C for 20-25 min', 'Simmer in 360 ml of water for 12 min', 'Add ½ cup water'].map(hasAmount)).toEqual([false, true, true])
   expect(parseSteps('Turn after 1 hour. (30 min)\n(12 min)')).toEqual([
     { text: 'Turn after 1 hour.', timerSeconds: 1800 }, { text: '(12 min)', timerSeconds: 720 },
   ])

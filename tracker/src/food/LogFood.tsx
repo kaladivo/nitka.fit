@@ -61,10 +61,10 @@ export function LogFood({ record, save, navigate, offerUndo, page }: FoodProps &
     if (!picked) return
     setPicked(false)
     setRecipeId(undefined)
-    setFacts(text({}))
+    if (servings !== undefined) setFacts(text({}))
   }
   const choices = initial || meal || picked ? [] : [...known].filter(([key]) => key.includes(query)).slice(0, 4)
-  return <Page title={initial ? 'Edit food' : recipe?.perServing ? 'How much did you eat?' : 'Log food'} label="Food" onBack={() => navigate()}
+  return <Page title={initial ? 'Edit food' : meal && recipe?.perServing ? 'How much did you eat?' : 'Log food'} label="Food" onBack={() => navigate()}
     footer={<>
       {(!numeric || !clock) && <Text accessibilityRole="alert" style={styles.hint}>
         {numeric ? 'Enter the time, like 12:30.' : 'Enter numbers for nutrition, like 650 or 12.5.'}

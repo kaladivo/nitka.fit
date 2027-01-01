@@ -233,7 +233,7 @@ export default function Food(props: Omit<FoodProps, 'offerUndo'> & { page?: Food
     return () => clearTimeout(timeout)
   }, [undo])
   return <View style={styles.grow}>
-    <Content {...props} offerUndo={offerUndo} />
+    <Content key={JSON.stringify(props.page)} {...props} offerUndo={offerUndo} />
     {undo && <UndoBar undo={undo} edit={entry => {
       offerUndo(undefined)
       props.navigate({ kind: 'log', id: entry.id, date: props.date })

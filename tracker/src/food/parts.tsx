@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react'
 import { Text, View } from 'react-native'
-import { ingredientText } from '../../../shared/food'
 import type { Ingredient, Recipe } from '../../../shared/types'
 import { colors, Icon, styles, Tap } from '../ui'
-import { nutritionText } from './text'
+import { nutritionText, quantity } from './text'
 
 export function Chips<T extends string | number>({ options, value, change }: {
   options: readonly (readonly [T, string])[]; value?: T; change: (value: T) => void
@@ -17,26 +16,26 @@ export function Chips<T extends string | number>({ options, value, change }: {
   </View>
 }
 
-export function Stepper({ label, value, change, min = 1, zero }: {
-  label: string; value: number; change: (value: number) => void; min?: number; zero?: string
+export function Stepper({ suffix = '', value, change, min = 1, zero }: {
+  suffix?: string; value: number; change: (value: number) => void; min?: number; zero?: string
 }) {
   return <View style={[styles.spread, styles.rule, { paddingBottom: 10 }]}>
-    <Text style={[styles.strong, styles.grow]}>{value || !zero ? label : zero}</Text>
+    <Text style={[styles.strong, styles.grow]}>{value || !zero ? (value === 1 ? 'Serving' : 'Servings') + suffix : zero}</Text>
     <View style={[styles.row, { gap: 4 }]}>
-      <Tap label={'Fewer ' + label.toLowerCase()} disabled={value <= min} onPress={() => change(Math.max(min, Math.ceil(value) - 1))} style={styles.touch}>
+      <Tap label={'Fewer servings' + suffix} disabled={value <= min} onPress={() => change(Math.max(min, Math.ceil(value) - 1))} style={styles.touch}>
         <Icon name="minus" />
       </Tap>
       <Text style={[styles.heading, { minWidth: 34, textAlign: 'center', fontVariant: ['tabular-nums'] }]}>{value}</Text>
-      <Tap label={'More ' + label.toLowerCase()} onPress={() => change(Math.floor(value) + 1)} style={styles.touch}><Icon name="plus" /></Tap>
+      <Tap label={'More servings' + suffix} onPress={() => change(Math.floor(value) + 1)} style={styles.touch}><Icon name="plus" /></Tap>
     </View>
   </View>
 }
 
 export const ServingsToCook = (props: { value: number; change: (value: number) => void }) =>
-  <Stepper label={props.value === 1 ? 'Serving to cook' : 'Servings to cook'} zero="Leftovers · nothing to buy" min={0} {...props} />
+  <Stepper suffix=" to cook" zero="Leftovers · nothing to buy" min={0} {...props} />
 
 export function Choice({ title, detail, onPress }: { title: string; detail?: string; onPress: () => void }) {
-  return <Tap label={'Use ' + title} style={{ ...styles.row, ...styles.rule, minHeight: 48, paddingVertical: 8 }} onPress={onPress}>
+  return <Tap label={['Use ' + title, detail].filter(Boolean).join(', ')} style={{ ...styles.row, ...styles.rule, minHeight: 48, paddingVertical: 8 }} onPress={onPress}>
     <Text style={[styles.body, styles.grow]}>{title}</Text>
     {!!detail && <Text style={styles.detail}>{detail}</Text>}
     <Icon name="plus" size={17} />
@@ -45,7 +44,7 @@ export function Choice({ title, detail, onPress }: { title: string; detail?: str
 
 export function Ingredients({ items, factor = 1 }: { items: Ingredient[]; factor?: number }) {
   return <View>{items.map((item, i) => <View key={i} style={[styles.row, styles.rule, { paddingVertical: 11, alignItems: 'baseline' }]}>
-    <Text style={[styles.strong, { width: 84, fontVariant: ['tabular-nums'] }]}>{ingredientText(item, factor)}</Text>
+    <Text style={[styles.strong, { width: 84, fontVariant: ['tabular-nums'] }]}>{item.amount !== undefined && quantity(item.amount * factor, item.unit)}</Text>
     <Text style={[styles.body, styles.grow]}>{item.name}
       {!!item.notes && <Text style={styles.detail}>{'  ' + item.notes}</Text>}
     </Text>

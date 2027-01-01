@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Text, View } from 'react-native'
 import { monday, shift } from '../../../shared/dates'
-import { amountText, base, findLine, shoppingId, shoppingList, type ShoppingLine } from '../../../shared/food'
+import { base, findLine, shoppingId, shoppingList, type ShoppingLine } from '../../../shared/food'
 import type { ShoppingItem } from '../../../shared/types'
 import { Progress } from '../live/Frame'
 import { stayAwake } from '../platform'
@@ -10,13 +10,13 @@ import { colors, Field, Icon, Page, Row, styles, Tap } from '../ui'
 import type { FoodProps } from './Food'
 import { recipeOf } from './model'
 import { Empty } from './parts'
-import { ingredient } from './text'
+import { ingredient, quantity } from './text'
 
 function Item({ line, toggle, remove }: { line: ShoppingLine; toggle: () => void; remove?: () => void }) {
   const { name, unit, need, remaining, done, partial, meals, item } = line
   const started = !done && remaining < need
-  const amount = done ? need && amountText(need, unit) : remaining && amountText(remaining, unit)
-  const detail = [started && 'Have ' + amountText(need - remaining, unit), typeof item?.extra === 'number' && meals.length > 0 && 'Includes ' + amountText(item.extra, item.unit) + ' extra',
+  const amount = done ? need && quantity(need, unit) : remaining && quantity(remaining, unit)
+  const detail = [started && 'Have ' + quantity(need - remaining, unit), typeof item?.extra === 'number' && meals.length > 0 && 'Includes ' + quantity(item.extra, item.unit) + ' extra',
     partial && (item?.extra === true ? 'Plus your extra' : 'Plus more (no amount)'), meals.join(', ')].filter(Boolean).join(' · ')
   return <View style={[styles.row, styles.rule, { gap: 0 }]}>
     <Tap label={[name, amount && (started ? amount + ' more' : amount), !done && detail, done ? 'done' : 'to buy'].filter(Boolean).join(', ')} selected={done} onPress={toggle}
@@ -74,7 +74,7 @@ export default function Shopping({ record, save, navigate, offerUndo, initial }:
   }
   function remove({ name, unit, meals, item }: ShoppingLine) {
     put(name, unit, { extra: undefined, got: meals.length ? item?.got : undefined }, item)
-    offerUndo({ text: 'Removed ' + name, restore: current => ({ ...current, shopping: upsert(current.shopping, item!) }) })
+    offerUndo({ text: (meals.length ? 'Removed extra ' : 'Removed ') + name, restore: current => ({ ...current, shopping: upsert(current.shopping, item!) }) })
   }
   const row = (line: ShoppingLine) => <Item key={line.id} line={line} toggle={() => toggle(line)}
     remove={line.item?.extra ? () => remove(line) : undefined} />
@@ -90,7 +90,7 @@ export default function Shopping({ record, save, navigate, offerUndo, initial }:
     </View>}
     <View style={[styles.row, { alignItems: 'flex-end' }]}>
       <View style={styles.grow}><Field label="Add an item" value={draft} onChangeText={setDraft} placeholder="Dish soap"
-        returnKeyType="done" submitBehavior={draft.trim() ? 'submit' : 'blurAndSubmit'} blurOnSubmit={false} onSubmitEditing={add} /></View>
+        returnKeyType="done" submitBehavior={draft.trim() ? 'submit' : 'blurAndSubmit'} blurOnSubmit={!draft.trim()} onSubmitEditing={add} /></View>
       <Tap label="Add item" disabled={!draft.trim()} onPress={add}
         style={{ ...styles.touch, width: 49, height: 49, borderRadius: 9, backgroundColor: colors.ink }}><Icon name="plus" color={colors.bg} /></Tap>
     </View>
