@@ -212,10 +212,10 @@ function Approval({ store, onClose, nativeApproval }: Props) {
         : `Approve only if you started this request in your own ${name} account.`}</Text>
     </View>
     {!nativeApproval && <OpenOnPhone consent={consent} />}
-    {empty && <Text style={styles.hint}>This record is empty. If you expected workouts, wait for sync. To switch accounts, close this request, log out in Settings and log in with the right recovery secret before reconnecting.</Text>}
+    {empty && <Text style={styles.hint}>This record is empty. If you expected data, wait for sync. To switch accounts, close this request, log out in Settings and log in with the right recovery secret before reconnecting.</Text>}
     <View style={{ gap: 16 }}>
       <Permission icon="edit-3" title="Read and change your entire record">
-        {name === 'Desktop app' ? 'The local app' : name} and Nitka’s connector server can read and edit your profile, goals, coaching notes, plans, sessions and measurements. Keep medical records out of Nitka and assistant requests.
+        {name === 'Desktop app' ? 'The local app' : name} and Nitka’s connector server can read and edit your profile, goals, notes, plans, sessions, measurements, recipes, meals, food and shopping. Keep medical records out of Nitka and assistant requests.
       </Permission>
       <Permission icon="lock" title="Your recovery secret stays private">
         Nitka shares the fitness record key with its server. Your private settings stay on your devices. Never share your recovery secret with an assistant.
@@ -257,7 +257,7 @@ function Settings({ store, onClose, exploring, explore }: Props) {
   const [provider, setProvider] = useState<Assistant>()
   const [disconnecting, setDisconnecting] = useState('')
   const [error, setError] = useState('')
-  const [prompt, setPrompt] = useState('Help me plan my first week in Nitka. Read my fitness context and ask if I already have a plan. Ask for anything missing, then save my goals and schedule my sessions.')
+  const [prompt, setPrompt] = useState('Help me plan my first week in Nitka. Read my fitness context and ask if I already have a training or meal plan. Ask for anything missing, then save my goals and set up my week.')
   useEffect(() => store.subscribe(() => setLinks(store.connections)), [store])
 
   function launch(name: Assistant) {

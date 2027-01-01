@@ -5,7 +5,7 @@
 <h1 align="center">Nitka</h1>
 
 <p align="center">
-  A workout tracker and a portable fitness record you can take between apps, assistants and coaches.
+  A training and food tracker with a portable fitness record you can take between apps, assistants and coaches.
 </p>
 
 <p align="center">
@@ -26,8 +26,8 @@ Your [plan](protocol/v1/examples/plans/2026-12-14.json) still shows three sets o
 ## Try Nitka
 
 - **Browse exercises.** [Search by name, muscle or equipment](https://nitka.fit/exercises/) or download the [versioned catalog](https://nitka.fit/exercises/v1/exercises.json). Exercise IDs connect plans with history across different display names.
-- **Explore without an account.** [Open the sample week](https://nitka.fit/explore/#plans) and choose **View session** to compare the plan with the workout.
-- **Track your training.** [Open the tracker](https://app.nitka.fit/), create an account and save your recovery secret. Add an activity to your week and log it from your phone, even offline. See the [tracker guide](tracker/README.md) for sync, recovery and exports.
+- **Explore without an account.** [Open the sample week](https://nitka.fit/explore/#plans) and choose **View session** to compare the plan with the workout. Open [Meals](https://nitka.fit/explore/#meals) or [Shopping](https://nitka.fit/explore/#shopping) to see how dinner for four scales a recipe and subtracts what is already in the fridge.
+- **Track training and food.** [Open the tracker](https://app.nitka.fit/), create an account and save your recovery secret. Add an activity or meal to your week, follow recipes in cooking mode and log offline from your phone. See the [tracker guide](tracker/README.md) for sync, recovery and exports.
 - **Take your record with you.** Choose **Settings → Export record** to download a ZIP of Markdown and JSON files. [Open it locally](https://nitka.fit/explore/#import) in the viewer. Keep the ZIP private. It’s unencrypted.
 - **Connect an assistant if you want one.** Install the [ChatGPT plugin](skill/README.md) or [connect ChatGPT or Claude over MCP](mcp/README.md). Each approved assistant can **read and edit your entire record** until you disconnect it in **Settings → Connections**.
 
@@ -84,7 +84,7 @@ See [MCP development](mcp/README.md#run-locally) for the optional server and [pu
 
 Run `bun run --filter '*' test` from the root or `bun run test` in each package you change. After editing a schema, regenerate the validators with `(cd shared && bun run generate)`. Rebuild the website after changing the protocol. See the [product vision](VISION.md) and [design guide](DESIGN.md) for background.
 
-Use fictional workouts in tests and bug reports. Keep exports, recovery secrets, viewer keys and sign-in links out of issues and pull requests. For private help, see [Nitka support](https://nitka.fit/support/).
+Use fictional workouts and meals in tests and bug reports. Keep exports, recovery secrets, viewer keys and sign-in links out of issues and pull requests. For private help, see [Nitka support](https://nitka.fit/support/).
 
 ## License
 

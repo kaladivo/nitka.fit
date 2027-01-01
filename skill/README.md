@@ -12,6 +12,8 @@ On desktop, restart ChatGPT after installing the plugin, then open **Settings â†
 
 When planning, the assistant can search the [exercise library](https://nitka.fit/exercises/) and link matched movements to demos and history while keeping your wording. Exercises outside the library can still be planned and logged by name.
 
+You can also save recipes, ask for weekly meal suggestions, update the shopping list or have ChatGPT estimate and log what you ate. Suggested meals stay off the shopping list until you accept them in Nitka.
+
 ## Build locally
 
 Run `python3 skill/build.py` from the repository root. It uses the Python standard library and verifies both archives against their sources.

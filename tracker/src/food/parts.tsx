@@ -62,7 +62,7 @@ export function RecipeFacts({ recipe }: { recipe: Recipe }) {
   const nutrition = nutritionText(recipe.perServing)
   return <View style={{ gap: 3 }}>
     {!!recipe.minutes && <Text style={styles.strong}>{recipe.minutes} min</Text>}
-    <Text style={styles.detail}>{nutrition ? nutrition + ' per serving' : 'Calories not set'}</Text>
+    <Text style={styles.detail}>{nutrition ? nutrition + ' per serving' : 'Nutrition not set'}</Text>
   </View>
 }
 

@@ -34,7 +34,7 @@ export function MealPage({ record, save, navigate, id }: FoodProps & { id: strin
     tone={recipe && !eaten ? 'outline' : 'accent'}
     onPress={() => navigate(eaten ? { kind: 'log', id: eaten.id, date: meal.date } : { kind: 'log', mealId: meal.id, date: meal.date })} />
   const footer = meal.proposed ? <>
-    <Action title="Add to my plan" icon="check" onPress={() => { save({ ...record, meals: accept(record.meals, [meal]) }); close() }} />
+    <Action title="Add to plan" icon="check" onPress={() => { save({ ...record, meals: accept(record.meals, [meal]) }); close() }} />
     <Action title="Decline" tone="outline" onPress={remove} />
   </> : <>
     {recipe && !eaten && <Action title="Start cooking" icon="play" onPress={() => navigate({ kind: 'cook', recipeId: recipe.id, mealId: meal.id })} />}
@@ -48,7 +48,7 @@ export function MealPage({ record, save, navigate, id }: FoodProps & { id: strin
       <Stepper label={servings === 1 ? 'Serving to cook' : 'Servings to cook'} zero="Leftovers, nothing to cook or buy" min={0} value={servings}
         change={value => save({ ...record, meals: upsert(record.meals, { ...meal, servings: value }) })} />
       <RecipeBody recipe={recipe} factor={(servings || recipe.servings) / recipe.servings} />
-    </> : <Text style={styles.detail}>No recipe linked. Add one to get ingredients on your shopping list.</Text>}
+    </> : <Text style={styles.detail}>{meal.recipeId ? 'Linked recipe was deleted. Edit the meal to link another.' : 'No recipe linked. Add one to get ingredients on your shopping list.'}</Text>}
     <View>
       <Row title="Edit or move" icon="edit-2" onPress={() => navigate({ kind: 'plan', id: meal.id, date: meal.date })} />
       {!meal.proposed && <Row title="Remove from plan" icon="trash-2" onPress={remove} />}
@@ -80,8 +80,8 @@ export function PlanMeal({ record, save, navigate, page }: FoodProps & { page: E
       <Field label="Meal" value={name} onChangeText={setName} placeholder="Chicken rice bowl" />
       {recipe ? <View style={[styles.row, { minHeight: 44 }]}>
         <Icon name="book" size={17} />
-        <Text style={[styles.detail, styles.grow]}>Using the recipe {recipe.name}</Text>
-        <Tap label="Remove recipe" onPress={() => setRecipeId(undefined)} style={styles.touch}><Icon name="x" size={18} /></Tap>
+        <Text style={[styles.detail, styles.grow]}>Using recipe {recipe.name}</Text>
+        <Tap label="Unlink recipe" onPress={() => setRecipeId(undefined)} style={styles.touch}><Icon name="x" size={18} /></Tap>
       </View> : matches.length > 0 && <View>
         <Text style={[styles.label, { marginTop: 8 }]}>Your recipes</Text>
         {matches.map(item => <Row key={item.id} title={item.name} detail={facts(item)} onPress={() => {

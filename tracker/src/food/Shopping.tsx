@@ -15,9 +15,9 @@ function Item({ line, toggle, remove }: { line: ShoppingLine; toggle: () => void
   const { name, unit, need, remaining, done, partial, meals } = line
   const started = !done && remaining < need
   const amount = done ? need && amountText(need, unit) : remaining && amountText(remaining, unit)
-  const detail = [started && 'You have ' + amountText(need - remaining, unit), !done && partial && 'Another meal needs it without an amount', meals.join(', ')].filter(Boolean).join(' · ')
+  const detail = [started && 'Have ' + amountText(need - remaining, unit), !done && partial && 'Plus an unmeasured amount', meals.join(', ')].filter(Boolean).join(' · ')
   return <View style={[styles.row, styles.rule, { gap: 0 }]}>
-    <Tap label={[name, amount, done ? 'done' : 'to buy'].filter(Boolean).join(', ')} selected={done} onPress={toggle}
+    <Tap label={[name, amount && (started ? amount + ' more' : amount), done ? 'done' : 'to buy'].filter(Boolean).join(', ')} selected={done} onPress={toggle}
       style={{ ...styles.row, ...styles.grow, minHeight: 62, paddingVertical: 10, gap: 14 }}>
       <View style={{ width: 28, height: 28, borderRadius: 8, borderWidth: done ? 0 : 1.5, borderColor: colors.muted,
         backgroundColor: done ? colors.ink : colors.paper, alignItems: 'center', justifyContent: 'center' }}>
@@ -69,7 +69,7 @@ export default function Shopping({ record, save, navigate, initial }: FoodProps 
     <Tap label="Next week" onPress={() => setWeek(shift(week, 7))} style={styles.touch}><Icon name="chevron-right" /></Tap>
   </View>}>
     {list.length > 0 && <View style={{ gap: 8 }}>
-      <Text accessibilityRole="alert" style={styles.strong}>{left.length ? left.length + ' to buy · ' + done.length + ' done' : 'Everything’s in the basket'}</Text>
+      <Text accessibilityRole="alert" style={styles.strong}>{left.length ? left.length + ' to buy · ' + done.length + ' done' : 'Nothing left to buy'}</Text>
       <Progress ratio={done.length / list.length} />
     </View>}
     <View style={[styles.row, { alignItems: 'flex-end' }]}>
@@ -82,7 +82,7 @@ export default function Shopping({ record, save, navigate, initial }: FoodProps 
       {names.length > 1 && <Text accessibilityRole="header" style={styles.label}>{name}</Text>}
       {aisles.get(name)!.map(row)}
     </View>)}
-    {!list.length && <Empty title="Nothing to buy this week">Plan a meal with a recipe and its ingredients appear here. You can also add anything else you need.</Empty>}
+    {!list.length && <Empty title="Nothing to buy this week">Plan a meal with a recipe to list its ingredients, or add items above.</Empty>}
     {unlisted.length > 0 && <Text style={styles.detail}>No recipe for {unlisted.map(m => m.name).join(', ')}. Add anything you need for {unlisted.length === 1 ? 'it' : 'them'} above.</Text>}
     {done.length > 0 && <View>
       <Text accessibilityRole="header" style={styles.label}>Done</Text>

@@ -56,7 +56,7 @@ export function MealDetail({ record, item, open }: Props<Meal>) {
   const recipe = record.recipes.find(({ id }) => id === item.recipeId)
   return <>
     <div class="mono">{join(date(item.date), item.slot)} · {reference(item.id)}</div>
-    {item.proposed && <p><span class="signal">Proposed</span> · Waiting for the person to accept. Nothing is added to the shopping list yet.</p>}
+    {item.proposed && <p><span class="signal">Proposed</span> · Stays off the shopping list until accepted.</p>}
     {item.servings === 0 ? <p>Leftovers · Nothing to cook or buy</p> : cooking(item) && <p>{cooking({ ...item, proposed: false })}</p>}
     {item.notes && <p>{item.notes}</p>}
     <section>
@@ -112,7 +112,7 @@ export function ShoppingDetail({ record, item: week, open }: Props<string>) {
   const meals = record.meals.filter(meal => monday(meal.date) === week)
   const items = record.shopping.filter(({ weekStart }) => weekStart === week)
   return <>
-    <p>The list is worked out from planned meals and stored shopping items. It is never stored itself.</p>
+    <p>Derived from accepted meals and stored shopping items, never stored as a record.</p>
     <section>
       <h3>List</h3>
       {lines.map(line => <div class="exercise">

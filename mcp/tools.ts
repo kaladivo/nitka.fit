@@ -16,7 +16,7 @@ import { scope } from './vault.ts'
 const auth = { securitySchemes: [{ type: 'oauth2', scopes: [scope] }] }
 const scopeText = 'For training and everyday food data only. Medical records, diagnoses and treatment details are outside the scope of this tool.'
 const foodRules = 'Practical food rules such as "avoid peanuts" belong here, diagnoses do not. '
-const estimates = 'If nutrition is not given, estimate it and tell the person it is an estimate. Omit what you cannot estimate and never write 0 for unknown calories.'
+const estimates = 'If nutrition is not given, estimate it and tell the person it is an estimate. Omit what you cannot estimate and never write 0 for unknown values.'
 const allergens = 'Never claim a recipe is allergen-safe.'
 const reschedule = 'For rescheduling, clarify the workout and destination date before lookup unless the user asks for help choosing.'
 const id = z.string().min(1)
@@ -135,7 +135,7 @@ export function registerTools(server: McpServer, record: FitnessRecord): void {
     mealView, getMeals)
   write('updateMeals', 'change', 'Plan, patch, move or remove meals by ID. Write suggestions the person has not agreed to with proposed: true, which only applies to new meals. Use proposed: false once they accept, and removeIds if they decline. New meals need date and name. Save recipes before the meals that use them. servings is how many to cook, 0 for leftovers. Change the date to move a meal and keep its food links.',
     mealPatch, updateMeals)
-  read('getRecipes', `List saved recipes, or read full recipes by ID or by words in a recipe or ingredient name. ${allergens}`,
+  read('getRecipes', `List saved recipes, or read full recipes by ID or search text in a recipe or ingredient name. ${allergens}`,
     recipeView, getRecipes)
   write('updateRecipes', 'change', `Save, patch or remove recipes by ID. New recipes need name, servings, ingredients and steps. Supplied ingredients, steps or perServing replace the stored ones completely. Use one consistent name and unit per ingredient across recipes so the shopping list adds up. ${estimates} ${allergens}`,
     recipePatch, updateRecipes)

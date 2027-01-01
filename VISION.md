@@ -1,6 +1,6 @@
 # Product vision
 
-People should be able to take their fitness history, goals and plans between apps, assistants and coaches. The first step is to make the [Portable Fitness Record](protocol/README.md) easy to understand and inspect before anyone installs the tracker.
+People should be able to take their training, food, goals and plans between apps, assistants and coaches. The first step is to make the [Portable Fitness Record](protocol/README.md) easy to understand and inspect before anyone installs the tracker.
 
 [Split](DESIGN.md) is the chosen visual direction for Nitka. The protocol website uses a flat mark on graphite. The tracker carries the same shape onto a light surface with a dimensional vermilion finish.
 
@@ -12,14 +12,14 @@ A visitor can [read the specification](https://nitka.fit/spec/), give it to an a
 
 Use this repository as the source of truth. Build the website from the [protocol documentation](protocol/README.md), [versioned JSON Schemas](protocol/v1/schemas/), [Markdown formats](protocol/v1/formats/README.md) and [examples](protocol/v1/examples/). Each page should identify its protocol version and link to its source.
 
-- **For people**, present the six record types with clear navigation and worked examples. Show how a planned activity links to the session that actually happened.
+- **For people**, present the ten record types with clear navigation and worked examples. Show how a planned activity links to the session that actually happened, and how recipes, planned meals, food logs and the weekly shopping list connect.
 - **For agents**, provide a stable Markdown entry point for each version, with direct links to the specification, raw schemas and examples. Serve these files on the website so an agent can read them without GitHub access or an interactive browser.
 
 ### Explore a record
 
 Offer two ways to open the demo. Try the fictional example from this repository or select a personal export using a file picker. Support multiple files so the viewer can follow links across records.
 
-Show every imported profile, goal document, note, plan, session and measurement. Let the visitor inspect a source file, follow a plan to its sessions and switch to the [Markdown context an assistant would see](protocol/v1/formats/context.md). If a file is invalid or uses an unsupported version, identify it and keep the other records available.
+Show every imported profile, goal document, note, plan, session, measurement, recipe, planned meal, food entry and shopping week. Let the visitor inspect a source file, follow a plan to its sessions and switch to the [Markdown context an assistant would see](protocol/v1/formats/context.md). If a file is invalid or uses an unsupported version, identify it and keep the other records available.
 
 **Personal files stay in the browser.** Read, validate and display them locally. Never upload their contents to the website, analytics or an AI service. Keep the demo read-only and let visitors clear their data.
 
@@ -40,7 +40,7 @@ We host one [MCP server](mcp/README.md) for ChatGPT and Claude. Users can connec
 ### One record, two Evolu owners
 
 - **Master owner (`AppOwner`)** — The tracker presents the master secret as a single recovery secret that the user can save in a password manager. This owner holds private settings, the information needed to recover the fitness owner and a list of connections. The server never receives the master secret. Keeping this boundary lets us migrate the fitness record later.
-- **Fitness owner (`SharedOwner`)** — All six [record types](protocol/README.md#what-travels-with-the-user) live here. The tracker and server read and write the same records. When Claude adds a note or ChatGPT moves a run, the phone sees the change on its next sync, even if it was offline during the request.
+- **Fitness owner (`SharedOwner`).** All ten [record types](protocol/README.md#what-travels-with-the-user) live here. The tracker and server read and write the same records. When Claude adds a note or ChatGPT moves a run, the phone sees the change on its next sync, even if it was offline during the request.
 
 [Evolu owners](https://www.evolu.dev/docs/api-reference/common/local-first/Owner) define the sharing boundary. The server can read and change the entire fitness record while processing an authorized request. Explain this before approval.
 

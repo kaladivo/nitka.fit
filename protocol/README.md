@@ -80,7 +80,7 @@ The shopping list for a week is worked out from the record. Only the person's ow
 3. Add up ingredients that share the same name and unit, which means the same [shopping item ID](#shopping-item-ids) for that week. Names match in lower case. Convert `kg` to `g` and `l` to `ml`. No other units convert, so 200 g of onion and 2 onions stay on separate lines. An ingredient without an amount stays on the list without one.
 4. Apply the week's shopping items to the lines with the same name and unit.
 
-When showing the list, also name accepted meals that have no available recipe. Their ingredients are unknown, so the list may be incomplete.
+When showing the list, name accepted meals without an available recipe so the reader knows the list may be incomplete. Assistant views also list unaccepted proposals.
 
 | Field | `number` | `true` |
 | --- | --- | --- |

@@ -166,7 +166,7 @@ function Week({ record, save, navigate, connect, date, select }: FoodProps & { d
     </Tap>)}
   </View>
   const shortcuts = <View style={[styles.row, styles.rule]}>
-    <Shortcut icon="shopping-cart" title="Shopping" detail={left ? left + ' to buy' : list.length ? 'All done' : 'Nothing to buy'}
+    <Shortcut icon="shopping-cart" title="Shopping" detail={!list.length ? '0 items' : left ? left + ' to buy' : 'All done'}
       onPress={() => navigate({ kind: 'shopping', date: start })} />
     <Shortcut icon="book" title="Recipes" detail={record.recipes.length + ' saved'} onPress={() => navigate({ kind: 'recipes' })} />
   </View>
