@@ -21,7 +21,8 @@ export function exerciseHistory(sessions: Session[], target: ExerciseRef) {
   return sessions.flatMap(session => {
     if (session.status !== 'completed') return []
     const sets = exerciseSets(session, target)
-    return sets.length ? [{ id: session.id, startedAt: session.startedAt!, sets }] : []
+    const note = session.exercises?.findLast(ex => ex.notes && exerciseKey(ex) === exerciseKey(target))?.notes
+    return sets.length ? [{ id: session.id, startedAt: session.startedAt!, sets, note }] : []
   }).sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))
 }
 

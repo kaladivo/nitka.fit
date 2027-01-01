@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react'
-import { Modal, ScrollView, Text, useWindowDimensions, View } from 'react-native'
+import { useRef, useState, type ComponentRef, type ReactNode } from 'react'
+import { Modal, ScrollView, Text, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native'
 import type { Activity, FitnessRecord, Session } from '../../../shared/types'
 import { Action, colors, Icon, styles as s, Tap, useDesktop } from '../ui'
 import { clock, running, toggleTimer, type LiveSession, type SetEntry } from './model'
@@ -20,12 +20,12 @@ export interface Controls {
   back: () => void
 }
 
-export function CancelSession({ controls, compact }: { controls: Controls; compact?: boolean }) {
+export function CancelSession({ controls }: { controls: Controls }) {
   const { cancel, confirm, back } = controls
   return <>
     <Tap label="Cancel session" onPress={confirm} style={{ ...s.row, ...s.touch, gap: 7 }}>
       <Icon name="trash-2" size={18} color={colors.warning} />
-      {!compact && <Text style={[s.strong, { color: colors.warning }]}>Cancel session</Text>}
+      <Text style={[s.strong, { color: colors.warning }]}>Cancel session</Text>
     </Tap>
     {cancel && <Modal transparent accessibilityLabel="Discard session?" onRequestClose={back}>
       <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.4)', justifyContent: 'center', padding: 18 }}>
@@ -40,10 +40,39 @@ export function CancelSession({ controls, compact }: { controls: Controls; compa
   </>
 }
 
-export const sidebarPadding = 38
+const sidebarPadding = 38
 
-export function Frame({ controls, children, action, sidebar, timer = false }: {
-  controls: Controls; children: ReactNode; action?: ReactNode; sidebar?: ReactNode; timer?: boolean
+// Scrolls just enough to keep a row and the one after it clear of the header and the dock, also when the dock grows.
+export function useReveal() {
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
+  const [props] = useState(() => {
+    let offset = 0
+    let row: ComponentRef<typeof View> | null = null
+    const show = () => requestAnimationFrame(() => {
+      const view = scroll.current?.getNativeScrollRef?.() ?? scroll.current as unknown as ComponentRef<typeof View> | null
+      view?.measureInWindow((_x, top, _width, height) => row?.measureInWindow((_rowX, y, _rowWidth, rowHeight) => {
+        const margin = rowHeight + 8
+        const below = y + rowHeight + margin - top - height
+        const above = top + margin - y
+        const by = below > 0 ? below : above > 0 ? -above : 0
+        if (by) scroll.current?.scrollTo({ y: Math.max(0, offset + by), animated: true })
+      }))
+    })
+    return {
+      onLayout: show,
+      onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => { offset = event.nativeEvent.contentOffset.y },
+      reveal(next: ComponentRef<typeof View> | null) {
+        row = next
+        show()
+      },
+    }
+  })
+  return { scroll, ...props }
+}
+export type Reveal = ReturnType<typeof useReveal>
+
+export function Frame({ controls, holding, children, nav, action, sidebar, reveal, timer = false }: {
+  controls: Controls; holding?: boolean; children: ReactNode; nav?: ReactNode; action?: ReactNode; sidebar?: ReactNode; reveal?: Reveal; timer?: boolean
 }) {
   const { session, onClose, save, elapsed, finish } = controls
   const desktop = useDesktop()
@@ -65,25 +94,27 @@ export function Frame({ controls, children, action, sidebar, timer = false }: {
         </View>
       </View>
       <View style={[s.row, { gap: desktop ? 24 : 4 }]}>
-        <CancelSession controls={controls} compact={!desktop} />
+        {desktop && <CancelSession controls={controls} />}
         {action && active && <Tap label="Pause" onPress={toggle} style={{ ...s.row, ...s.touch, gap: 6 }}>
           <Icon name="pause" size={19} />
           {desktop && <Text style={s.strong}>Pause</Text>}
         </Tap>}
-        {(!timer || !action || !active) && <Tap label="Finish" onPress={finish} style={s.touch}><Text style={s.strong}>Finish</Text></Tap>}
+        {(!timer || !action || !active) && <Tap label="Finish" disabled={holding} onPress={finish} style={s.touch}><Text style={s.strong}>Finish</Text></Tap>}
       </View>
     </View>
     <View style={[s.grow, desktop && { flexDirection: 'row', gap: 42, marginTop: compact ? 18 : 32 }]}>
       <View style={s.grow}>
-        <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={desktop || !timer} style={s.grow}
+        {nav}
+        <ScrollView ref={reveal?.scroll} scrollEventThrottle={32} onScroll={reveal?.onScroll} onLayout={reveal?.onLayout}
+          keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={desktop || !timer} style={s.grow}
           contentContainerStyle={[{ flexGrow: 1, paddingVertical: compact ? 12 : 22, gap: compact ? 14 : 20 },
-            !desktop && !timer && { paddingBottom: 28, gap: 12 },
+            !desktop && !timer && { paddingBottom: 28, gap: 12 }, !!nav && { paddingTop: 8 },
             desktop && { paddingVertical: 6, paddingHorizontal: 4, justifyContent: timer ? 'center' : 'flex-start', gap: compact ? 18 : 28 },
             desktop && !sidebar && { width: '100%', maxWidth: 740, alignSelf: 'center' }]}>
           {children}
           {desktop && timer && <View style={{ width: 280, alignSelf: sidebar ? 'flex-start' : 'center' }}>{button}</View>}
         </ScrollView>
-        {(!desktop || !timer) && <View style={[timer && { paddingTop: 10 }, desktop && { paddingHorizontal: 4 },
+        {(!desktop || !timer) && <View style={[{ paddingTop: 10 }, !timer && !desktop && { borderTopWidth: 1, borderTopColor: colors.line }, desktop && { paddingHorizontal: 4 },
           desktop && !sidebar && { width: 280, alignSelf: 'center' }]}>{button}</View>}
       </View>
       {desktop && sidebar && <ScrollView keyboardShouldPersistTaps="handled"

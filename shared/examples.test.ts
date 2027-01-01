@@ -38,3 +38,11 @@ test('context and individual views agree with the worked example', () => {
   expect(formatSession(record.sessions[0])).toContain('Dumbbell press · 20 kg per hand × 10/9 · exercise (dumbbell-bench-press)')
   expect(formatMeasurement(record.measurements[0])).toContain('2026-12-14 06:45 · 75.4 kg (m1)')
 })
+
+test('the timed and drop set example is valid and matches its documented rendering', async () => {
+  const doc = await Bun.file(root + '/../formats/session.md').text()
+  const [, source, rendered] = doc.match(/```json\n([\s\S]+?)```\s+```markdown\n([\s\S]+?)```/)!
+  const session = { ...record.sessions[0], exercises: JSON.parse(source) }
+  expect(validateRecord({ ...record, sessions: [session] })).toEqual([])
+  expect(formatSession(session)).toContain(rendered.trim())
+})

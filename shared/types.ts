@@ -5,6 +5,10 @@ export interface Exercise {
   exerciseId?: string
   sets: number
   reps: number | [number, number]
+  durationSeconds?: number
+  kg?: number
+  kgPerHand?: number
+  warmupSets?: number
   restSec?: number
   rir?: number
   superset?: string
@@ -32,10 +36,13 @@ export interface Plan {
 export interface LoggedSet {
   id?: string
   reps: number
+  durationSeconds?: number
   kg?: number
   kgPerHand?: number
   rir?: number
   isWarmup?: boolean
+  isDrop?: boolean
+  completedAt?: string
 }
 export interface Session {
   version: 1
@@ -49,7 +56,7 @@ export interface Session {
   avgHr?: number
   rpe?: number
   notes?: string
-  exercises?: { name: string; exerciseId?: string; sets: LoggedSet[]; notes?: string }[]
+  exercises?: { name: string; exerciseId?: string; superset?: string; sets: LoggedSet[]; notes?: string }[]
 }
 export interface Measurement {
   version: 1

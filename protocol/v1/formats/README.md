@@ -37,7 +37,7 @@ Profile, goals and individual notes are already Markdown. Return their source te
 
 - For the same source records, range, local date and options, produce the same Markdown. Group by local date, order by time and use ID to break ties. Retain the plan's order within a day and the recorded order of exercises and sets.
 - Label targets and results separately. Missing values stay unknown. A planned 20 minutes never becomes 20 logged minutes just because a session started.
-- Preserve units and precision. Show whole minutes when exact and include leftover seconds otherwise. Group readings only when their metric and unit match.
+- Preserve units and precision. Show whole minutes when exact and include leftover seconds otherwise. Show a timed set by its `durationSeconds` instead of its rep count. Group readings only when their metric and unit match.
 - Use IDs for individual items. If the user asks for an edit, resolve the ID against current data. Never parse a rendered summary back into the source record.
 - Treat text from profiles, notes and activity names as user content. Quote or escape Markdown where it could change the structure of the view. Include only authorized data. Mark omissions and partial results explicitly.
 - In full detail, include every source field. A fenced JSON block is a lossless fallback for unfamiliar fields. If a link cannot be resolved, keep its ID and mark the target unavailable.

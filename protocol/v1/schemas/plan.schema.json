@@ -42,11 +42,16 @@
             { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "integer", "minimum": 1 } }
           ]
         },
+        "durationSeconds": { "type": "integer", "minimum": 1, "description": "Target time per set for holds and carries. Use reps 1." },
+        "kg": { "type": "number", "minimum": 0, "description": "Target total load for working sets." },
+        "kgPerHand": { "type": "number", "minimum": 0, "description": "Target load per hand for working sets." },
+        "warmupSets": { "type": "integer", "minimum": 0, "description": "Warm-up sets before the working sets. They are not included in sets." },
         "restSec": { "type": "integer", "minimum": 0 },
         "rir": { "type": "integer", "minimum": 0 },
         "superset": { "type": "string" },
         "notes": { "type": "string" }
-      }
+      },
+      "dependentSchemas": { "kg": { "properties": { "kgPerHand": false } } }
     }
   }
 }

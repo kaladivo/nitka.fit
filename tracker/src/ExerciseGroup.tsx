@@ -10,7 +10,7 @@ export function ExerciseGroup<T extends Exercise>({ exercises, active, interacti
   const last = exercises[exercises.length - 1]
   const rest = last.restSec ?? 90
   const variableRest = exercises.some(e => e.sets > last.sets)
-  return <View style={[s.rule, { gap: 4, paddingBottom: 10 }, interactive && { paddingTop: 12 }]}>
+  return <View style={[s.rule, { gap: 4, paddingBottom: 10 }, { paddingTop: interactive ? 12 : 8 }]}>
     <View style={s.spread}>
       <Text style={[s.label, { flexShrink: 1 }]}>Superset {last.superset}</Text>
       {!variableRest && <Text style={s.detail}>{rest ? clock(rest) + ' rest after round' : 'No rest'}</Text>}

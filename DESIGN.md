@@ -49,12 +49,14 @@ Pair a large, two-line **NITKA / PROTOCOL** heading with the flat construction d
 
 ### app.nitka.fit · Tracker
 
-Lead with the activity and one dominant value. Place the 3D mark beside the title, leaving room for longer names. Use a fine tick scale for progress, keep secondary readings aligned and put the primary action within thumb reach. Keep the main screen free of decorative grids.
+For timed sessions, lead with the activity and one dominant value, place the 3D mark beside the title, use a fine tick scale for progress and keep secondary readings aligned. Keep the primary action within thumb reach and the main screen free of decorative grids.
 
 | Activity | First thing to see | Primary action |
 | --- | --- | --- |
 | Easy run | Distance with goal progress, then time, pace and heart rate | Pause |
-| Strength | Current exercise and set, then previous values and rest time | Log set |
+| Strength | Exercise strip, current exercise or superset, and prefilled set table with last time's values | Log set, or start and stop hold |
 | Meditation | Time remaining | Pause |
+
+Strength logging keeps the full set table in view, with dark checks on logged rows to undo, prefilled upcoming rows, warm-ups, drop sets and linked supersets rotating automatically. The bottom dock holds the primary log or hold timer button, one-tap effort that collapses once rated, and the rest timer counting down and past zero. When editing a cell on phones, Nitka's keypad shows plates per side and keeps the rest clock visible above the keys. Finish groups sets by movement and compares each top set with last time.
 
 For a quiet session, reduce the number of readings and marks on screen. Keep the shared type, spacing and color roles. The identity should still be recognizable without the 3D object.

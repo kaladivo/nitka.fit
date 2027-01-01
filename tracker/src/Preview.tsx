@@ -10,15 +10,18 @@ import { actual, dateText, meditationProgress, nameOf, statuses, type Entry, ymd
 import { Action, Mark, Page, Row, styles, useDesktop } from './ui'
 
 function Prescription({ exercise, showRest }: { exercise: Exercise; showRest: boolean }) {
-  const { name, sets, reps, rir, restSec, notes } = exercise
+  const { name, sets, reps, durationSeconds, kg, kgPerHand, warmupSets, rir, restSec, notes } = exercise
   const details = [
+    kg !== undefined && kg + ' kg',
+    kgPerHand !== undefined && kgPerHand + ' kg per hand',
+    warmupSets && warmupSets + (warmupSets === 1 ? ' warm-up' : ' warm-ups'),
     showRest && restSec !== undefined && (restSec ? clock(restSec) + ' rest' : 'No rest'),
     rir !== undefined && rir + ' RIR',
   ].filter(Boolean).join(' · ')
   return <View style={{ gap: 3 }}>
     <View style={styles.spread}>
       <ExerciseLink name={name} exerciseId={exercise.exerciseId}><Text style={[styles.strong, { flexShrink: 1 }]}>{name}</Text></ExerciseLink>
-      <Text style={styles.strong}>{sets} × {Array.isArray(reps) ? reps.join('–') : reps} reps</Text>
+      <Text style={styles.strong}>{sets} × {durationSeconds ? clock(durationSeconds) : (Array.isArray(reps) ? reps.join('–') : reps) + (reps === 1 ? ' rep' : ' reps')}</Text>
     </View>
     {!!details && <Text style={styles.detail}>{details}</Text>}
     {!!notes && <Text style={styles.detail}>{notes}</Text>}

@@ -30,6 +30,13 @@ Show targets, including exercise prescriptions, and the linked session's current
 - Running (a3) · 5 km target · planned
 ```
 
+Show a timed exercise by its time per set. Include planned load, warm-up sets and the superset label when present. Keep warm-up sets separate from the working set count. In a superset, rest after each round uses the `restSec` of the last member in that round.
+
+```markdown
+- Plank · 3 × 45 s · rest 60 s
+- Squat · 3 × 5 reps · 100 kg · 2 warm-up sets · rest 180 s · superset A
+```
+
 ## Full
 
-Include the week title, focus, notes and all activity fields when present. Keep exercise notes, rep ranges, rest, reps in reserve (RIR) and superset groups. Preserve the plan after an exercise swap. Show the substitution in the [session view](session.md).
+Include the week title, focus, notes and all activity fields when present. Keep exercise notes, rep ranges, target times and loads, warm-up sets, rest, reps in reserve (RIR) and superset groups. Preserve the plan after an exercise swap and show the substitution in the [session view](session.md).

@@ -97,6 +97,9 @@ test('catalog search keeps batch order and unmatched names, with bounded candida
   const [reverse, custom, bench] = JSON.parse(await call('searchExercises', { queries }))
   assert.equal(reverse.matches[0].exerciseId, 'machine-reverse-fly')
   assert.equal(reverse.matches[0].hasVideo, true)
+  assert.equal('timed' in reverse.matches[0], false)
+  const [carry] = JSON.parse(await call('searchExercises', { queries: ['dumbbell-farmers-carry'] }))
+  assert.equal(carry.matches[0].timed, true)
   assert.deepEqual(custom, { query: queries[1], matches: [] })
   assert.equal(bench.matches.length, 5)
   await reject('searchExercises', { queries: ['  '] })
@@ -442,4 +445,115 @@ test('finishing a tracker workout freezes the clock and drops temporary state on
     if (since === null) assert.equal(session.durationSeconds, 30)
     else assert.ok(session.durationSeconds! >= 45)
   }
+})
+
+function strengthWeek(...exercises: Record<string, unknown>[]) {
+  return { ...week, activities: [{ ...week.activities[0], exercises }] }
+}
+
+test('timed sets store one rep and retries compare time, drops and a supplied timestamp', async () => {
+  const { record, call, retry, reject } = setup()
+  await call('startSession', { id: 's1', startedAt, activity: 'strength' })
+  const hold = { sessionId: 's1', exercise: 'Plank', setId: 'hold', durationSeconds: 45, completedAt: startedAt }
+  await retry('logSet', hold)
+  const { completedAt, durationSeconds, ...untimed } = hold
+  const saved = structuredClone(record)
+  await call('logSet', { ...untimed, durationSeconds, reps: 1 })
+  assert.deepEqual(record, saved)
+  assert.deepEqual(record.sessions[0].exercises![0].sets, [{ id: 'hold', reps: 1, durationSeconds: 45, completedAt }])
+  await reject('logSet', { ...hold, durationSeconds: 50 })
+  await reject('logSet', { ...hold, isDrop: true })
+  await reject('logSet', { ...hold, completedAt: date + 'T00:16:00+05:00' })
+  await reject('logSet', { ...untimed, setId: 'empty' })
+  await reject('logSet', { ...hold, setId: 'zero', durationSeconds: 0 })
+  await reject('logSet', { ...hold, setId: 'local', completedAt: date + 'T00:16:00' })
+  await reject('logSet', { ...hold, setId: 'both', isWarmup: true, isDrop: true })
+})
+
+test('a drop joins the working set it continues and counts toward nothing', async () => {
+  const { record, call, retry } = setup()
+  const single = { ...exercise, sets: 1, exerciseId: 'barbell-bench-press' }
+  await call('updatePlan', strengthWeek(single, { ...single, exerciseId: 'dumbbell-bench-press' }))
+  await call('startSession', start)
+  await call('logSet', first)
+  await call('logSet', { ...first, exercise: 'Row', setId: 'row' })
+  await retry('logSet', { ...first, setId: 'drop', kg: 40, isDrop: true, exerciseId: 'barbell-bench-press' })
+  await call('logSet', { ...first, setId: 'next' })
+  await call('finishSession', { sessionId: 's1' })
+  const results = record.sessions[0].exercises!
+  assert.deepEqual(results.map(e => [e.exerciseId, e.sets.map(s => s.id)]), [
+    ['barbell-bench-press', ['set1', 'drop']], [undefined, ['row']], ['dumbbell-bench-press', ['next']],
+  ])
+  assert.match(await call('getSessions', { detail: 'summary' }), /3 working sets/)
+})
+
+test('slots follow removals, order, queued set counts and superset changes made in the tracker', async () => {
+  const { record, call, reject } = setup()
+  const press = { ...exercise, sets: 1 }
+  await call('updatePlan', strengthWeek(press, press, press, { name: 'Row', sets: 2, reps: 8, superset: 'A' }))
+  await call('startSession', start)
+  const slots = [0, 1, 2].map(index => JSON.stringify(['bench press', index]))
+  const row = JSON.stringify(['row', 0])
+  Object.assign(record.sessions[0], { nitkaLive: {
+    order: [slots[2], slots[1], row, slots[0]],
+    changes: { [slots[0]]: { removed: true }, [slots[1]]: { superset: 'B' } },
+    queue: { [slots[2]]: { done: 0, sets: [{ isWarmup: true }, {}, { isDrop: true }, {}] }, [row]: { done: 0, sets: [{}] } },
+  } })
+  for (const setId of ['a', 'b', 'c']) await call('logSet', { ...first, setId })
+  await call('logSet', { ...first, exercise: 'Row', setId: 'd' })
+  await reject('swapExercise', { sessionId: 's1', from: 'Row', to: 'Pulldown' })
+  await call('logSet', { ...first, exercise: 'Row', setId: 'extra' })
+  const results = record.sessions[0].exercises!
+  assert.deepEqual(results.map(e => [Reflect.get(e, 'nitkaSlot'), e.superset, e.sets.length]),
+    [[slots[2], undefined, 2], [slots[1], 'B', 1], [row, 'A', 2]])
+  Object.assign(record.sessions[0], { nitkaLive: { changes: { [row]: { superset: '' } } }, exercises: [] })
+  await call('logSet', { ...first, exercise: 'Row', setId: 'plain' })
+  const plain = record.sessions[0].exercises!.at(-1)!
+  assert.deepEqual(plain, { name: 'Row', sets: [{ id: 'plain', reps: 10, kg: 60 }], nitkaSlot: row })
+})
+
+test('assistant sets use up rows queued in the tracker, and a swap clears what belonged to the old movement', async () => {
+  const { record, call } = setup()
+  await call('updatePlan', strengthWeek({ ...exercise, sets: 2 }))
+  await call('startSession', start)
+  const slot = JSON.stringify(['bench press', 0])
+  Object.assign(record.sessions[0], { nitkaLive: {
+    queue: { [slot]: { done: 0, sets: [{ isWarmup: true }, { kg: 70 }, { isDrop: true }, { kg: 75 }] } },
+    changes: { [slot]: { restSec: 30, perHand: true } }, hold: { slot, start: 5 },
+  } })
+  const live = () => Reflect.get(record.sessions[0], 'nitkaLive')
+  await call('logSet', { ...first, setId: 'warm', isWarmup: true })
+  assert.deepEqual(live().queue[slot], { done: 0, sets: [{ kg: 70 }, { isDrop: true }, { kg: 75 }] })
+  await call('logSet', first)
+  await call('logSet', first)
+  await call('logSet', { ...first, setId: 'drop', isDrop: true })
+  assert.deepEqual(live().queue[slot], { done: 1, sets: [{ kg: 75 }] })
+  await call('logSet', { ...first, setId: 'another', isDrop: true })
+  assert.deepEqual(live().queue[slot], { done: 1, sets: [{ kg: 75 }] })
+  await call('swapExercise', { sessionId: 's1', from: first.exercise, to: 'Plank' })
+  assert.deepEqual(live(), { queue: { [slot]: { done: 1, sets: [{}] } }, changes: { [slot]: { restSec: 30, durationSeconds: 30 } } })
+})
+
+test('a replacement keeps the superset of the exercise it replaces', async () => {
+  const { record, call } = setup()
+  await call('updatePlan', strengthWeek({ ...exercise, superset: 'A' }))
+  await call('startSession', start)
+  await call('logSet', first)
+  await call('swapExercise', { sessionId: 's1', from: first.exercise, to: 'Push-up' })
+  await call('logSet', { ...first, exercise: 'Push-up', setId: 'set2' })
+  assert.deepEqual(record.sessions[0].exercises!.map(e => [e.superset, e.sets.length]), [['A', 1], ['A', 1]])
+})
+
+test('plans accept time, load and warm-ups, and clear them when omitted', async () => {
+  const { record, call, reject } = setup()
+  const hold = { name: 'Plank', sets: 3, durationSeconds: 45, kg: 10, warmupSets: 1 }
+  await call('updatePlan', strengthWeek(hold))
+  const saved = () => record.plans[0].activities[0].exercises
+  assert.deepEqual(saved(), [{ ...hold, reps: 1 }])
+  assert.match(await call('getPlan'), /Plank · 3 × 45 s · 10 kg · 1 warm-up set/)
+  await reject('updatePlan', strengthWeek({ ...hold, kgPerHand: 5 }))
+  await reject('updatePlan', strengthWeek({ name: 'Plank', sets: 3 }))
+  await reject('updatePlan', strengthWeek({ ...hold, durationSeconds: 0 }))
+  await call('updatePlan', strengthWeek({ name: 'Plank', sets: 3, reps: 12, kgPerHand: 5 }))
+  assert.deepEqual(saved(), [{ name: 'Plank', sets: 3, reps: 12, kgPerHand: 5 }])
 })

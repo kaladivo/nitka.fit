@@ -7,7 +7,8 @@ import { nameOf, target } from './record'
 import { Action, Field, Page, styles as s, useDesktop } from './ui'
 import { CancelSession, type Controls } from './live/Frame'
 import { isMeditation } from './live/bell'
-import { clock, isStrength, numeric, running, seconds, steps, toggleTimer, update } from './live/model'
+import { clock, heldStep, isStrength, numeric, running, seconds, steps, toggleTimer, update } from './live/model'
+import { Recap } from './live/Recap'
 import { LoggedExercises } from './live/SetEditor'
 import Strength, { type StrengthPage } from './live/Strength'
 import Timer from './live/Timer'
@@ -35,6 +36,11 @@ function SessionScreen(props: Props) {
 
   const distance = !!activity.targetKm || session.distanceKm != null || /^(run|running|walk|walking|cycling|biking|hiking|swimming)$/i.test(activity.activity)
   const quiet = isMeditation(activity)
+  // Links can ask to finish during a hold. Go back to it, so its time isn't lost.
+  const finishing = page === 'finish'
+  const holding = finishing && !!heldStep(steps(activity, session), session)
+  const { back } = props
+  useEffect(() => { if (holding) back() }, [holding, back])
   const controls = { ...props, elapsed: seconds(session, now), finish() {
     if (active) save(toggleTimer(session))
     open('finish')
@@ -42,9 +48,9 @@ function SessionScreen(props: Props) {
   if (session.status !== 'in_progress') return <Page title="Session closed" onBack={onClose}>
     <Text style={s.body}>This session has been {session.status}.</Text>
   </Page>
-  if (page === 'edit' || page === 'finish') return <Review complete={props.complete} controls={controls} finishing={page === 'finish'}
-    distance={distance} quiet={quiet} back={props.back} />
-  if (isStrength(activity, session)) return <Strength {...controls} page={page} />
+  if (page === 'edit' || finishing && !holding) return <Review complete={props.complete} controls={controls} finishing={finishing}
+    distance={distance} quiet={quiet} back={back} />
+  if (isStrength(activity, session)) return <Strength {...controls} page={finishing ? undefined : page} />
   return <Timer controls={controls} distance={distance} quiet={quiet} gps={gps} edit={() => open('edit')} />
 }
 
@@ -106,18 +112,22 @@ function Review({ controls, finishing, distance, quiet, back, complete }: {
     }
   }
 
+  const strength = isStrength(activity, session)
+  const recap = finishing && strength && <Recap session={session} record={controls.record} elapsed={elapsed} />
+  const time = finishing && <View style={s.row}>
+    <View style={s.grow}><Field label="Minutes" keyboardType="number-pad" value={minutes} onChangeText={setMinutes} selectTextOnFocus /></View>
+    <View style={s.grow}><Field label="Seconds" keyboardType="number-pad" value={secs} onChangeText={setSecs} selectTextOnFocus /></View>
+  </View>
   const fields = <>
     {remaining > 0 && <Text style={s.body}>You have {remaining} {remaining === 1 ? 'set' : 'sets'} left. Only logged sets will be saved.</Text>}
-    {finishing && <View style={s.row}>
-      <View style={s.grow}><Field label="Minutes" keyboardType="number-pad" value={minutes} onChangeText={setMinutes} selectTextOnFocus /></View>
-      <View style={s.grow}><Field label="Seconds" keyboardType="number-pad" value={secs} onChangeText={setSecs} selectTextOnFocus /></View>
-    </View>}
+    {!strength && time}
     {distance && <>
       <Field label="Distance (km)" keyboardType="decimal-pad" value={km} onChangeText={setKm} placeholder="0.00" selectTextOnFocus />
       <Field label="Average heart rate (bpm)" keyboardType="number-pad" value={hr} onChangeText={setHr} placeholder="Optional" />
     </>}
     {!quiet && <Field label="Effort (0–10)" keyboardType="decimal-pad" value={rpe} onChangeText={setRpe} placeholder="Optional" />}
     <Field label="Session notes" multiline value={notes} onChangeText={setNotes} placeholder="Optional" />
+    {strength && time}
   </>
   const logged = <LoggedExercises session={session} edit={controls.edit} />
   const actions = <>
@@ -137,9 +147,10 @@ function Review({ controls, finishing, distance, quiet, back, complete }: {
           <Text style={[s.title, s.desktopTitle, { fontVariant: ['tabular-nums'] }]}>{clock(elapsed)}</Text>
           {!!target(activity) && <Text style={s.detail}>Planned · {target(activity)}</Text>}
         </View>
+        {recap}
         {logged}
       </View>
       <View style={[s.grow, { gap: 20 }]}>{fields}{actions}</View>
-    </View> : <>{fields}{logged}</>}
+    </View> : <>{recap}{fields}{logged}</>}
   </Page>
 }

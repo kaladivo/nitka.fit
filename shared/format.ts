@@ -1,6 +1,7 @@
-import { monday, shift } from './dates'
-import { readNote } from './note'
-import type { Activity, Exercise, FitnessRecord, LoggedSet, Measurement, Note, Plan, Session } from './types'
+import { monday, shift } from './dates.ts'
+import { readNote } from './note.ts'
+import type { Activity, Exercise, FitnessRecord, LoggedSet, Measurement, Note, Plan, Session } from './types.ts'
+import { isWorking } from './workout.ts'
 
 const compare = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0
 const weekday = (date: string) => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(date).getUTCDay()]
@@ -26,6 +27,22 @@ export function duration(seconds: number) {
   return (minutes ? minutes + ' min ' : '') + rest + ' s'
 }
 
+export function load({ kg, kgPerHand }: Pick<LoggedSet, 'kg' | 'kgPerHand'>) {
+  return kg !== undefined ? kg + ' kg' : kgPerHand !== undefined ? kgPerHand + ' kg per hand' : ''
+}
+
+export function amount({ reps, durationSeconds }: Pick<Exercise, 'reps' | 'durationSeconds'>) {
+  const count = Array.isArray(reps) ? reps.join('–') : String(reps)
+  if (!durationSeconds) return count
+  return (count === '1' ? '' : count + ' × ') + duration(durationSeconds)
+}
+
+export function target(exercise: Exercise) {
+  const { sets, durationSeconds, warmupSets } = exercise
+  return join(sets + ' × ' + amount(exercise) + (durationSeconds ? '' : ' reps'), load(exercise),
+    !!warmupSets && warmupSets + (warmupSets === 1 ? ' warm-up set' : ' warm-up sets'))
+}
+
 function activityTarget(item: Activity) {
   return join(label(item.activity) + ' ' + id(item.id), item.title && inline(item.title),
     item.targetMinutes !== undefined && item.targetMinutes + ' min target',
@@ -33,8 +50,8 @@ function activityTarget(item: Activity) {
 }
 
 function prescription(exercise: Exercise) {
-  const { name, sets, reps, restSec, rir, superset, notes } = exercise
-  return join(inline(name), sets + ' × ' + (Array.isArray(reps) ? reps.join('–') : reps) + ' reps',
+  const { name, restSec, rir, superset, notes } = exercise
+  return join(inline(name), target(exercise),
     restSec !== undefined && 'rest ' + restSec + ' s', rir !== undefined && 'RIR ' + rir,
     superset && 'superset ' + inline(superset), exercise.exerciseId && 'exercise ' + id(exercise.exerciseId),
     notes && inline(notes))
@@ -72,14 +89,16 @@ function setResults(sets: LoggedSet[]) {
     const group = groups.at(-1)
     const previous = group?.[0]
     if (previous && previous.kg === set.kg && previous.kgPerHand === set.kgPerHand &&
-        !!previous.isWarmup === !!set.isWarmup) group.push(set)
+        !previous.isWarmup === !set.isWarmup && !previous.isDrop === !set.isDrop &&
+        !previous.durationSeconds === !set.durationSeconds) group.push(set)
     else groups.push([set])
   }
   return groups.map(group => {
-    const { kg, kgPerHand, isWarmup } = group[0]
-    const load = kg !== undefined ? kg + ' kg' : kgPerHand !== undefined ? kgPerHand + ' kg per hand' : ''
-    const reps = group.map(s => s.reps).join('/')
-    return join(isWarmup && 'warm-up', load ? load + ' × ' + reps : reps + ' reps',
+    const { isWarmup, isDrop, durationSeconds } = group[0]
+    const weight = load(group[0])
+    const amounts = group.map(amount).join('/')
+    return join(isWarmup && 'warm-up', isDrop && 'drop',
+      weight ? weight + ' × ' + amounts : amounts + (durationSeconds ? '' : ' reps'),
       group.some(s => s.rir !== undefined) && 'RIR ' + group.map(s => s.rir ?? '–').join('/'),
       group.some(s => s.id) && 'sets ' + group.map(s => s.id ? id(s.id) : '–').join('/'))
   }).join(' · ')
@@ -99,6 +118,7 @@ export function formatSession(session: Session): string {
   if (plannedActivityId) lines.push('- Planned ' + id(plannedActivityId) + ' · target unavailable')
   for (const exercise of session.exercises ?? []) {
     lines.push('- ' + join(inline(exercise.name), setResults(exercise.sets),
+      exercise.superset && 'superset ' + inline(exercise.superset),
       exercise.exerciseId && 'exercise ' + id(exercise.exerciseId), exercise.notes && inline(exercise.notes)))
   }
   if (notes) lines.push('- ' + inline(notes))
@@ -172,7 +192,7 @@ function summary(activity: string, sessions: Session[]) {
     return display(sum) + (values.length < completed.length ? ' (partial)' : '')
   }
   return '- ' + join(label(activity), completed.length > 0 && completed.length + ' completed',
-    total(s => s.exercises?.reduce((count, e) => count + e.sets.filter(set => !set.isWarmup).length, 0),
+    total(s => s.exercises?.reduce((count, e) => count + e.sets.filter(isWorking).length, 0),
       n => n + (n === 1 ? ' working set' : ' working sets')),
     total(s => s.durationSeconds, duration), total(s => s.distanceKm, n => n + ' km'),
     active > 0 && active + ' in progress', skipped > 0 && skipped + ' skipped')

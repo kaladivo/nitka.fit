@@ -1,5 +1,9 @@
+import { SafeAreaProvider } from 'react-native-safe-area-context'
 import App from './App'
 import DeleteProfile from './DeleteProfile'
 
-const deletion = ['/delete-profile', '/delete-profile/'].includes(window.location.pathname)
-export default deletion ? DeleteProfile : App
+const Screen = ['/delete-profile', '/delete-profile/'].includes(window.location.pathname) ? DeleteProfile : App
+
+export default function Root() {
+  return <SafeAreaProvider><Screen /></SafeAreaProvider>
+}
