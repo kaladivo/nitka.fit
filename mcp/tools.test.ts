@@ -62,10 +62,12 @@ const first = { sessionId: 's1', exercise: 'Bench press', setId: 'set1', reps: 1
 
 test('advertises explicit safety and OAuth annotations for every tool', async () => {
   const { tools } = await request(emptyRecord(), client => client.listTools())
-  const reads = ['getFitnessContext', 'getProfile', 'getGoals', 'listNotes', 'searchExercises', 'getPlan', 'getSessions', 'getMeasurements']
+  const reads = ['getFitnessContext', 'getProfile', 'getGoals', 'listNotes', 'searchExercises', 'getPlan', 'getSessions', 'getMeasurements',
+    'getMeals', 'getRecipes', 'getShoppingList']
   const additions = ['addNote', 'startSession', 'logSet']
   const changes = ['updateProfile', 'updateGoals', 'updateNote', 'updatePlan', 'moveActivity',
-    'swapExercise', 'finishSession', 'skipActivity', 'recordMeasurement']
+    'swapExercise', 'finishSession', 'skipActivity', 'recordMeasurement',
+    'updateMeals', 'updateRecipes', 'updateShoppingList', 'logFood']
   assert.deepEqual(tools.map(t => t.name).sort(), [...reads, ...additions, ...changes].sort())
   for (const t of tools) {
     assert.deepEqual(t._meta?.securitySchemes, [{ type: 'oauth2', scopes: ['fitness'] }])
@@ -78,14 +80,20 @@ test('advertises explicit safety and OAuth annotations for every tool', async ()
   }
 })
 
-test('tool descriptions state the fitness scope without directing unrelated file searches or tool calls', async () => {
+test('tool descriptions state the training and food scope without directing unrelated file searches or tool calls', async () => {
   const { tools } = await request(emptyRecord(), client => client.listTools())
   const descriptions = new Map(tools.map(tool => [tool.name, tool.description]))
   for (const name of ['getFitnessContext', 'getProfile', 'updateProfile', 'getGoals', 'updateGoals', 'listNotes', 'addNote', 'updateNote']) {
     const description = descriptions.get(name) ?? ''
-    assert.match(description, /training data only.*medical records, diagnoses and treatment details/i, name)
+    assert.match(description, /training and everyday food data only.*medical records, diagnoses and treatment details/i, name)
     assert.doesNotMatch(description, /searching files|calling tools/i, name)
   }
+  for (const name of ['getMeals', 'updateMeals', 'getRecipes', 'updateRecipes', 'getShoppingList', 'updateShoppingList', 'logFood']) {
+    assert.doesNotMatch(descriptions.get(name) ?? '', /searching files|calling tools/i, name)
+  }
+  assert.match(descriptions.get('updateProfile') ?? '', /avoid peanuts.*diagnoses do not/i)
+  for (const name of ['getRecipes', 'updateRecipes']) assert.match(descriptions.get(name) ?? '', /never claim.*allergen-safe/i, name)
+  for (const name of ['updateRecipes', 'logFood']) assert.match(descriptions.get(name) ?? '', /estimate.*never write 0 for unknown/i, name)
   for (const name of ['getPlan', 'moveActivity']) {
     assert.match(descriptions.get(name) ?? '', /workout and destination date before lookup/i, name)
   }
@@ -442,4 +450,146 @@ test('finishing a tracker workout freezes the clock and drops temporary state on
     if (since === null) assert.equal(session.durationSeconds, 30)
     else assert.ok(session.durationSeconds! >= 45)
   }
+})
+
+const curry = {
+  id: 'curry', name: 'Chicken curry', servings: 2, minutes: 30, perServing: { kcal: 600 },
+  ingredients: [{ name: 'Chicken breast', amount: 400, unit: 'g', aisle: 'Meat' }, { name: 'Salt' }],
+  steps: [{ text: 'Cook it', timerSeconds: 600 }],
+}
+const dinner = { id: 'd1', date, slot: 'dinner', name: 'Curry night', recipeId: 'curry' }
+const eaten = { id: 'f1', eatenAt: date + 'T19:00:00+01:00', name: 'Curry', plannedMealId: 'd1', kcal: 650 }
+
+async function kitchen() {
+  const nitka = setup()
+  await nitka.call('updateRecipes', { recipes: [curry] })
+  await nitka.call('updateMeals', { meals: [dinner] })
+  return nitka
+}
+
+test('recipes patch by ID, replace supplied lists and keep unknown stored fields', async () => {
+  const { record, call, reject, retry } = setup()
+  await reject('updateRecipes', { recipes: [{ id: 'curry', name: 'Curry', servings: 2, steps: [] }] })
+  await retry('updateRecipes', { recipes: [curry] })
+  Object.assign(record.recipes[0], { source: 'grandma' })
+  const ingredients = [{ name: 'Tofu', amount: 300, unit: 'g' }]
+  await retry('updateRecipes', { recipes: [{ id: 'curry', ingredients }] })
+  assert.deepEqual(record.recipes, [{ version: 1, ...curry, ingredients, source: 'grandma' }])
+  await reject('updateRecipes', { recipes: [{ id: 'curry' }, { id: 'curry' }] })
+  await reject('updateRecipes', { recipes: [{ id: 'curry' }], removeIds: ['curry'] })
+  await reject('updateRecipes', { recipes: [{ id: 'curry', name: 'Changed' }, { id: 'new', name: 'Incomplete' }] })
+  await reject('updateRecipes', { recipes: Array.from({ length: 21 }, (_, i) => ({ ...curry, id: 'r' + i })) })
+  await reject('updateRecipes', {})
+  await retry('updateRecipes', { removeIds: ['curry'] })
+  assert.deepEqual(record.recipes, [])
+})
+
+test('recipes list as an index and open in full by ID, name or ingredient', async () => {
+  const { record, call } = await kitchen()
+  await call('updateRecipes', { recipes: [{ id: 'soup', name: 'Soup', servings: 4, ingredients: [{ name: 'Leek' }], steps: [] }] })
+  const index = await call('getRecipes')
+  assert.match(index, /Chicken curry \(curry\) · servings 2 · 30 min · per serving kcal 600\n- Soup \(soup\) · servings 4$/)
+  assert.deepEqual(JSON.parse(await call('getRecipes', { format: 'json' }))[1], { id: 'soup', name: 'Soup', servings: 4 })
+  assert.match(await call('getRecipes', { query: 'CURRY' }), /### Steps\n1\. Cook it · timer 10 min$/)
+  assert.deepEqual(JSON.parse(await call('getRecipes', { query: 'leek', format: 'json' })), [record.recipes[1]])
+  assert.deepEqual(JSON.parse(await call('getRecipes', { ids: ['curry'], format: 'json' })), [record.recipes[0]])
+  assert.equal(await call('getRecipes', { query: 'beef' }), 'No matching recipes.')
+})
+
+test('a retried suggestion cannot undo acceptance, and declining removes the meal', async () => {
+  const { record, call, reject, retry } = await kitchen()
+  const suggestion = { meals: [{ ...dinner, id: 'd2', proposed: true }] }
+  await retry('updateMeals', suggestion)
+  assert.equal(record.meals[1].proposed, true)
+  await retry('updateMeals', { meals: [{ id: 'd2', proposed: false }] })
+  assert.equal('proposed' in record.meals[1], false)
+  await call('updateMeals', suggestion)
+  assert.equal('proposed' in record.meals[1], false)
+  await retry('updateMeals', { removeIds: ['d2'] })
+  assert.deepEqual(record.meals, [{ version: 1, ...dinner }])
+  await reject('updateMeals', { meals: [{ id: 'd2', proposed: false }] })
+})
+
+test('meals need a known recipe when linked and keep their food links when moved', async () => {
+  const { record, call, reject, retry } = await kitchen()
+  await reject('updateMeals', { meals: [{ id: 'd1', servings: 4 }, { ...dinner, id: 'd2', recipeId: 'invented' }] })
+  await reject('updateMeals', { meals: [{ id: 'd1' }], removeIds: ['d1'] })
+  await call('logFood', { entries: [eaten] })
+  await call('updateRecipes', { removeIds: ['curry'] })
+  await retry('updateMeals', { meals: [{ ...dinner, date: '2026-12-18' }] })
+  assert.equal(record.meals[0].date, '2026-12-18')
+  assert.match(await call('getMeals', { from: '2026-12-18' }), /Curry night \(d1\) · recipe \(curry\) · logged \(f1\)/)
+})
+
+test('one planned meal is logged once unless the person ate another portion', async () => {
+  const { record, call, reject, retry } = await kitchen()
+  await reject('logFood', { entries: [{ ...eaten, plannedMealId: 'invented' }] })
+  await reject('logFood', { entries: [{ ...eaten, eatenAt: date + 'T19:00:00' }] })
+  await reject('logFood', { entries: [{ id: 'f1', name: 'Curry' }] })
+  await retry('logFood', { entries: [eaten] })
+  const second = { ...eaten, id: 'f2', kcal: 300 }
+  await reject('logFood', { entries: [second] })
+  await assert.rejects(call('logFood', { entries: [second] }), /already logged as f1\. Update that entry by ID/)
+  await call('logFood', { entries: [{ id: 'f3', eatenAt: eaten.eatenAt, name: 'Curry' }] })
+  await reject('logFood', { entries: [{ id: 'f3', plannedMealId: 'd1' }] })
+  await retry('logFood', { entries: [{ ...second, anotherPortion: true }], removeIds: ['f3'] })
+  assert.deepEqual(record.food, [{ version: 1, ...eaten }, { version: 1, ...second }])
+  Object.assign(record.food[0], { photo: 'plate' })
+  await retry('logFood', { entries: [{ id: 'f1', kcal: 700 }] })
+  assert.deepEqual(record.food[0], { version: 1, ...eaten, kcal: 700, photo: 'plate' })
+  await call('updateMeals', { removeIds: ['d1'] })
+  await retry('logFood', { entries: [{ ...eaten, kcal: 710 }] })
+})
+
+test('getMeals filters inclusive local dates and leaves unknown calories unknown', async () => {
+  const { record, call, reject } = await kitchen()
+  assert.equal(await setup().call('getMeals'), 'No planned meals or logged food.')
+  const late = { id: 'f2', eatenAt: '2026-12-18T00:30:00+05:00', name: 'Toast' }
+  await call('logFood', { entries: [late, eaten] })
+  const all = await call('getMeals')
+  assert.match(all, /2026-12-17[\s\S]*1 entry · 650 kcal[\s\S]*2026-12-18[\s\S]*Toast \(f2\) · calories unknown/)
+  assert.doesNotMatch(await call('getMeals', { from: date, to: date }), /Toast/)
+  assert.deepEqual(JSON.parse(await call('getMeals', { to: date, format: 'json' })), { meals: record.meals, food: [record.food[1]] })
+  await reject('getMeals', { from: '2026-12-18', to: date })
+})
+
+test('the shopping list shows what remains and names the meals it cannot include', async () => {
+  const { call, retry } = await kitchen()
+  await call('updateMeals', { meals: [
+    { id: 'out', date, name: 'Eating out' }, { ...dinner, id: 'maybe', proposed: true },
+    { ...dinner, id: 'rest', name: 'Leftovers', servings: 0 }, { ...dinner, id: 'later', date: '2026-12-21', name: 'Next week' },
+  ] })
+  const items = [{ name: 'chicken breast', unit: 'kg', got: 0.1 }, { name: 'Dish soap', extra: true }]
+  await retry('updateShoppingList', { weekStart: '2026-12-20', items })
+  const list = await call('getShoppingList', { weekStart: date })
+  assert.match(list, /week of 2026-12-14\n\n### Meat\n- Chicken breast · need 400 g · got 100 g · remaining 300 g · for Curry night/)
+  assert.match(list, /### Other\n- Dish soap · need unspecified · extra wanted\n- Salt · need unspecified · for Curry night/)
+  assert.match(list, /may be incomplete\n.*Curry night \(maybe\) · not accepted yet\n.*Eating out \(out\) · no recipe$/)
+  await call('updateRecipes', { removeIds: ['curry'] })
+  const json = JSON.parse(await call('getShoppingList', { weekStart: date, format: 'json' }))
+  assert.equal(json.weekStart, '2026-12-14')
+  assert.deepEqual(json.items.map((item: { name: string }) => item.name), ['Dish soap'])
+  assert.deepEqual(json.notIncluded.map((m: { id: string; reason: string }) => [m.id, m.reason]),
+    [['d1', 'recipe missing'], ['maybe', 'not accepted yet'], ['out', 'no recipe']])
+  assert.match(await call('getShoppingList'), /Nothing on the list/)
+})
+
+test('shopping updates convert units, clear fields and drop empty items', async () => {
+  const { record, call, reject, retry } = setup()
+  const update = (...items: Record<string, unknown>[]) => ({ weekStart: date, items })
+  await retry('updateShoppingList', update({ name: 'Rice', unit: 'g', extra: 200 }))
+  Object.assign(record.shopping[0], { shop: 'corner' })
+  await retry('updateShoppingList', update({ name: 'rice', unit: 'kg', got: 1.5 }))
+  const rice = { version: 1, id: '2026-12-14-rice--g', weekStart: '2026-12-14', name: 'Rice', unit: 'g', shop: 'corner' }
+  assert.deepEqual(record.shopping, [{ ...rice, extra: 200, got: 1500 }])
+  await reject('updateShoppingList', update({ name: 'Rice', unit: 'g', got: true }, { name: 'rice', unit: 'kg', got: true }))
+  await reject('updateShoppingList', update({ name: 'Rice', unit: 'g' }))
+  await reject('updateShoppingList', update({ name: 'Rice', unit: 'g', got: 0 }))
+  await retry('updateShoppingList', update({ name: 'Rice', unit: 'g', got: false }))
+  assert.deepEqual(record.shopping, [{ ...rice, extra: 200 }])
+  const other = { version: 1 as const, id: '2026-12-07-tea', weekStart: '2026-12-07', name: 'Tea' }
+  record.shopping.push(other)
+  await retry('updateShoppingList', update({ name: 'Rice', unit: 'g', extra: false }, { name: 'Oil', got: false }))
+  assert.deepEqual(record.shopping, [other])
+  assert.match(await call('updateShoppingList', update({ name: 'Eggs', got: true })), /Not on the list under that name and unit: Eggs/)
 })

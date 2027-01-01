@@ -45,7 +45,7 @@ Use tabular figures for changing numbers. Keep units close to their values and v
 
 ### nitka.fit · Protocol
 
-Pair a large, two-line **NITKA / PROTOCOL** heading with the flat construction drawing. Give the open format a plain-language introduction and two clear actions, **Read the spec** and **Explore example**. Follow with the six record types in a numbered row. Use thin rules and generous space to organize the page. Keep diagrams out of the reading column in reference docs and the local viewer.
+Pair a large, two-line **NITKA / PROTOCOL** heading with the flat construction drawing. Give the open format a plain-language introduction and two clear actions, **Read the spec** and **Explore example**. Follow with the ten record types in a numbered row. Use thin rules and generous space to organize the page. Keep diagrams out of the reading column in reference docs and the local viewer.
 
 ### app.nitka.fit · Tracker
 

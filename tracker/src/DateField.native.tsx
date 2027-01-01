@@ -7,7 +7,9 @@ export default function DateField({ value, onChange }: { value: string; onChange
   const date = day(value)
   return <View style={{ gap: 6, alignItems: 'flex-start' }}>
     <Text style={styles.label}>Date</Text>
-    <DateTimePicker mode="date" value={Number.isNaN(date.getTime()) ? new Date() : date} themeVariant="light"
-      onValueChange={(_, date) => onChange(ymd(date))} />
+    <View style={{ height: 49, marginLeft: -10, justifyContent: 'center' }}>
+      <DateTimePicker mode="date" value={Number.isNaN(date.getTime()) ? new Date() : date} themeVariant="light"
+        onValueChange={(_, date) => onChange(ymd(date))} />
+    </View>
   </View>
 }

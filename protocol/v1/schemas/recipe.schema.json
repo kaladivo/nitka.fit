@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/kaladivo/workout-app/main/protocol/v1/schemas/recipe.schema.json",
+  "title": "Recipe",
+  "type": "object",
+  "required": [
+    "version",
+    "id",
+    "name",
+    "servings",
+    "ingredients",
+    "steps"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "servings": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "How many servings the listed ingredients make."
+    },
+    "minutes": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "ingredients": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ingredient"
+      }
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/step"
+      }
+    },
+    "perServing": {
+      "type": "object",
+      "description": "Nutrition in one serving. Omit unknown values.",
+      "properties": {
+        "kcal": {
+          "type": "number",
+          "minimum": 0
+        },
+        "proteinG": {
+          "type": "number",
+          "minimum": 0
+        },
+        "carbsG": {
+          "type": "number",
+          "minimum": 0
+        },
+        "fatG": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "$defs": {
+    "ingredient": {
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "amount": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "examples": [
+            "g",
+            "ml",
+            "tbsp",
+            "clove"
+          ]
+        },
+        "aisle": {
+          "type": "string",
+          "minLength": 1,
+          "examples": [
+            "Produce",
+            "Meat and fish",
+            "Dairy",
+            "Pantry"
+          ]
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    },
+    "step": {
+      "type": "object",
+      "required": [
+        "text"
+      ],
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "timerSeconds": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  }
+}

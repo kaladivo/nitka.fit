@@ -7,7 +7,7 @@ import {
   orderTimestamp, parseProtocolHeader, receiveTimestamp, type CrdtMessage,
   type EncryptedCrdtMessage, type ProtocolMessage,
 } from '@evolu/common/local-first'
-import { readRecord, relays, type Row } from './rows.ts'
+import { readNutrition, readRecord, relays, type Row } from './rows.ts'
 import type { PlanEdit } from '../shared/planChanges.ts'
 
 export const deps = {
@@ -76,7 +76,7 @@ export function replay(owner: ReadonlyOwner, logs: Map<string, EncryptedCrdtMess
   if (!history.size && logs.some(log => log.size)) throw new Error('No verifiable relay history')
 
   let clock = createInitialTimestamp(deps)
-  const rows = new Map<string, Row>()
+  const tables = { fitness: new Map<string, Row>(), nutrition: new Map<string, Row>() }
   const receive = receiveTimestamp(deps)
   const ordered = [...history.values()].sort((a, b) => orderTimestamp(a.timestamp, b.timestamp))
   for (const { change, timestamp } of ordered) {
@@ -84,9 +84,10 @@ export function replay(owner: ReadonlyOwner, logs: Map<string, EncryptedCrdtMess
     // Evolu quarantines future changes. A later request replays them when due.
     if (!next.ok && next.error.cause === 'remote') continue
     clock = next.ok ? next.value : next.error.timestamp
-    if (change.table !== 'fitness' || typeof change.values.payload !== 'string') continue
-    rows.set(change.id, { id: id('NitkaRow').orThrow(change.id), payload: change.values.payload })
+    if (change.table !== 'fitness' && change.table !== 'nutrition' || typeof change.values.payload !== 'string') continue
+    tables[change.table].set(change.id, { id: id('NitkaRow').orThrow(change.id), payload: change.values.payload })
   }
   const edits: PlanEdit[] = []
-  return { clock, record: readRecord(rows.values(), edits), edits }
+  const record = { ...readRecord(tables.fitness.values(), edits), ...readNutrition(tables.nutrition.values()) }
+  return { clock, record, edits }
 }

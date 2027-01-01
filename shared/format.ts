@@ -1,6 +1,9 @@
 import { monday, shift } from './dates'
+import { byMealTime, dayFood, ingredientText, nutrients, total } from './food'
 import { readNote } from './note'
-import type { Activity, Exercise, FitnessRecord, LoggedSet, Measurement, Note, Plan, Session } from './types'
+import type {
+  Activity, Exercise, FitnessRecord, FoodEntry, LoggedSet, Meal, Measurement, Note, Nutrition, Plan, Recipe, Session,
+} from './types'
 
 const compare = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0
 const weekday = (date: string) => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(date).getUTCDay()]
@@ -109,6 +112,70 @@ export function formatMeasurement(reading: Measurement): string {
   const { metric, measuredAt, value, unit, notes } = reading
   return '## ' + label(metric) + '\n\n- ' + join(measuredAt.slice(0, 10) + ' ' + measuredAt.slice(11, 16),
     value + ' ' + inline(unit) + ' ' + id(reading.id), notes && inline(notes))
+}
+
+const units = { kcal: ' kcal', proteinG: ' g protein', carbsG: ' g carbs', fatG: ' g fat' }
+const nutrition = (values: Nutrition) => join(...nutrients.map(key => values[key] !== undefined && values[key] + units[key]))
+
+export function formatRecipe(recipe: Recipe): string {
+  const { name, servings, minutes, ingredients, steps, perServing = {}, notes } = recipe
+  const lines = ['## ' + inline(name) + ' ' + id(recipe.id), '',
+    '- ' + join(servings + (servings === 1 ? ' serving' : ' servings'), minutes !== undefined && minutes + ' min')]
+  if (nutrition(perServing)) lines.push('- Per serving · ' + nutrition(perServing))
+  if (notes) lines.push('- ' + inline(notes))
+  lines.push('', '### Ingredients')
+  for (const item of ingredients) lines.push('- ' + join(inline(item.name), inline(ingredientText(item)),
+    item.aisle && 'aisle ' + inline(item.aisle), item.notes && inline(item.notes)))
+  lines.push('', '### Steps')
+  steps.forEach((step, i) => lines.push((i + 1) + '. ' + join(inline(step.text),
+    step.timerSeconds !== undefined && 'timer ' + duration(step.timerSeconds))))
+  return lines.join('\n')
+}
+
+function foodTotals(entries: FoodEntry[]) {
+  if (!entries.length) return 'nothing logged'
+  const known = nutrients.map(key => ({ key, ...total(entries, key) })).filter(t => t.known)
+  return join(entries.length + (entries.length === 1 ? ' entry' : ' entries'), ...known.map(t =>
+    t.sum + units[t.key] + (t.known < t.entries ? ' (partial, ' + t.known + ' of ' + t.entries + ')' : '')),
+    !known.some(t => t.key === 'kcal') && 'calories unknown')
+}
+
+export function formatFood(entry: FoodEntry): string {
+  return '- ' + join(entry.eatenAt.slice(11, 16), inline(entry.name) + ' ' + id(entry.id),
+    entry.kcal === undefined && 'calories unknown', nutrition(entry),
+    entry.plannedMealId && 'planned ' + id(entry.plannedMealId), entry.notes && inline(entry.notes))
+}
+
+function mealLine(meal: Meal, food: FoodEntry[]) {
+  const eaten = food.filter(f => f.plannedMealId === meal.id)
+  return '- ' + join(meal.slot && label(meal.slot), inline(meal.name) + ' ' + id(meal.id),
+    meal.recipeId && 'recipe ' + id(meal.recipeId),
+    meal.servings === 0 ? 'leftovers' : meal.servings !== undefined && 'cook ' + meal.servings,
+    eaten.length ? 'logged ' + eaten.map(f => id(f.id)).join(', ') : meal.proposed ? 'proposed' : 'planned',
+    meal.notes && inline(meal.notes))
+}
+
+/** One section per day with planned or logged food. */
+export function formatMeals(record: FitnessRecord, from: string, to: string): string {
+  const meals = record.meals.filter(m => m.date >= from && m.date <= to).sort(byMealTime)
+  const days = new Set([...meals.map(m => m.date), ...record.food.map(f => f.eatenAt.slice(0, 10))])
+  return [...days].filter(d => d >= from && d <= to).sort().map(date => {
+    const food = dayFood(record, date)
+    return ['### ' + weekday(date) + ' ' + date, ...meals.filter(m => m.date === date).map(m => mealLine(m, record.food)),
+      'Eaten · ' + foodTotals(food), ...food.map(formatFood)].join('\n')
+  }).join('\n\n')
+}
+
+function foodContext(record: FitnessRecord, date: string) {
+  const { meals, food, recipes, shopping } = record
+  if (!meals.length && !food.length && !recipes.length && !shopping.length) return ''
+  const week = monday(date)
+  const planned = meals.filter(m => monday(m.date) === week).sort(byMealTime)
+  const logged = new Set(food.map(f => f.eatenAt.slice(0, 10)).filter(d => d > shift(date, -7) && d <= date))
+  return ['## Food', ...planned.map(m => mealLine(m, food).replace('- ', '- ' + weekday(m.date) + ' ' + Number(m.date.slice(-2)) + ' · ')),
+    '- Eaten today · ' + foodTotals(dayFood(record, date)),
+    '- Logged on ' + logged.size + ' of the last 7 days · ' + recipes.length + (recipes.length === 1 ? ' recipe' : ' recipes') + ' saved',
+  ].join('\n')
 }
 
 function document(text: string, heading: string) {
@@ -239,7 +306,8 @@ export function getFitnessContext(record: FitnessRecord, date: string): string {
     '## Goals\n' + document(record.goals, 'Goals'),
     '## Recent notes\n' + recentNotes(record.notes, date),
     currentWeek(record, monday(date)),
+    foodContext(record, date),
     '## Recent history · ' + from + ' through ' + date + '\n' + history(record, from, date),
     '## Latest measurements\n' + latest(record.measurements, date),
-  ].join('\n\n')
+  ].filter(Boolean).join('\n\n')
 }

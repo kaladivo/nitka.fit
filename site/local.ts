@@ -1,5 +1,6 @@
 import { unzipSync } from 'fflate'
 import { parseFiles, parseRecord } from '../shared/validate'
+import { byMealTime } from '../shared/food'
 import { noteParts } from '../shared/note'
 import { measurementOrder } from '../shared/format'
 import type { FitnessRecord, Session } from '../shared/types'
@@ -17,11 +18,19 @@ function summarize(record: FitnessRecord, profile: boolean, goals: boolean, erro
   record.notes.sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id))
   record.plans.sort((a, b) => b.weekStart.localeCompare(a.weekStart))
   record.measurements.sort((a, b) => measurementOrder(b, a))
+  record.recipes.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+  record.meals.sort((a, b) => b.date.localeCompare(a.date) || byMealTime(a, b))
+  record.food.sort((a, b) => Date.parse(b.eatenAt) - Date.parse(a.eatenAt) || a.id.localeCompare(b.id))
+  record.shopping.sort((a, b) => b.weekStart.localeCompare(a.weekStart) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
   const counts = {
     plans: record.plans.length,
     sessions: record.sessions.length,
     notes: record.notes.length,
     measurements: record.measurements.length,
+    recipes: record.recipes.length,
+    meals: record.meals.length,
+    food: record.food.length,
+    shopping: record.shopping.length,
     profile: Number(profile),
     goals: Number(goals),
   }
@@ -53,8 +62,9 @@ function inferPath(text: string) {
   if (text.startsWith('{')) {
     let data: Record<string, unknown>
     try { data = JSON.parse(text) } catch { throw new Error('Check the JSON syntax.') }
+    if (typeof data.id === 'string' && ('ingredients' in data || 'weekStart' in data && !('activities' in data))) return data.id + '.json'
     if (typeof data.weekStart === 'string') return data.weekStart + '.json'
-    const date = data.measuredAt ?? data.startedAt
+    const date = data.measuredAt ?? data.startedAt ?? data.eatenAt ?? data.date
     if (typeof date === 'string' && typeof data.id === 'string') return date.slice(0, 10) + '-' + data.id + '.json'
   }
   throw new Error('Enter the original filename so the viewer can identify this file.')
@@ -123,6 +133,8 @@ export function asOf(record: FitnessRecord) {
     ...record.notes.map(n => n.date),
     ...record.sessions.map(s => s.startedAt?.slice(0, 10)),
     ...record.measurements.map(m => m.measuredAt.slice(0, 10)),
+    ...record.food.map(f => f.eatenAt.slice(0, 10)),
   ].filter(Boolean).sort()
-  return dates.at(-1) ?? record.plans.map(plan => plan.weekStart).sort().at(-1) ?? new Date().toLocaleDateString('sv-SE')
+  const planned = [...record.plans, ...record.shopping].map(item => item.weekStart).concat(record.meals.map(m => m.date))
+  return dates.at(-1) ?? planned.sort().at(-1) ?? new Date().toLocaleDateString('sv-SE')
 }

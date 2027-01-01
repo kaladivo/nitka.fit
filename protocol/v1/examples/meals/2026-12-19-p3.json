@@ -1,0 +1,9 @@
+{
+  "$schema": "../../schemas/meal.schema.json",
+  "version": 1,
+  "id": "p3",
+  "date": "2026-12-19",
+  "slot": "breakfast",
+  "name": "Oats with berries",
+  "proposed": true
+}

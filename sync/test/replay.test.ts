@@ -6,8 +6,8 @@ import {
 import {
   DbChange, createTimestamp, defaultTimestampMaxDrift, encodeAndEncryptDbChange, maxCounter,
 } from '@evolu/common/local-first'
-import { emptyRecord } from '../../shared/types.ts'
-import { changes, recordRows } from '../rows.ts'
+import { emptyRecord, type FoodEntry } from '../../shared/types.ts'
+import { changes, nutritionRows, recordRows, type Row } from '../rows.ts'
 import { replay } from '../relay.ts'
 
 const owner = createSharedOwner(testOwnerSecret)
@@ -17,11 +17,15 @@ const encode = encodeAndEncryptDbChange({
   xChaCha20Poly1305: createXChaCha20Poly1305(),
 })
 
-function goals(value: string, millis = now, counter?: typeof maxCounter) {
-  const [{ id, payload }] = changes(new Map(), recordRows({ ...emptyRecord(), goals: value }))
+function message(table: string, { id, payload }: Row, millis = now, counter?: typeof maxCounter) {
   const timestamp = createTimestamp({ millis, counter })
-  const change = DbChange.orThrow({ table: 'fitness', id, values: { payload }, isInsert: true, isDelete: false })
+  const change = DbChange.orThrow({ table, id, values: { payload }, isInsert: true, isDelete: false })
   return { timestamp, change: encode({ timestamp, change }, owner.encryptionKey) }
+}
+
+function goals(value: string, millis = now, counter?: typeof maxCounter) {
+  const [row] = changes(new Map(), recordRows({ ...emptyRecord(), goals: value }))
+  return message('fitness', row, millis, counter)
 }
 
 test('a corrupt ciphertext cannot mask another relay’s authenticated change', () => {
@@ -47,4 +51,16 @@ test('local clock rollover retains the accepted change and advances the logical 
   const { clock, record } = replay(owner, [new Map([['end', goals('ok', limit, maxCounter)]])], now)
   assert.equal(record.goals, 'ok')
   assert.equal(clock.millis, limit + 1)
+})
+
+test('food is read beside workouts, and an equal row ID in both tables stays separate', () => {
+  const [goal] = changes(new Map(), recordRows({ ...emptyRecord(), goals: 'valid' }))
+  const soup: FoodEntry = { id: 'f1', version: 1, eatenAt: '2026-01-05T12:00:00+01:00', name: 'Soup' }
+  const [food] = changes(new Map(), nutritionRows({ ...emptyRecord(), food: [soup] }))
+  const log = new Map([
+    ['goal', message('fitness', goal)],
+    ['food', message('nutrition', food, Millis.orThrow(now + 1))],
+    ['same id', message('nutrition', { id: goal.id, payload: '' }, Millis.orThrow(now + 2))],
+  ])
+  assert.deepEqual(replay(owner, [log], now).record, { ...emptyRecord(), goals: 'valid', food: [soup] })
 })

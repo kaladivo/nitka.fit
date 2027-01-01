@@ -1,3 +1,4 @@
+import { shoppingId } from '../../shared/food'
 import { latestMeasurements, measurementOrder } from '../../shared/format'
 import { expect, test } from 'bun:test'
 import { strFromU8, unzipSync } from 'fflate'
@@ -68,8 +69,12 @@ test('app ZIP imports in the protocol viewer with a skip and an international no
   expect(entries(record)[0].date).toBe(item.date)
   record.notes = [{ id: 'čtení 50%', date: item.date, content: '---\nid: čtení 50%\n---\nRested.' }]
   record.measurements = [{ version: 1, id: 'm', metric: 'weight', unit: 'kg', value: 79.5, measuredAt: timestamp() }]
+  record.recipes = [{ version: 1, id: 'r', name: 'Guláš', servings: 4, ingredients: [{ name: 'Onion', amount: 2 }], steps: [] }]
+  record.meals = [{ version: 1, id: 'p', date: item.date, name: 'Guláš', recipeId: 'r' }]
+  record.food = [{ version: 1, id: 'f', eatenAt: timestamp(), name: 'Tea' }]
+  record.shopping = [{ version: 1, id: shoppingId('2026-12-21', 'Half/half'), weekStart: '2026-12-21', name: 'Half/half', extra: true }]
   const files = Object.entries(unzipSync(archive(record))).map(([path, bytes]) => ({ path, content: strFromU8(bytes) }))
-  expect(files).toHaveLength(6)
+  expect(files).toHaveLength(10)
   expect(parseFiles(files)).toMatchObject({ errors: [], record })
   record.notes[0].id = '../../unsafe'
   expect(() => archive(record)).toThrow()

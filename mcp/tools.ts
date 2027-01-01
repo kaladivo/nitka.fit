@@ -4,13 +4,20 @@ import { search } from '../shared/exercises.ts'
 import { getFitnessContext } from '../shared/format.ts'
 import type { FitnessRecord } from '../shared/types.ts'
 import { validateRecord } from '../shared/validate.ts'
+import {
+  foodPatch, getMeals, getRecipes, getShoppingList, logFood, mealPatch, mealView, recipePatch, recipeView,
+  shoppingPatch, shoppingView, updateMeals, updateRecipes, updateShoppingList,
+} from './tools/food.ts'
 import { moveActivity, planPatch, updatePlan } from './tools/plan.ts'
 import { getMeasurements, getPlan, getSessions, listNotes, range, view } from './tools/reads.ts'
 import { createSession, finish, finishSession, logSet, set, skip, start, swap, swapExercise } from './tools/sessions.ts'
 import { scope } from './vault.ts'
 
 const auth = { securitySchemes: [{ type: 'oauth2', scopes: [scope] }] }
-const fitnessOnly = 'For training data only. Medical records, diagnoses and treatment details are outside the scope of this tool.'
+const scopeText = 'For training and everyday food data only. Medical records, diagnoses and treatment details are outside the scope of this tool.'
+const foodRules = 'Practical food rules such as "avoid peanuts" belong here, diagnoses do not. '
+const estimates = 'If nutrition is not given, estimate it and tell the person it is an estimate. Omit what you cannot estimate and never write 0 for unknown values.'
+const allergens = 'Never claim a recipe is allergen-safe.'
 const reschedule = 'For rescheduling, clarify the workout and destination date before lookup unless the user asks for help choosing.'
 const id = z.string().min(1)
 const date = z.iso.date()
@@ -55,22 +62,22 @@ export function registerTools(server: McpServer, record: FitnessRecord): void {
     })
   }
 
-  read('getFitnessContext', `Read the fitness overview. Supply the user’s local date. Defaults to UTC today. Skip for general questions. ${fitnessOnly}`,
+  read('getFitnessContext', `Read the fitness overview. Supply the user’s local date. Defaults to UTC today. Skip for general questions. ${scopeText}`,
     z.strictObject({ date: date.optional() }),
     (source, args) => getFitnessContext(source, args.date ?? new Date().toISOString().slice(0, 10)))
 
-  for (const [field, label] of [['profile', 'Profile'], ['goals', 'Goals']] as const) {
-    read('get' + label, `Read the current ${field} Markdown. ${fitnessOnly}`, z.strictObject({}), source => source[field])
-    write('update' + label, 'change', `Replace the ${field} Markdown. Read first and preserve unrelated text. ${fitnessOnly}`,
+  for (const [field, label, hint] of [['profile', 'Profile', foodRules], ['goals', 'Goals', '']] as const) {
+    read('get' + label, `Read the current ${field} Markdown. ${scopeText}`, z.strictObject({}), source => source[field])
+    write('update' + label, 'change', `Replace the ${field} Markdown. Read first and preserve unrelated text. ${hint}${scopeText}`,
       z.strictObject({ content }), (draft, args) => {
         draft[field] = args.content
         return field
       })
   }
 
-  read('listNotes', `Read dated Markdown notes, newest first. Supply id for the original source. ${fitnessOnly}`,
+  read('listNotes', `Read dated Markdown notes, newest first. Supply id for the original source. ${scopeText}`,
     range, listNotes)
-  write('addNote', 'append', `Add a dated Markdown note. Choose a unique ID and reuse it for retries. ${fitnessOnly}`,
+  write('addNote', 'append', `Add a dated Markdown note. Choose a unique ID and reuse it for retries. ${scopeText}`,
     z.strictObject({ id, date, content }), (draft, note) => {
       const current = draft.notes.find(n => n.id === note.id)
       if (!current) draft.notes.push(note)
@@ -79,7 +86,7 @@ export function registerTools(server: McpServer, record: FitnessRecord): void {
       }
       return note.id
     })
-  write('updateNote', 'change', `Replace the Markdown of one existing note, optionally correcting its date. ${fitnessOnly}`,
+  write('updateNote', 'change', `Replace the Markdown of one existing note, optionally correcting its date. ${scopeText}`,
     z.strictObject({ id, date: date.optional(), content }), (draft, note) => {
       const current = draft.notes.find(n => n.id === note.id)
       if (!current) throw new Error('Unknown note ID.')
@@ -123,4 +130,19 @@ export function registerTools(server: McpServer, record: FitnessRecord): void {
       else draft.measurements.push({ version: 1, ...reading })
       return reading.id
     })
+
+  read('getMeals', 'Read planned meals, logged food and daily totals for inclusive local dates, or for the whole record without dates. Partial totals cover only entries with known values. JSON returns the source records.',
+    mealView, getMeals)
+  write('updateMeals', 'change', 'Plan, patch, move or remove meals by ID. Write suggestions the person has not agreed to with proposed: true, which only applies to new meals. Use proposed: false once they accept, and removeIds if they decline. New meals need date and name. Save recipes before the meals that use them. servings is how many to cook, 0 for leftovers. Change the date to move a meal and keep its food links.',
+    mealPatch, updateMeals)
+  read('getRecipes', `List saved recipes, or read full recipes by ID or search text in a recipe or ingredient name. ${allergens}`,
+    recipeView, getRecipes)
+  write('updateRecipes', 'change', `Save, patch or remove recipes by ID. New recipes need name, servings, ingredients and steps. Supplied ingredients, steps or perServing replace the stored ones completely. Use one consistent name and unit per ingredient across recipes so the shopping list adds up. List every measured ingredient, including water, and keep amounts out of the steps, because only ingredients scale with servings. ${estimates} ${allergens}`,
+    recipePatch, updateRecipes)
+  read('getShoppingList', 'Read the shopping list for the week containing weekStart, worked out from accepted meals and extras. States meals that could not be included. Defaults to UTC today.',
+    shoppingView, getShoppingList)
+  write('updateShoppingList', 'change', 'Set what to buy on top of the planned meals (extra) and what is bought or already at home (got) for the week containing weekStart. Use the name and unit shown on the list. Amounts are totals, not additions. Use true when no amount is given and false to clear.',
+    shoppingPatch, updateShoppingList)
+  write('logFood', 'change', `Log, correct or remove food eaten, by ID. Reuse the ID on retry. New entries need name and eatenAt, the person’s local time with their UTC offset rather than Z, so the food counts on the right day. Nutrition values are totals for what was eaten. Link a planned meal with plannedMealId. If that meal is already logged, update its entry, or set anotherPortion: true for a further portion. ${estimates}`,
+    foodPatch, logFood)
 }

@@ -11,7 +11,7 @@ export const partials = [
   [1048, 0.045, 2.5], [1962, 0.03, 1.4], [3128, 0.012, 0.6],
 ]
 
-function prepareBell() {
+export function prepareBell() {
   try {
     // Unlock playback during the user's Start or Resume gesture.
     const audio = new AudioContext()

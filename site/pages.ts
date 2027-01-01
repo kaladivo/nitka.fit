@@ -14,9 +14,10 @@ export const external = arrow.replace('<svg ', '<svg class="external" ')
 const records = [
   ['Profile', 'profile'], ['Goals', 'goals'], ['Notes', 'notes'],
   ['Plans', 'plans'], ['Sessions', 'sessions'], ['Measurements', 'measurements'],
+  ['Recipes', 'recipes'], ['Meals', 'meals'], ['Food', 'food'], ['Shopping', 'shopping'],
 ]
 
-export function page(title: string, content: string, path: string, description = 'Read the Nitka specification, JSON schemas and examples for a portable fitness record.') {
+export function page(title: string, content: string, path: string, description = 'Read the Nitka specification, JSON Schemas and examples for a portable record of training and food.') {
   const current = path.startsWith(spec) || path === '/protocol/' ? spec : path.startsWith('/exercises/') ? '/exercises/' : path
   const links = [
     [spec, 'Specification'], ['/explore/', 'Record viewer'],
@@ -110,7 +111,7 @@ export const home = page('Nitka Protocol', `
   <section class="hero">
     <div class="pitch">
       <h1>Nitka<br>Protocol</h1>
-      <p>An open format for taking your fitness record with you across apps, assistants and coaches.</p>
+      <p>An open format for taking your training and food record with you across apps, assistants and coaches.</p>
       <div class="actions">
         <a class="button primary" href="${spec}">Read the spec ${arrow}</a>
         <a class="button" href="/explore/">Explore example</a>
@@ -118,8 +119,8 @@ export const home = page('Nitka Protocol', `
     </div>
     <img class="drawing" src="/split.svg" alt="Construction drawing of the three strokes in the Nitka mark" width="540" height="475">
   </section>
-  <nav class="kinds" aria-label="Explore the six record types">
-    ${records.map(([name, hash], i) => `<a href="/explore/#${hash}"><span class="mono">0${i + 1}</span> ${name} ${arrow}</a>`).join('')}
+  <nav class="kinds" aria-label="Explore the ten record types">
+    ${records.map(([name, hash], i) => `<a href="/explore/#${hash}"><span class="mono">${String(i + 1).padStart(2, '0')}</span> ${name} ${arrow}</a>`).join('')}
   </nav>
   <section class="feature">
     <h2>When the plan <br>changes</h2>
@@ -130,15 +131,24 @@ export const home = page('Nitka Protocol', `
       <a class="inline" href="/explore/#import">Open your own record ${arrow}</a>
     </div>
   </section>
+  <section class="feature">
+    <h2>When dinner <br>is for four</h2>
+    <div>
+      <p>You plan a chicken rice bowl for four on Thursday from a recipe that makes two, with 500 g of chicken already in the fridge. The shopping list scales the recipe to 800 g and asks for the remaining 300 g. Friday’s leftovers add nothing, and Saturday’s suggested breakfast stays off the list until you accept it.</p>
+      <p>Planned meals never count as eaten. On Thursday you log the bowl at 620 kcal and a cheese sandwich without calories. The day’s total reads 620 kcal across one of two entries, so the sandwich never turns into zero.</p>
+      <a class="inline" href="/explore/#food">Follow the dinner ${arrow}</a>
+      <a class="inline" href="/explore/#shopping">See the shopping list ${arrow}</a>
+    </div>
+  </section>
   <section class="feature" id="agents">
     <h2>For agents</h2>
     <div>
-      <p>Start with the <a href="${agent}">Markdown index</a>. It links to the specification, JSON Schemas and example files. Use the <a href="/exercises/v1/index.md">exercise catalog</a> to find stable IDs for planned movements.</p>
-      <p>To work with a live record, add the Nitka MCP server in your assistant and approve the connection in the <a href="${app}/connect">tracker</a>. A connected assistant can read and change your entire fitness record.</p>
+      <p>Start with the <a href="${agent}">Markdown index</a>. It links to the specification, JSON Schemas and example files. Use the <a href="/exercises/v1/index.md">exercise catalog</a> to find stable IDs for planned movements. The <a href="${spec}#food">food section</a> covers recipes, meal proposals, nutrition totals and the derived shopping list.</p>
+      <p>To work with a live record, add the Nitka MCP server in your assistant and approve the connection in the <a href="${app}/connect">tracker</a>. A connected assistant can read and change your entire record, both training and food.</p>
       <code class="endpoint">https://mcp.nitka.fit/mcp</code>
       <a class="inline" href="/explore/#context">See what an assistant reads ${arrow}</a>
     </div>
-  </section>`, '/', 'An open format for taking your fitness record with you across apps, assistants and coaches.')
+  </section>`, '/', 'An open format for taking your training and food record with you across apps, assistants and coaches.')
 
 export const support = page('Support', `
   <section class="feature support">
@@ -146,7 +156,7 @@ export const support = page('Support', `
       <h1>Nitka support</h1>
       <p>For help, complaints or privacy requests, email Q platby s.r.o. at <a href="mailto:support@qplatby.cz">support@qplatby.cz</a>.</p>
       <p>For a technical issue, tell us your device, browser or app, what you tried and the error message. Remove personal details and codes first.</p>
-      <p><strong>Keep your record private.</strong> Never send your recovery secret, viewer key, sign-in links or workout files to support.</p>
+      <p><strong>Keep your record private.</strong> Never send your recovery secret, viewer key, sign-in links or record files to support.</p>
     </div>
     <div>
       <details>
@@ -162,7 +172,7 @@ export const support = page('Support', `
       <details>
         <summary>Why is my record empty?</summary>
         <p>Keep both devices online and give them time to sync. An in-app browser or installed web app can use a separate account. Check the original browser before creating another account or clearing site data.</p>
-        <p>If linking failed, start again from your assistant and open the new request in the browser that shows your workouts.</p>
+        <p>If linking failed, start again from your assistant and open the new request in the browser that shows your record.</p>
       </details>
       <details>
         <summary>How do I recover my account?</summary>
@@ -187,7 +197,7 @@ export const viewer = page('Record viewer', `
     <h1>Record viewer</h1>
     <div id="viewer"></div><noscript>Enable JavaScript to inspect records on this device.</noscript>
     <script type="module" src="/viewer.js"></script>
-  </section>`, '/explore/', 'Explore a sample week or open your own fitness record privately in your browser.')
+  </section>`, '/explore/', 'Explore a sample week of training, meals and shopping, or open your own record privately in your browser.')
 
 const raw = (file: string) => '/protocol/' + file
 const route = (file: string) => spec + file.replace(/README\.md$/, '').replace(/\.(md|json)$/, '/')

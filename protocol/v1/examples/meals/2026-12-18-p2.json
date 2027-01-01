@@ -1,0 +1,10 @@
+{
+  "$schema": "../../schemas/meal.schema.json",
+  "version": 1,
+  "id": "p2",
+  "date": "2026-12-18",
+  "slot": "lunch",
+  "name": "Leftover rice bowl",
+  "recipeId": "r1",
+  "servings": 0
+}

@@ -1,0 +1,12 @@
+{
+  "$schema": "../../schemas/food.schema.json",
+  "version": 1,
+  "id": "f2",
+  "eatenAt": "2026-12-17T19:10:00+01:00",
+  "name": "Chicken rice bowl",
+  "plannedMealId": "p1",
+  "kcal": 620,
+  "proteinG": 52,
+  "carbsG": 68,
+  "fatG": 14
+}

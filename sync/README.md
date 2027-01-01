@@ -38,6 +38,12 @@ same document use Evolu's last-writer-wins ordering. A phone and an assistant
 editing the same workout offline can overwrite one another. Wait for sync
 before switching editors.
 
+Recipes, planned meals, food and shopping lines live in a second table,
+`nutrition`, under the same SharedOwner and with the same row shape. Installed
+apps reject unknown kinds in the `fitness` table, so nothing new may go there.
+Readers skip `nutrition` rows with an unknown kind, an unsupported version or a
+malformed value, and leave them in storage.
+
 ## Account deletion
 
 Delete account waits for both relays to sync both owners, even on a new
@@ -51,6 +57,10 @@ This clears the current view. An old viewer key can still decrypt retained
 history. Only the relay operator can run the relay's `deleteOwner` for each
 owner. Offline replicas may upload changes again, and a relay reset can also
 remove the deletion marker. The recovery secret is still a valid key.
+
+App versions from before the `nutrition` table cannot see it, so deleting an
+account from one leaves those rows in place until an updated device chooses
+Finish deletion.
 
 ## Protocol explorer
 

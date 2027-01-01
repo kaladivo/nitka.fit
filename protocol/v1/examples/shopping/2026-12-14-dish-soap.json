@@ -1,0 +1,8 @@
+{
+  "$schema": "../../schemas/shopping.schema.json",
+  "version": 1,
+  "id": "2026-12-14-dish-soap",
+  "weekStart": "2026-12-14",
+  "name": "Dish soap",
+  "extra": true
+}

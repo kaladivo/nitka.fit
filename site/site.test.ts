@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { zipSync } from 'fflate'
 import { importFiles, asOf, inspect, inspectText, inspectEvolu } from './local'
 import { emptyRecord } from '../shared/types'
-import { getFitnessContext } from '../shared/format'
+import { formatFood, formatMeals, formatRecipe, getFitnessContext } from '../shared/format'
 import { library } from '../shared/exercises'
 
 const output = join(import.meta.dir, 'dist')
@@ -125,7 +125,7 @@ test('the downloadable example opens in the viewer and generates the linked cont
   const file = new File([readFileSync(join(output, 'example.zip'))], 'example.zip')
   const { record, errors, counts } = await importFiles([file])
   expect(errors).toEqual([])
-  expect(counts).toEqual({ profile: 1, goals: 1, notes: 1, plans: 1, sessions: 2, measurements: 2 })
+  expect(counts).toEqual({ profile: 1, goals: 1, notes: 1, plans: 1, sessions: 2, measurements: 2, recipes: 1, meals: 3, food: 2, shopping: 2 })
   const press = record.plans[0].activities.find(a => a.exercises?.some(e => e.name === 'Bench press'))
   const session = record.sessions.find(s => s.plannedActivityId === press?.id)
   expect(session?.exercises?.[1].name).toBe('Dumbbell press')
@@ -176,7 +176,7 @@ test('plan-only context starts on the latest week regardless of selection order'
 
 test('pasted files use the same validated format, with an inferred or explicit filename', () => {
   const sources = join(import.meta.dir, '../protocol/v1/examples')
-  for (const group of ['sessions', 'plans', 'measurements', 'notes']) {
+  for (const group of ['sessions', 'plans', 'measurements', 'notes', 'recipes', 'meals', 'food', 'shopping']) {
     for (const filename of readdirSync(join(sources, group))) {
       const content = readFileSync(join(sources, group, filename), 'utf8')
       expect(inspectText(content, '')).toEqual(inspect([{path: filename, content}]))
@@ -192,6 +192,34 @@ test('pasted files use the same validated format, with an inferred or explicit f
   expect(() => inspectText('Unnamed', '')).toThrow('original filename')
   expect(() => inspectText('test', '../PROFILE.md')).toThrow('Unsafe path')
   expect(() => inspectText('{"version":2,"weekStart":"2026-12-14"}', '')).toThrow('unsupported version')
+})
+
+test('context for planned meals alone starts on the latest planned day', () => {
+  const meal = { version: 1, id: 'p', date: '2026-12-18', name: 'Soup' }
+  expect(asOf(inspectText(JSON.stringify(meal), '').record)).toBe('2026-12-18')
+  const entry = { version: 1, id: 'f', eatenAt: '2026-12-19T12:00:00+01:00', name: 'Soup' }
+  expect(asOf(inspectText(JSON.stringify(entry), '').record)).toBe('2026-12-19')
+})
+
+test('the home page leads to every record type and the worked food example', () => {
+  const html = readFileSync(join(output, 'index.html'), 'utf8')
+  const row = html.match(/<nav class="kinds"[\s\S]*?<\/nav>/)![0]
+  const groups = Array.from(row.matchAll(/href="\/explore\/#(\w+)"><span class="mono">(\d+)</g), match => match.slice(1))
+  expect(groups.map(([, number]) => number)).toEqual(['01', '02', '03', '04', '05', '06', '07', '08', '09', '10'])
+  expect(groups.map(([group]) => group).sort()).toEqual(Object.keys(emptyRecord()).sort())
+  expect(html).toContain('href="/spec/#food"')
+})
+
+test('documented food views match the formatter output for the example files', async () => {
+  const { record } = await importFiles([new File([readFileSync(join(output, 'example.zip'))], 'example.zip')])
+  const meals = formatMeals(record, '2026-12-14', '2026-12-20')
+  const views = {
+    recipe: formatRecipe(record.recipes[0]), meal: meals,
+    food: [...record.food].reverse().map(formatFood).join('\n'), context: getFitnessContext(record, '2026-12-17'),
+  }
+  for (const [name, view] of Object.entries(views)) {
+    expect(readFileSync(join(import.meta.dir, '../protocol/v1/formats', name + '.md'), 'utf8')).toContain('```markdown\n' + view + '\n```')
+  }
 })
 
 test('synced snapshots validate before display and omit absent documents', async () => {
@@ -215,10 +243,13 @@ test('record navigation starts with the latest item while preserving the origina
     source.sessions.push({ version: 1, id, plannedActivityId: id, status: 'completed', startedAt, activity: 'run' })
     source.notes.push({ id, date, content: '## Review' })
     source.measurements.push({ version: 1, id, metric: 'Weight', unit: 'kg', value: 75, measuredAt: startedAt })
+    source.meals.push({ version: 1, id, date, name: 'Soup' })
+    source.food.push({ version: 1, id, eatenAt: startedAt, name: 'Soup' })
+    source.shopping.push({ version: 1, id, weekStart: date, name: 'Soap', extra: true })
   }
   const { record, errors } = inspectEvolu(source)
   expect(errors).toEqual([])
-  for (const group of ['plans', 'sessions', 'notes', 'measurements'] as const) {
+  for (const group of ['plans', 'sessions', 'notes', 'measurements', 'meals', 'food', 'shopping'] as const) {
     expect(record[group].map(item => item.id)).toEqual(['two', 'one'])
     expect(source[group][0].id).toBe('one')
   }

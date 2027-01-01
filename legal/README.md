@@ -4,12 +4,14 @@ Internal notes, 20 December 2026. The [terms](terms.md) took effect on 17 Decemb
 
 Before releasing assistant alerts, confirm the proposed privacy policy date, review the Expo and Apple disclosures and check whether App Store privacy answers need updating. Review how to notify existing users of the encrypted edit history, which works independently of the push setting.
 
+Before releasing meal planning, review the food wording in both texts and set their new dates. New accounts accept the changed texts. Apps released before it can't delete meals, recipes, food and shopping when deleting an account, until an updated app finishes the deletion.
+
 ## Decisions
 
 - Q platby s.r.o. operates Nitka. The monitored support and privacy address is support@qplatby.cz. Keep support email for 12 months after resolution. Set up that mailbox rule and check how backups expire.
 - Current features stay free. Future additions may be paid. There is no blanket 18+ gate. Check capacity, parental permission and [safeguards for children](https://commission.europa.eu/law/law-topic/data-protection/information-business-and-organisations/legal-grounds-processing-data/are-there-any-specific-safeguards-data-about-children_en) in each launch market.
 - New accounts accept the terms and acknowledge the privacy notice in one step. The private owner stores the timestamp and a hash of both texts. Archive each released pair. Decide how to notify existing users, whose accounts predate the receipt.
-- Nitka is for fitness only. The terms prohibit medical records. No separate health consent is collected. The [connector](../sync/server.ts) decrypts the full record in memory on tool calls. Notes and measurements can reveal health information. Review the legal bases, any applicable Article 9 condition, data minimisation and whether an impact assessment is needed. Narrow what the connector can process if necessary. Check [OpenAI’s plugin guidelines](https://developers.openai.com/plugins/plugin-guidelines) separately.
+- Nitka is for training and everyday food only. The terms prohibit medical records and medical diets. No separate health consent is collected. The [connector](../sync/server.ts) decrypts the full record in memory on tool calls. Notes, measurements and food entries can reveal health information. Review the legal bases, any applicable Article 9 condition, data minimisation and whether an impact assessment is needed. Narrow what the connector can process if necessary. Check [OpenAI’s plugin guidelines](https://developers.openai.com/plugins/plugin-guidelines) separately.
 
 ## Sync and hosting
 

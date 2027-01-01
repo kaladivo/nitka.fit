@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/kaladivo/workout-app/main/protocol/v1/schemas/shopping.schema.json",
+  "title": "Shopping item",
+  "type": "object",
+  "required": [
+    "version",
+    "id",
+    "weekStart",
+    "name"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "weekStart": {
+      "type": "string",
+      "format": "date",
+      "description": "Monday of the week being shopped for."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "unit": {
+      "type": "string",
+      "minLength": 1
+    },
+    "extra": {
+      "description": "Wanted on top of what the planned meals need. True when no amount was given.",
+      "oneOf": [
+        {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        {
+          "const": true
+        }
+      ]
+    },
+    "got": {
+      "description": "Already bought or at home. True covers any amount.",
+      "oneOf": [
+        {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        {
+          "const": true
+        }
+      ]
+    }
+  }
+}

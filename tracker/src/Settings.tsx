@@ -117,7 +117,7 @@ export default function Settings({ record, store, connect, backup, logout, page,
     <Text style={styles.detail}>Save your recovery secret first. You may need it to log in to the installed app.</Text>
   </Page>
   if (page === 'export') return <Page title="Export record" onBack={close}>
-    <Text style={styles.body}>Download all six parts of your fitness record as Markdown and JSON in a ZIP file. Your recovery secret and connection credentials stay out of the export.</Text>
+    <Text style={styles.body}>Download your whole record, training and food, as Markdown and JSON in a ZIP file. Your recovery secret and connection credentials stay out of the export.</Text>
     <Text style={styles.detail}>The ZIP is unencrypted. Keep it private.</Text>
     {!!error && <Text style={styles.hint}>{error}</Text>}
     <Action title="Download ZIP" disabled={exporting} icon="download" onPress={async () => {

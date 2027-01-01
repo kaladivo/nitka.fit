@@ -10,9 +10,9 @@ Q platby s.r.o., Košťálov 282, 512 02 Košťálov, Czechia, company ID (IČO)
 
 ## What Nitka holds
 
-**Your record.** Nitka creates an account ID and recovery secret without asking for your name or email. Your profile, goals, plans, notes, measurements and workout history sync when you’re online. Your account stores the sign-up time and version of the terms and privacy notice.
+**Your record.** Nitka creates an account ID and recovery secret without asking for your name or email. Your profile, goals, plans, notes, measurements, workout history, recipes, planned meals, food eaten with nutrition and shopping items sync when you’re online. Your account stores the sign-up time and version of the terms and privacy notice.
 
-**Fitness only.** Never upload medical records or enter diagnoses, treatments or other people’s details. Even fitness measurements and notes can reveal information about your health.
+**Training and everyday food only.** Never upload medical records or enter diagnoses, treatments, medical diets or other people’s details. Even fitness measurements, notes and food entries can reveal information about your health.
 
 **Location.** Optional GPS runs on your device. Nitka saves only distance. You can also enter it manually.
 
@@ -30,7 +30,7 @@ Nitka keeps this account’s export preference, receipts and pending attempts on
 
 **Viewer key.** The Protocol explorer uses this key in browser memory. Anyone with a copy can read past and future synced data, including any retained versions of deleted entries. This key is read-only and currently cannot be revoked.
 
-**Assistants.** Installing the plugin grants no access. When you approve ChatGPT, Claude or a desktop app, the tracker sends our connector a separate fitness key. We encrypt it using the assistant’s access token. It cannot restore your account. Each tool call rebuilds the whole record in server memory, even for one workout. The connector returns the requested result, which may include notes and measurements, and encrypts any changes before syncing.
+**Assistants.** Installing the plugin grants no access. When you approve ChatGPT, Claude or a desktop app, the tracker sends our connector a separate fitness key. We encrypt it using the assistant’s access token. It cannot restore your account. Each tool call rebuilds the whole record in server memory, even for one workout or meal. The connector returns the requested result, which may include notes, measurements and food entries, and encrypts any changes before syncing.
 
 Disconnect in Settings → Connections to stop future requests. Logging out leaves access active. Earlier edits and results remain. Your provider handles chats and tool results under its own policies, such as those of [OpenAI](https://openai.com/policies/privacy-policy/) or [Anthropic](https://www.anthropic.com/legal/privacy).
 

@@ -1,0 +1,9 @@
+{
+  "$schema": "../../schemas/shopping.schema.json",
+  "version": 1,
+  "id": "2026-12-14-chicken-breast--g",
+  "weekStart": "2026-12-14",
+  "name": "Chicken breast",
+  "unit": "g",
+  "got": 500
+}

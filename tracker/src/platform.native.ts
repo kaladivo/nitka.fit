@@ -3,6 +3,7 @@ import {
   type NotificationResponse,
 } from 'expo-notifications'
 import { requireNativeModule } from 'expo'
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake'
 import type { HealthDevice } from './health'
 import { AppState, Linking, Platform } from 'react-native'
 import { createEvoluDeps, createRun, loadDeviceSecret } from '@evolu/react-native'
@@ -10,11 +11,11 @@ import { setStringAsync } from 'expo-clipboard'
 import type { ProfileRequest } from '../../shared/types'
 import { appName, open as openStore } from '../../sync/profile'
 import { appLink, type AppLink } from './links'
-import { resolveReminder } from './live/bridge.native'
+import { native, resolveReminder } from './live/bridge.native'
 import { watchWorkout, workoutDestination } from './workout.native'
 import { watchAlerts } from './alerts.native'
 
-export { native as feedback } from './live/bridge.native'
+export const feedback = native
 
 export const healthDevice = Platform.OS === 'ios' ? requireNativeModule<HealthDevice>('NitkaHealth') : undefined
 
@@ -100,3 +101,12 @@ export async function copyText(text: string) {
   const ios = { localOnly: true, expiresAt: new Date(Date.now() + 120_000) }
   if (!await setStringAsync(text, { ios })) throw new Error('Clipboard unavailable')
 }
+
+export function stayAwake() {
+  void activateKeepAwakeAsync('food').catch(() => console.warn('Could not keep the screen on.'))
+  return () => { void deactivateKeepAwake('food').catch(() => {}) }
+}
+export const chime = () => ({
+  ring: () => { void native?.playCue('bell', true).catch(() => console.warn('Timer sound unavailable.')) },
+  stop: () => {},
+})

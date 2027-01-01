@@ -145,9 +145,10 @@ test('recovery deletion needs a synced profile and revokes assistants before wri
     },
   } as unknown as AppOwnerEvolu<typeof schema>
   const profile = profileData(db, state)
-  const queries = { fitness: profile.data, connection: profile.privateData, membership: profile.membership }
+  const queries = { fitness: profile.data, nutrition: profile.nutrition, connection: profile.privateData, membership: profile.membership }
   await assert.rejects(profile.clearAccount(() => assert.fail()), /No synced profile/)
   rows.set(profile.data, [{ id: createIdFromString('workout'), payload: 'workout' }])
+  rows.set(profile.nutrition, [{ id: createIdFromString('dinner'), payload: 'dinner' }])
   rows.set(profile.privateData, [{ id: createIdFromString('assistant'), payload: '{"id":"assistant"}' }])
   await assert.rejects(profile.clearAccount(async () => { throw new Error() }), /disconnect/)
   assert.deepEqual(writes, [])
@@ -155,8 +156,28 @@ test('recovery deletion needs a synced profile and revokes assistants before wri
     assert.equal(link.id, 'assistant')
     assert.deepEqual(writes, [])
   })
-  assert.deepEqual(writes, ['fitness', 'connection', 'membership'])
+  assert.deepEqual(writes, ['fitness', 'nutrition', 'connection', 'membership'])
+  assert.deepEqual(rows.get(profile.nutrition), [{ id: createIdFromString('dinner'), payload: '' }])
   assert.deepEqual(rows.get(profile.membership), [{ id: membershipId, payload: 'deleted' }])
+})
+
+test('an account with only food is recognized, and deletion fails while food comes back', async () => {
+  let round = 1
+  const state = createStore<SyncState | null>(pair(round, round))
+  const food = [{ id: createIdFromString('dinner'), payload: 'dinner' }]
+  const db = {
+    name: testName, appOwner: master, devicePersistence: Promise.resolve('NotPersisted'),
+    useOwner: () => () => {},
+    requestSync() { round++; state.set(pair(round, round)) },
+    loadQuery: async (query: string) => query === profile.nutrition ? food : [],
+    getMutationSize: () => 1,
+    upsert(table: keyof typeof schema, _: Row, { onSuccess }: { onSuccess: () => void }) {
+      assert.equal(table, 'nutrition')
+      onSuccess()
+    },
+  } as unknown as AppOwnerEvolu<typeof schema>
+  const profile = profileData(db, state)
+  await assert.rejects(profile.clearAccount(() => assert.fail()), /Deletion is incomplete/)
 })
 
 test('removing an owner releases a pending lock and skips queued work on the disposed database', { timeout: 1000 }, async () => {

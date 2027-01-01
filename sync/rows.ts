@@ -9,18 +9,17 @@ export const relays = ['wss://evolu.linky.fit/', 'wss://evolu.eu.freedomrelay.de
 }))
 
 const collections = ['plans', 'sessions', 'measurements', 'notes'] as const
+const nutritionCollections = ['recipes', 'meals', 'food', 'shopping'] as const
 const documents = ['profile', 'goals'] as const
+type Collection = typeof collections[number] | typeof nutritionCollections[number]
 const key = (kind: string, id = '') => createIdFromString<'NitkaRow'>(kind + '/' + id)
 type Key = ReturnType<typeof key>
 type Rows = Map<Key, string>
 export type Row = { id: Key, payload: string }
+type StoredRow = { id: Key, payload: string | null }
 
-export function recordRows(record: FitnessRecord) {
-  const rows: Rows = new Map()
-  for (const kind of documents) {
-    if (record[kind]) rows.set(key(kind), JSON.stringify({ kind, value: record[kind] }))
-  }
-  for (const kind of collections) {
+function addRows(rows: Rows, record: FitnessRecord, kinds: readonly Collection[]) {
+  for (const kind of kinds) {
     for (const value of record[kind]) {
       const id = key(kind, value.id)
       if (rows.has(id)) throw new Error('Duplicate record ID')
@@ -30,11 +29,34 @@ export function recordRows(record: FitnessRecord) {
   return rows
 }
 
+/** Rows for the 'fitness' table. Installed apps throw on any other kind there. */
+export function recordRows(record: FitnessRecord) {
+  const rows: Rows = new Map()
+  for (const kind of documents) {
+    if (record[kind]) rows.set(key(kind), JSON.stringify({ kind, value: record[kind] }))
+  }
+  return addRows(rows, record, collections)
+}
+
+/** Rows for the 'nutrition' table. */
+export function nutritionRows(record: FitnessRecord) {
+  return addRows(new Map(), record, nutritionCollections)
+}
+
 export function connectionRows(list: Connection[]): Rows {
   return new Map(list.map(item => [key('connections', item.id), JSON.stringify(item)]))
 }
 
-export function readRecord(rows: Iterable<{ id: Key, payload: string | null }>, history?: PlanEdit[]): FitnessRecord {
+function checkedCollection<T extends Collection>(kinds: readonly T[], id: Key, kind: string, value: unknown): T {
+  const collection = kinds.find(name => name === kind)
+  if (!collection || !value || typeof value !== 'object' || !('id' in value) || typeof value.id !== 'string' || id !== key(kind, value.id)) {
+    throw new Error('Unrecognized record')
+  }
+  if (collection !== 'notes' && (!('version' in value) || value.version !== 1)) throw new Error('Unsupported record version')
+  return collection
+}
+
+export function readRecord(rows: Iterable<StoredRow>, history?: PlanEdit[]): FitnessRecord {
   const record = emptyRecord()
   for (const {id, payload} of rows) {
     if (!payload) continue
@@ -43,14 +65,25 @@ export function readRecord(rows: Iterable<{ id: Key, payload: string | null }>, 
       if (typeof value !== 'string' || id !== key(kind)) throw new Error('Invalid document')
       record[kind] = value
     } else {
-      const collection = collections.find(name => name === kind)
-      if (!collection || !value || typeof value !== 'object' || !('id' in value) || typeof value.id !== 'string' || id !== key(kind, value.id)) {
-        throw new Error('Unrecognized record')
-      }
-      if (collection !== 'notes' && (!('version' in value) || value.version !== 1)) throw new Error('Unsupported record version')
-      const list: unknown[] = record[collection]
+      const list: unknown[] = record[checkedCollection(collections, id, kind, value)]
       list.push(value)
       if (history && kind === 'plans' && Array.isArray(edits)) history.push(...edits.filter(isPlanEdit))
+    }
+  }
+  return record
+}
+
+export function readNutrition(rows: Iterable<StoredRow>): Pick<FitnessRecord, typeof nutritionCollections[number]> {
+  const { recipes, meals, food, shopping } = emptyRecord()
+  const record = { recipes, meals, food, shopping }
+  for (const { id, payload } of rows) {
+    if (!payload) continue
+    try {
+      const { kind, value }: { kind: string, value: unknown } = JSON.parse(payload)
+      const list: unknown[] = record[checkedCollection(nutritionCollections, id, kind, value)]
+      list.push(value)
+    } catch {
+      // A newer app may have written this row. Leave it in storage and show the rest.
     }
   }
   return record

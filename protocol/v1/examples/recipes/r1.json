@@ -1,0 +1,22 @@
+{
+  "$schema": "../../schemas/recipe.schema.json",
+  "version": 1,
+  "id": "r1",
+  "name": "Chicken rice bowl",
+  "servings": 2,
+  "minutes": 30,
+  "ingredients": [
+    { "name": "Chicken breast", "amount": 400, "unit": "g", "aisle": "Meat and fish", "notes": "diced" },
+    { "name": "Rice", "amount": 150, "unit": "g", "aisle": "Pantry" },
+    { "name": "Broccoli", "amount": 1, "unit": "head", "aisle": "Produce" },
+    { "name": "Soy sauce", "amount": 2, "unit": "tbsp", "aisle": "Pantry" },
+    { "name": "Salt" }
+  ],
+  "steps": [
+    { "text": "Rinse the rice, then simmer it with the lid on.", "timerSeconds": 720 },
+    { "text": "Salt the chicken and fry it until cooked through.", "timerSeconds": 480 },
+    { "text": "Steam the broccoli until just tender.", "timerSeconds": 240 },
+    { "text": "Serve everything over the rice with the soy sauce." }
+  ],
+  "perServing": { "kcal": 620, "proteinG": 52, "carbsG": 68, "fatG": 14 }
+}
