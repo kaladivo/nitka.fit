@@ -65,7 +65,12 @@ export function LogFood({ record, save, navigate, offerUndo, page }: FoodProps &
   }
   const choices = initial || meal || picked ? [] : [...known].filter(([key]) => key.includes(query)).slice(0, 4)
   return <Page title={initial ? 'Edit food' : recipe?.perServing ? 'How much did you eat?' : 'Log food'} label="Food" onBack={() => navigate()}
-    footer={<Action title={initial ? 'Save changes' : 'Log food'} icon="check" disabled={!valid} onPress={submit} />}>
+    footer={<>
+      {(!numeric || !clock) && <Text accessibilityRole="alert" style={styles.hint}>
+        {numeric ? 'Enter the time, like 12:30.' : 'Enter numbers for nutrition, like 650 or 12.5.'}
+      </Text>}
+      <Action title={initial ? 'Save changes' : 'Log food'} icon="check" disabled={!valid} onPress={submit} />
+    </>}>
     {meal && !initial ? <Text style={styles.strong}>{meal.name}</Text>
       : <Field label="What did you eat?" value={name} onChangeText={rename} placeholder="Cheese sandwich" />}
     {choices.length > 0 && <View>
@@ -94,9 +99,6 @@ export function LogFood({ record, save, navigate, offerUndo, page }: FoodProps &
       <View style={styles.grow}><DateField value={date} onChange={setDate} /></View>
       <View style={styles.grow}><Field label="Time" value={time} onChangeText={setTime} placeholder="12:30" inputMode="numeric" /></View>
     </View>
-    {(!numeric || !clock) && <Text accessibilityRole="alert" style={styles.hint}>
-      {numeric ? 'Enter the time, like 12:30.' : 'Enter numbers for nutrition, like 650 or 12.5.'}
-    </Text>}
     {initial && <Row title="Delete entry" icon="trash-2" onPress={() => {
       save({ ...record, food: record.food.filter(f => f.id !== initial.id) })
       offerUndo({ text: 'Deleted ' + initial.name, restore: current => ({ ...current, food: upsert(current.food, initial) }) })

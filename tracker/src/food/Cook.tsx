@@ -64,7 +64,7 @@ export default function Cook({ record, navigate, page }: FoodProps & { page: Ext
       <Progress ratio={(step + 1) / Math.max(steps.length, 1)} />
     </View>
     {elsewhere.length > 0 && <View style={{ marginTop: 10 }}>{elsewhere.map(([index, { end }]) => <View key={index}
-      style={[styles.row, { gap: 0, paddingLeft: 22, paddingRight: 13, backgroundColor: end > now ? colors.paper : colors.accent }]}>
+      style={[styles.row, { gap: 0, paddingLeft: 22, paddingRight: end > now ? 22 : 13, backgroundColor: end > now ? colors.paper : colors.accent }]}>
       <Tap label={'Go to step ' + (index + 1)} onPress={() => go(index)} style={{ ...styles.spread, ...styles.grow, minHeight: 52 }}>
         <Text style={styles.strong}>Step {index + 1}</Text>
         <Text style={[styles.strong, { fontVariant: ['tabular-nums'] }]}>{end > now ? clock(Math.ceil((end - now) / 1000)) : 'Time’s up'}</Text>

@@ -44,7 +44,7 @@ function Line({ title, detail, done, suggested, open, tick }: {
   return <View style={[styles.row, { gap: 0 }]}>
     {tick && <Tap label={'Log ' + title} onPress={tick} style={{ ...styles.touch, minHeight: 50 }}><Circle /></Tap>}
     <Tap label={[title, detail, done && 'eaten'].filter(Boolean).join(', ')} onPress={open} style={{ ...styles.row, ...styles.grow, minHeight: 50, gap: 6 }}>
-      {!tick && <View style={{ width: 34, alignItems: 'center' }}><Circle done={done} suggested={suggested} color={suggested ? colors.muted : colors.line} /></View>}
+      {!tick && <View style={{ width: 40, marginRight: -6, alignItems: 'center' }}><Circle done={done} suggested={suggested} color={suggested ? colors.muted : colors.line} /></View>}
       <View style={styles.grow}>
         <Text style={[styles.strong, { lineHeight: 20 }]}>{title}</Text>
         {!!detail && <Text style={[styles.detail, { fontSize: 13, lineHeight: 18 }]}>{detail}</Text>}

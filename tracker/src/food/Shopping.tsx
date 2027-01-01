@@ -90,7 +90,7 @@ export default function Shopping({ record, save, navigate, offerUndo, initial }:
     </View>}
     <View style={[styles.row, { alignItems: 'flex-end' }]}>
       <View style={styles.grow}><Field label="Add an item" value={draft} onChangeText={setDraft} placeholder="Dish soap"
-        returnKeyType="done" submitBehavior="submit" blurOnSubmit={false} onSubmitEditing={add} /></View>
+        returnKeyType="done" submitBehavior={draft.trim() ? 'submit' : 'blurAndSubmit'} blurOnSubmit={false} onSubmitEditing={add} /></View>
       <Tap label="Add item" disabled={!draft.trim()} onPress={add}
         style={{ ...styles.touch, width: 49, height: 49, borderRadius: 9, backgroundColor: colors.ink }}><Icon name="plus" color={colors.bg} /></Tap>
     </View>

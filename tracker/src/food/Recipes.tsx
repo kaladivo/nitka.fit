@@ -1,5 +1,5 @@
 import { useState, type ComponentProps } from 'react'
-import { Text, View } from 'react-native'
+import { Platform, Text, View } from 'react-native'
 import type { Recipe } from '../../../shared/types'
 import { dateText, id as newId, upsert, ymd } from '../record'
 import { Action, Field, Icon, Page, Row, styles, Tap } from '../ui'
@@ -62,9 +62,11 @@ export function RecipePage({ record, save, navigate, id }: FoodProps & { id: str
 
 const text = (value?: number) => String(value ?? '')
 
+// iOS scrolls to a new line before the field grows, so it needs a spare line. Web reports the field's own height back, so only its borders are added.
+const spare = Platform.OS === 'web' ? 2 : 50
 function Lines(props: ComponentProps<typeof Field>) {
   const [height, setHeight] = useState(0)
-  return <Field {...props} multiline scrollEnabled={false} style={{ minHeight: Math.max(170, height + 2) }}
+  return <Field {...props} multiline scrollEnabled={false} style={{ minHeight: Math.max(170, height + spare) }}
     onContentSizeChange={event => setHeight(event.nativeEvent.contentSize.height)} />
 }
 
@@ -104,7 +106,10 @@ export function EditRecipe({ record, save, navigate, id }: FoodProps & { id?: st
       <Text style={styles.body}>Leave without saving this recipe?</Text>
       <Action title="Discard changes" tone="danger" onPress={() => navigate()} />
       <Action title="Keep editing" tone="outline" onPress={() => setLeaving(false)} />
-    </> : <Action title="Save recipe" icon="check" disabled={!name.trim() || !valid} onPress={submit} />}>
+    </> : <>
+      {!valid && <Text accessibilityRole="alert" style={styles.hint}>Enter numbers for time and nutrition, like 30 or 12.5.</Text>}
+      <Action title="Save recipe" icon="check" disabled={!name.trim() || !valid} onPress={submit} />
+    </>}>
     <Field label="Name" value={name} onChangeText={setName} placeholder="Chicken rice bowl" />
     <Stepper label={servings === 1 ? 'Serving' : 'Servings'} value={servings} change={setServings} />
     <Lines label="Ingredients, one per line" value={ingredients} onChangeText={setIngredients}
@@ -117,7 +122,6 @@ export function EditRecipe({ record, save, navigate, id }: FoodProps & { id?: st
       <Text style={styles.strong}>Per serving, if you know it</Text>
       <View style={styles.row}>{fact('kcal', 'Calories')}{fact('proteinG', 'Protein (g)')}</View>
       <View style={styles.row}>{fact('carbsG', 'Carbs (g)')}{fact('fatG', 'Fat (g)')}</View>
-      {!valid && <Text accessibilityRole="alert" style={styles.hint}>Enter numbers for time and nutrition, like 30 or 12.5.</Text>}
     </View>
   </Page>
 }
