@@ -106,7 +106,7 @@ function Today({ record, navigate }: { record: FitnessRecord; navigate: Navigate
   return <View style={[styles.rule, { paddingVertical: 14, gap: 12 }]}>
     <View style={styles.spread}>
       <View style={styles.grow}>
-        <Text style={styles.label}>Eaten today</Text>
+        <Text style={styles.label}>Logged today</Text>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
           <Text style={[styles.title, { fontSize: 54, lineHeight: 58, fontVariant: ['tabular-nums'] }]}>
             {known ? sum.toLocaleString('en') : entries.length ? '–' : '0'}

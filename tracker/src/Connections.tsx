@@ -201,8 +201,7 @@ function Approval({ store, onClose, nativeApproval }: Props) {
     {error || 'Checking request…'}
   </Text>
   const { name } = consent
-  const { profile, goals, plans, notes, sessions, measurements } = store.snapshot()
-  const empty = ![profile, goals, plans, notes, sessions, measurements].some(value => value.length)
+  const empty = !Object.values(store.snapshot()).some(value => value.length)
   return <>
     <View style={{ gap: 8 }}>
       <Text style={styles.label}>Access request</Text>
