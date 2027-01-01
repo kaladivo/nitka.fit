@@ -4,8 +4,9 @@ import { readNote } from './note'
 import * as schemas from './schemas.cjs'
 import { emptyRecord, type FitnessRecord, type Note } from './types'
 
-type Kind = 'plans' | 'sessions' | 'measurements' | 'notes'
-type Filename = { date: string; id?: string }
+const kinds = ['plans', 'sessions', 'measurements', 'notes', 'recipes', 'meals', 'food', 'shopping'] as const
+type Kind = typeof kinds[number]
+type Filename = { date?: string; id?: string }
 const unsafe = /[\\/\x00-\x1f\x7f]/
 
 function object(value: unknown): value is Record<string, unknown> {
@@ -41,8 +42,27 @@ function checkNote(data: unknown): Note {
   return note
 }
 
+function inferKind(data: unknown, id?: string): Kind {
+  if (object(data)) {
+    if ('ingredients' in data) return 'recipes'
+    if ('eatenAt' in data) return 'food'
+    if ('measuredAt' in data) return 'measurements'
+    if ('weekStart' in data && !('activities' in data)) return 'shopping'
+    if ('date' in data) return 'meals'
+  }
+  return id ? 'sessions' : 'plans'
+}
+
+function parseJSON(content: string): unknown {
+  try {
+    return JSON.parse(content.replace(/^\uFEFF/, ''))
+  } catch {
+    throw new Error('Invalid JSON')
+  }
+}
+
 function checkDate(file: Filename | undefined, date: string) {
-  if (file && file.date !== date) throw new Error('Filename date does not match ' + date)
+  if (file?.date && file.date !== date) throw new Error('Filename date does not match ' + date)
 }
 
 function collector() {
@@ -90,6 +110,20 @@ function collector() {
       const reading = checked(schemas.measurement, data)
       checkDate(file, reading.measuredAt.slice(0, 10))
       record.measurements.push(reading)
+    } else if (kind === 'recipes') {
+      record.recipes.push(checked(schemas.recipe, data))
+    } else if (kind === 'meals') {
+      const meal = checked(schemas.meal, data)
+      checkDate(file, meal.date)
+      record.meals.push(meal)
+    } else if (kind === 'food') {
+      const entry = checked(schemas.food, data)
+      checkDate(file, entry.eatenAt.slice(0, 10))
+      record.food.push(entry)
+    } else if (kind === 'shopping') {
+      const item = checked(schemas.shopping, data)
+      if (monday(item.weekStart) !== item.weekStart) throw new Error('Week must start on Monday')
+      record.shopping.push(item)
     } else {
       const session = checked(schemas.session, data)
       for (const exercise of session.exercises ?? []) {
@@ -128,7 +162,7 @@ export function parseRecord(record: FitnessRecord) {
   }
   batch.record.profile = record.profile
   batch.record.goals = record.goals
-  for (const kind of ['plans', 'sessions', 'measurements', 'notes'] as const) {
+  for (const kind of kinds) {
     if (!Array.isArray(record[kind])) {
       batch.errors.push('Expected an array of ' + kind)
       continue
@@ -161,27 +195,26 @@ export function parseFiles(files: { path: string; content: string }[]) {
         return
       }
 
-      const match = /^(\d{4}-\d\d-\d\d)(?:-(.+))?\.(json|md)$/.exec(name)
-      if (!match || !schemas.date(match[1])) throw new Error('Invalid record filename or date')
-      const [, date, id, extension] = match
-      if (extension === 'md') {
-        if (!id || (folder && folder !== 'notes')) throw new Error('Invalid note path')
-        batch.add('notes', { date, id, content }, path)
+      if (/\.json$/.test(name)) {
+        const data = parseJSON(content)
+        const match = /^(\d{4}-\d\d-\d\d)(?:-(.+))?\.json$/.exec(name)
+        const kind = folder === undefined ? inferKind(data, match?.[2]) : kinds.find(k => k === folder)
+        if (!kind || kind === 'notes') throw new Error('Invalid JSON record path')
+        // Recipes and shopping items are named by ID alone.
+        if (kind === 'recipes' || kind === 'shopping') return batch.add(kind, data, path, { id: name.slice(0, -5) })
+        if (!match || !schemas.date(match[1])) throw new Error('Invalid record filename or date')
+        const [, date, id] = match
+        if ((kind === 'plans') !== !id) throw new Error('Invalid JSON record path')
+        const add = () => batch.add(kind, data, path, { date, id })
+        if (kind === 'sessions') sessions.push(() => batch.attempt(path, add))
+        else add()
         return
       }
 
-      let data: unknown
-      try {
-        data = JSON.parse(content.replace(/^\uFEFF/, ''))
-      } catch {
-        throw new Error('Invalid JSON')
-      }
-      const kind = folder ?? (!id ? 'plans' : object(data) && 'measuredAt' in data ? 'measurements' : 'sessions')
-      if ((kind !== 'plans' && kind !== 'sessions' && kind !== 'measurements') ||
-          (kind === 'plans') !== !id) throw new Error('Invalid JSON record path')
-      const add = () => batch.add(kind, data, path, { date, id })
-      if (kind === 'sessions') sessions.push(() => batch.attempt(path, add))
-      else add()
+      const match = /^(\d{4}-\d\d-\d\d)-(.+)\.md$/.exec(name)
+      if (!match || !schemas.date(match[1])) throw new Error('Invalid record filename or date')
+      if (folder && folder !== 'notes') throw new Error('Invalid note path')
+      batch.add('notes', { date: match[1], id: match[2], content }, path)
     })
   }
   // Skips use the planned date, even if the session file came first.

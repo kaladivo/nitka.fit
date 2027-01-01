@@ -65,6 +65,58 @@ export interface Note {
   date: string
   content: string
 }
+export interface Nutrition {
+  kcal?: number
+  proteinG?: number
+  carbsG?: number
+  fatG?: number
+}
+export interface Ingredient {
+  name: string
+  amount?: number
+  unit?: string
+  aisle?: string
+  notes?: string
+}
+export interface Recipe {
+  version: 1
+  id: string
+  name: string
+  servings: number
+  minutes?: number
+  ingredients: Ingredient[]
+  steps: { text: string; timerSeconds?: number }[]
+  perServing?: Nutrition
+  notes?: string
+}
+export interface Meal {
+  version: 1
+  id: string
+  date: string
+  slot?: string
+  name: string
+  recipeId?: string
+  servings?: number
+  proposed?: boolean
+  notes?: string
+}
+export interface FoodEntry extends Nutrition {
+  version: 1
+  id: string
+  eatenAt: string
+  name: string
+  plannedMealId?: string
+  notes?: string
+}
+export interface ShoppingItem {
+  version: 1
+  id: string
+  weekStart: string
+  name: string
+  unit?: string
+  extra?: number | true
+  got?: number | true
+}
 export interface FitnessRecord {
   profile: string
   goals: string
@@ -72,6 +124,10 @@ export interface FitnessRecord {
   plans: Plan[]
   sessions: Session[]
   measurements: Measurement[]
+  recipes: Recipe[]
+  meals: Meal[]
+  food: FoodEntry[]
+  shopping: ShoppingItem[]
 }
 export interface Connection {
   id: string
@@ -104,5 +160,8 @@ export interface ProfileStore {
   close(): Promise<void>
 }
 export function emptyRecord(): FitnessRecord {
-  return { profile: '', goals: '', notes: [], plans: [], sessions: [], measurements: [] }
+  return {
+    profile: '', goals: '', notes: [], plans: [], sessions: [], measurements: [],
+    recipes: [], meals: [], food: [], shopping: [],
+  }
 }

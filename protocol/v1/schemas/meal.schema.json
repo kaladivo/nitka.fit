@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/kaladivo/workout-app/main/protocol/v1/schemas/meal.schema.json",
+  "title": "Planned meal",
+  "type": "object",
+  "required": [
+    "version",
+    "id",
+    "date",
+    "name"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "date": {
+      "type": "string",
+      "format": "date"
+    },
+    "slot": {
+      "type": "string",
+      "minLength": 1,
+      "examples": [
+        "breakfast",
+        "lunch",
+        "dinner",
+        "snack"
+      ]
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The person's own name for the meal. Keep it even when a recipe is linked."
+    },
+    "recipeId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "servings": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Servings to cook. Defaults to the recipe's own. Use 0 for leftovers."
+    },
+    "proposed": {
+      "type": "boolean",
+      "description": "True until the person accepts a suggested meal."
+    },
+    "notes": {
+      "type": "string"
+    }
+  }
+}

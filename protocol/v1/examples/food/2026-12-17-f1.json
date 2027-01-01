@@ -1,0 +1,7 @@
+{
+  "$schema": "../../schemas/food.schema.json",
+  "version": 1,
+  "id": "f1",
+  "eatenAt": "2026-12-17T12:30:00+01:00",
+  "name": "Cheese sandwich"
+}

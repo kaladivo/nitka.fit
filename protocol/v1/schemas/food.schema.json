@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/kaladivo/workout-app/main/protocol/v1/schemas/food.schema.json",
+  "title": "Food entry",
+  "type": "object",
+  "required": [
+    "version",
+    "id",
+    "eatenAt",
+    "name"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "eatenAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "plannedMealId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "kcal": {
+      "type": "number",
+      "minimum": 0
+    },
+    "proteinG": {
+      "type": "number",
+      "minimum": 0
+    },
+    "carbsG": {
+      "type": "number",
+      "minimum": 0
+    },
+    "fatG": {
+      "type": "number",
+      "minimum": 0
+    },
+    "notes": {
+      "type": "string"
+    }
+  }
+}

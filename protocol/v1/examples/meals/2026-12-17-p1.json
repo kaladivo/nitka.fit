@@ -1,0 +1,10 @@
+{
+  "$schema": "../../schemas/meal.schema.json",
+  "version": 1,
+  "id": "p1",
+  "date": "2026-12-17",
+  "slot": "dinner",
+  "name": "Chicken rice bowl",
+  "recipeId": "r1",
+  "servings": 4
+}
