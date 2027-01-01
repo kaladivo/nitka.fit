@@ -1,21 +1,22 @@
-import { useLayoutEffect, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Text, View } from 'react-native'
 import { monday, shift } from '../../../shared/dates'
-import { amountText, base, shoppingId, shoppingList, type ShoppingLine } from '../../../shared/food'
+import { amountText, base, findLine, shoppingId, shoppingList, type ShoppingLine } from '../../../shared/food'
 import type { ShoppingItem } from '../../../shared/types'
 import { Progress } from '../live/Frame'
 import { stayAwake } from '../platform'
 import { dateText, upsert } from '../record'
-import { colors, Field, Icon, Page, styles, Tap } from '../ui'
+import { colors, Field, Icon, Page, Row, styles, Tap } from '../ui'
 import type { FoodProps } from './Food'
 import { recipeOf } from './model'
 import { Empty } from './parts'
+import { ingredient } from './text'
 
 function Item({ line, toggle, remove }: { line: ShoppingLine; toggle: () => void; remove?: () => void }) {
-  const { name, unit, need, remaining, done, partial, meals } = line
+  const { name, unit, need, remaining, done, partial, meals, item } = line
   const started = !done && remaining < need
   const amount = done ? need && amountText(need, unit) : remaining && amountText(remaining, unit)
-  const detail = [started && 'Have ' + amountText(need - remaining, unit), !done && partial && 'Plus an unmeasured amount', meals.join(', ')].filter(Boolean).join(' · ')
+  const detail = [started && 'Have ' + amountText(need - remaining, unit), partial && (item?.extra === true ? 'Plus the extra you added' : 'Plus an unmeasured amount'), meals.join(', ')].filter(Boolean).join(' · ')
   return <View style={[styles.row, styles.rule, { gap: 0 }]}>
     <Tap label={[name, amount && (started ? amount + ' more' : amount), done ? 'done' : 'to buy'].filter(Boolean).join(', ')} selected={done} onPress={toggle}
       style={{ ...styles.row, ...styles.grow, minHeight: 62, paddingVertical: 10, gap: 14 }}>
@@ -29,20 +30,23 @@ function Item({ line, toggle, remove }: { line: ShoppingLine; toggle: () => void
       </View>
       {!!amount && <Text style={[styles.strong, { fontVariant: ['tabular-nums'] }, done && { color: colors.muted }]}>{amount}{started && ' more'}</Text>}
     </Tap>
-    {remove && <Tap label={'Remove ' + name} onPress={remove} style={styles.touch}><Icon name="x" size={17} color={colors.muted} /></Tap>}
+    {remove && <Tap label={(meals.length ? 'Remove extra ' : 'Remove ') + name} onPress={remove} style={styles.touch}><Icon name="x" size={17} color={colors.muted} /></Tap>}
   </View>
 }
 
 export default function Shopping({ record, save, navigate, initial }: FoodProps & { initial: string }) {
   const [week, setWeek] = useState(monday(initial))
   const [draft, setDraft] = useState('')
+  const before = useRef(new Map<string, ShoppingItem['got']>())
   useLayoutEffect(() => stayAwake(), [])
   const list = shoppingList(record, week)
   const left = list.filter(line => !line.done)
   const done = list.filter(line => line.done)
   const aisles = Map.groupBy(left, line => line.aisle ?? 'Other')
   const names = [...aisles.keys()].sort((a, b) => Number(a === 'Other') - Number(b === 'Other') || a.localeCompare(b))
-  const unlisted = record.meals.filter(m => monday(m.date) === week && !m.proposed && m.servings !== 0 && !recipeOf(record, m))
+  const planned = record.meals.filter(m => monday(m.date) === week && m.servings !== 0)
+  const unlisted = planned.filter(m => !m.proposed && !recipeOf(record, m))
+  const suggested = planned.filter(m => m.proposed).length
 
   function put(name: string, unit: string | undefined, patch: Pick<ShoppingItem, 'extra' | 'got'>, item?: ShoppingItem) {
     const next: ShoppingItem = { ...item ?? { version: 1, id: shoppingId(week, name, unit), weekStart: week, name, unit }, ...patch }
@@ -50,18 +54,22 @@ export default function Shopping({ record, save, navigate, initial }: FoodProps 
   }
   function toggle(line: ShoppingLine) {
     const unit = line.item?.unit ?? line.unit
-    const got = line.done ? undefined : line.need && !line.partial ? line.need / base(1, unit).amount : true
+    if (!line.done) before.current.set(line.id, line.item?.got)
+    const got = line.done ? before.current.get(line.id) : line.need ? line.need / base(1, unit).amount : true
     put(line.name, unit, { got }, line.item)
   }
   function add() {
-    const name = draft.trim()
-    if (!name) return
-    const current = list.find(line => line.id === shoppingId(week, name))
-    put(name, undefined, { extra: true, got: undefined }, current?.item)
+    if (!draft.trim()) return
+    const { name, notes, amount, unit } = ingredient(draft.trim())
+    const line = findLine(list, week, { name, amount, unit })
+    const stored = line?.item?.unit ?? line?.unit ?? unit
+    const extra = amount ? base(amount, unit).amount / base(1, stored).amount : true
+    const got = typeof line?.item?.got === 'number' && amount ? line.item.got : undefined
+    put(line?.name ?? [name, notes].filter(Boolean).join(', '), stored, { extra, got }, line?.item)
     setDraft('')
   }
   const row = (line: ShoppingLine) => <Item key={line.id} line={line} toggle={() => toggle(line)}
-    remove={line.item?.extra && !line.meals.length ? () => put(line.name, line.unit, { extra: undefined, got: undefined }, line.item) : undefined} />
+    remove={line.item?.extra ? () => put(line.name, line.unit, { extra: undefined, got: line.meals.length ? line.item?.got : undefined }, line.item) : undefined} />
 
   return <Page title="Shopping" onBack={() => navigate()} action={<View style={[styles.row, { gap: 0 }]}>
     <Tap label="Previous week" onPress={() => setWeek(shift(week, -7))} style={styles.touch}><Icon name="chevron-left" /></Tap>
@@ -74,7 +82,7 @@ export default function Shopping({ record, save, navigate, initial }: FoodProps 
     </View>}
     <View style={[styles.row, { alignItems: 'flex-end' }]}>
       <View style={styles.grow}><Field label="Add an item" value={draft} onChangeText={setDraft} placeholder="Dish soap"
-        returnKeyType="done" submitBehavior="submit" onSubmitEditing={add} /></View>
+        returnKeyType="done" submitBehavior="submit" blurOnSubmit={false} onSubmitEditing={add} /></View>
       <Tap label="Add item" disabled={!draft.trim()} onPress={add}
         style={{ ...styles.touch, width: 49, height: 49, borderRadius: 9, backgroundColor: colors.ink }}><Icon name="plus" color={colors.bg} /></Tap>
     </View>
@@ -84,6 +92,8 @@ export default function Shopping({ record, save, navigate, initial }: FoodProps 
     </View>)}
     {!list.length && <Empty title="Nothing to buy this week">Plan a meal with a recipe to list its ingredients, or add items above.</Empty>}
     {unlisted.length > 0 && <Text style={styles.detail}>No recipe for {unlisted.map(m => m.name).join(', ')}. Add anything you need for {unlisted.length === 1 ? 'it' : 'them'} above.</Text>}
+    {suggested > 0 && <Row title={suggested === 1 ? '1 suggested meal isn’t included' : suggested + ' suggested meals aren’t included'}
+      detail="Add them to your plan to get their ingredients" onPress={() => navigate({ kind: 'suggestions' })} />}
     {done.length > 0 && <View>
       <Text accessibilityRole="header" style={styles.label}>Done</Text>
       {done.map(row)}

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import type { Ingredient } from '../../../shared/types'
-import { ingredientLine, mentioned, parseIngredients, parseSteps, stepLine } from './text'
+import { clockTime, ingredientLine, mentioned, number, parseIngredients, parseSteps, stepLine, timer } from './text'
 
 test('pasted ingredient lines become amounts, units, names and notes', () => {
   expect(parseIngredients('400 g chicken breast, diced\n2 eggs\n1½ tbsp soy sauce\n- 1/2 onion\n0,5 l milk\nsalt\n200g rice\n2 head-on prawns')).toEqual([
@@ -9,6 +9,18 @@ test('pasted ingredient lines become amounts, units, names and notes', () => {
     { name: 'milk', amount: 0.5, unit: 'l' }, { name: 'salt' }, { name: 'rice', amount: 200, unit: 'g' },
     { name: 'head-on prawns', amount: 2 },
   ])
+})
+
+test('mixed fractions count, and amounts that can’t be scaled stay as typed', () => {
+  expect(parseIngredients('1 1/2 cups flour\n1 tbsp. sugar\n2-3 carrots, sliced\n100g/4oz butter')).toEqual([
+    { name: 'flour', amount: 1.5, unit: 'cups' }, { name: 'sugar', amount: 1, unit: 'tbsp' },
+    { name: '2-3 carrots', notes: 'sliced' }, { name: '100g/4oz butter' },
+  ])
+})
+
+test('numbers and times read the way people type them', () => {
+  expect(['1,250', '12,5', '650 kcal', '1h 30', '-50', 'abc', ''].map(number)).toEqual([1250, 12.5, 650, undefined, undefined, undefined, undefined])
+  expect(['8:30', '1930', '09.05', '25:00', 'noon'].map(clockTime)).toEqual(['08:30', '19:30', '09:05', undefined, undefined])
 })
 
 test('editing one line keeps what an assistant stored on the others', () => {
@@ -32,7 +44,13 @@ test('steps pick up their timer and survive a round trip', () => {
   ])
 })
 
+test('a timer covers the whole duration in a step', () => {
+  expect(['Simmer 1.5 hours', 'Bake 1 1/2 hours', 'Rest 1 hour 30 minutes', 'Rest 1/2 hour', 'Fry 1½ min', 'Bake 1 hour at 200 °C', 'Add 2 onions'].map(timer))
+    .toEqual([5400, 5400, 5400, 1800, 90, 3600, undefined])
+})
+
 test('a step shows the ingredients it mentions', () => {
   const list = [{ name: 'Chicken breast' }, { name: 'Rice' }, { name: 'Salt' }]
   expect(mentioned('Salt the chicken and fry it.', list).map(i => i.name)).toEqual(['Chicken breast', 'Salt'])
+  expect(mentioned('Fry the chicken.', [{ name: 'Chicken' }, { name: 'Chicken stock' }]).map(i => i.name)).toEqual(['Chicken'])
 })

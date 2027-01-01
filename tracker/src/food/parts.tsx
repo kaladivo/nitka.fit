@@ -32,6 +32,9 @@ export function Stepper({ label, value, change, min = 1, zero }: {
   </View>
 }
 
+export const ServingsToCook = (props: { value: number; change: (value: number) => void }) =>
+  <Stepper label={props.value === 1 ? 'Serving to cook' : 'Servings to cook'} zero="Leftovers, nothing to cook or buy" min={0} {...props} />
+
 export function Ingredients({ items, factor = 1 }: { items: Ingredient[]; factor?: number }) {
   return <View>{items.map((item, i) => <View key={i} style={[styles.row, styles.rule, { paddingVertical: 11, alignItems: 'baseline' }]}>
     <Text style={[styles.strong, { width: 84, fontVariant: ['tabular-nums'] }]}>{ingredientText(item, factor)}</Text>

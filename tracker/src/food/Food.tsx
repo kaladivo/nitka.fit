@@ -18,7 +18,10 @@ export type FoodProps = {
   save: (record: FitnessRecord) => void
   navigate: Navigate
   connect: () => void
+  select: (date: string) => void
+  offerUndo: (undo: Undo) => void
 }
+type Undo = { text: string; restore: (record: FitnessRecord) => FitnessRecord; entry?: FoodEntry }
 
 const dayNumber = (date: string) => Number(date.slice(-2))
 
@@ -39,9 +42,9 @@ function Line({ title, detail, done, suggested, open, tick }: {
   title: string; detail: string; done?: boolean; suggested?: boolean; open: () => void; tick?: () => void
 }) {
   return <View style={[styles.row, { gap: 0 }]}>
-    {tick ? <Tap label={'Log ' + title} onPress={tick} style={{ ...styles.touch, minHeight: 50 }}><Circle /></Tap>
-      : <View style={styles.touch}><Circle done={done} suggested={suggested} /></View>}
+    {tick && <Tap label={'Log ' + title} onPress={tick} style={{ ...styles.touch, minHeight: 50 }}><Circle /></Tap>}
     <Tap label={[title, detail].filter(Boolean).join(', ')} onPress={open} style={{ ...styles.row, ...styles.grow, minHeight: 50, gap: 6 }}>
+      {!tick && <View style={{ width: 34, alignItems: 'center' }}>{(done || suggested) && <Circle done={done} suggested={suggested} />}</View>}
       <View style={styles.grow}>
         <Text style={[styles.strong, { lineHeight: 20 }]}>{title}</Text>
         {!!detail && <Text style={[styles.detail, { fontSize: 13, lineHeight: 18 }]}>{detail}</Text>}
@@ -59,6 +62,7 @@ function Day({ record, date, navigate, log }: {
   const ids = new Set(meals.map(m => m.id))
   const eaten = dayFood(record, date)
   const extras = eaten.filter(f => !f.plannedMealId || !ids.has(f.plannedMealId))
+  const empty = !meals.length && !extras.length
   const color = today || meals.length || eaten.length ? colors.ink : colors.muted
   const add = () => navigate({ kind: 'plan', date })
   return <View style={{ ...styles.rule, flexDirection: 'row', gap: 4, paddingVertical: 6 }}>
@@ -70,11 +74,13 @@ function Day({ record, date, navigate, log }: {
         <Text style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 28, fontWeight: '700', color }}>{dayNumber(date)}</Text>
       </View>
     </View>
-    <View style={[styles.grow, { justifyContent: 'center' }]}>
+    <View style={empty ? undefined : [styles.grow, { justifyContent: 'center' }]}>
       {meals.map(meal => {
         const entries = record.food.filter(f => f.plannedMealId === meal.id)
         const recipe = recipeOf(record, meal)
-        const facts = entries.length ? calories(entries) || 'Eaten · calories not set'
+        const here = entries.filter(f => f.eatenAt.slice(0, 10) === date)
+        const facts = here.length ? calories(here) || 'Eaten · calories not set'
+          : entries.length ? 'Eaten ' + dateText(entries[0].eatenAt.slice(0, 10))
           : [meal.servings === 0 && 'Leftovers', nutritionText({ kcal: recipe?.perServing?.kcal })].filter(Boolean).join(' · ')
         return <Line key={meal.id} title={meal.name} done={entries.length > 0} suggested={meal.proposed}
           detail={[meal.proposed && 'Suggested', meal.slot && meal.slot[0].toUpperCase() + meal.slot.slice(1), facts].filter(Boolean).join(' · ')}
@@ -84,12 +90,10 @@ function Day({ record, date, navigate, log }: {
       {extras.map(entry => <Line key={entry.id} title={entry.name} done
         detail={entry.eatenAt.slice(11, 16) + ' · ' + (calories([entry]) || 'Calories not set')}
         open={() => navigate({ kind: 'log', id: entry.id, date })} />)}
-      {!meals.length && !extras.length && <Tap label={'Plan a meal on ' + dateText(date)} onPress={add}
-        style={{ minHeight: 49, justifyContent: 'center', paddingLeft: 9 }}>
-        <Text style={styles.detail}>{today ? 'Nothing planned today' : ''}</Text>
-      </Tap>}
     </View>
-    <Tap label={'Plan a meal on ' + dateText(date)} style={{ ...styles.touch, height: 49 }} onPress={add}>
+    {empty && <Text style={[styles.detail, { alignSelf: 'center' }]}>{today ? 'Nothing planned today' : ''}</Text>}
+    <Tap label={'Plan a meal on ' + dateText(date)} onPress={add}
+      style={{ ...styles.touch, height: 49, ...(empty && { flexGrow: 1, alignItems: 'flex-end', paddingRight: 10 }) }}>
       <Icon name="plus" color={today ? colors.ink : colors.muted} size={20} />
     </Tap>
   </View>
@@ -99,13 +103,14 @@ function Today({ record, navigate }: { record: FitnessRecord; navigate: Navigate
   const entries = dayFood(record, ymd())
   const { sum, known } = total(entries, 'kcal')
   const missing = entries.length - known
+  const partial = (['proteinG', 'carbsG', 'fatG'] as const).some(key => ![0, entries.length].includes(total(entries, key).known))
   const macros = nutritionText(Object.fromEntries((['proteinG', 'carbsG', 'fatG'] as const).flatMap(key => {
     const value = total(entries, key)
     return value.known ? [[key, Math.round(value.sum)]] : []
   })))
   return <View style={[styles.rule, { paddingVertical: 14, gap: 12 }]}>
-    <View style={styles.spread}>
-      <View style={styles.grow}>
+    <View style={[styles.spread, { flexWrap: 'wrap' }]}>
+      <View style={{ flexGrow: 1 }}>
         <Text style={styles.label}>Logged today</Text>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
           <Text style={[styles.title, { fontSize: 54, lineHeight: 58, fontVariant: ['tabular-nums'] }]}>
@@ -117,7 +122,7 @@ function Today({ record, navigate }: { record: FitnessRecord; navigate: Navigate
       <Action title="Log food" icon="plus" onPress={() => navigate({ kind: 'log', date: ymd() })} />
     </View>
     {(!!macros || missing > 0) && <View>
-      {!!macros && <Text style={styles.detail}>{macros}</Text>}
+      {!!macros && <Text style={styles.detail}>{partial && 'At least '}{macros}</Text>}
       {missing > 0 && <Text style={styles.detail}>{missing === 1 ? '1 item without calories' : missing + ' items without calories'}</Text>}
     </View>}
   </View>
@@ -136,17 +141,11 @@ function Shortcut({ icon, title, detail, onPress }: {
   </Tap>
 }
 
-function Week({ record, save, navigate, connect, date, select }: FoodProps & { date: string; select: (date: string) => void }) {
+function Week({ record, save, navigate, connect, date, select, offerUndo }: FoodProps & { date: string }) {
   const desktop = useDesktop()
-  const [undo, setUndo] = useState<FoodEntry>()
-  useEffect(() => {
-    if (!undo) return
-    const timeout = setTimeout(() => setUndo(undefined), 6000)
-    return () => clearTimeout(timeout)
-  }, [undo])
   const start = monday(date)
   const end = shift(start, 6)
-  const short = (value: string) => dateText(value, { day: 'numeric', month: 'short' })
+  const short = (value: string) => dateText(value, { day: 'numeric', month: 'short' }).replace(' ', '\u00a0')
   const current = start === monday(ymd())
   const list = shoppingList(record, start)
   const left = list.filter(line => !line.done).length
@@ -154,7 +153,7 @@ function Week({ record, save, navigate, connect, date, select }: FoodProps & { d
   const log = (meal: Meal) => {
     const entry = logged(record, meal)
     save({ ...record, food: [...record.food, entry] })
-    setUndo(entry)
+    offerUndo({ text: 'Logged ' + entry.name, entry, restore: current => ({ ...current, food: current.food.filter(f => f.id !== entry.id) }) })
   }
   const heading = <View style={{ ...styles.spread, paddingVertical: 10, borderBottomWidth: 1, borderColor: colors.ink }}>
     <Text accessibilityRole="header" style={[styles.title, styles.grow, desktop ? styles.desktopTitle : { fontSize: 39, lineHeight: 42 }]}>
@@ -188,32 +187,30 @@ function Week({ record, save, navigate, connect, date, select }: FoodProps & { d
       <Icon name="link" size={17} /><Text style={styles.strong}>Connect ChatGPT or Claude</Text>
     </Tap>
   </View>
-  return <View style={styles.grow}>
-    <ScrollView contentContainerStyle={desktop ? styles.desktopPage : { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 22 }}>
-      {desktop ? <>
-        {heading}
-        <View style={styles.columns}>
-          <View style={styles.grow}>{review}{agenda}</View>
-          <View style={styles.aside}><View><Today record={record} navigate={navigate} />{shortcuts}</View>{intro}</View>
-        </View>
-      </> : <><Today record={record} navigate={navigate} />{shortcuts}{heading}{review}{agenda}{intro}</>}
-    </ScrollView>
-    {undo && <View style={{ backgroundColor: colors.ink, paddingHorizontal: 20 }}>
-      <View style={[styles.spread, { minHeight: 56 }]}>
-        <Text accessibilityRole="alert" numberOfLines={1} style={[styles.strong, styles.grow, { color: colors.bg }]}>Logged {undo.name}</Text>
-        <Tap label="Edit entry" onPress={() => navigate({ kind: 'log', id: undo.id, date })} style={styles.touch}>
-          <Text style={[styles.strong, { color: colors.bg }]}>Edit</Text>
-        </Tap>
-        <Tap label="Undo" onPress={() => {
-          save({ ...record, food: record.food.filter(f => f.id !== undo.id) })
-          setUndo(undefined)
-        }} style={styles.touch}><Text style={[styles.strong, { color: colors.bg }]}>Undo</Text></Tap>
+  return <ScrollView contentContainerStyle={desktop ? styles.desktopPage : { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 22 }}>
+    {desktop ? <>
+      {heading}
+      <View style={styles.columns}>
+        <View style={styles.grow}>{review}{agenda}</View>
+        <View style={styles.aside}><View><Today record={record} navigate={navigate} />{shortcuts}</View>{intro}</View>
       </View>
-    </View>}
+    </> : <><Today record={record} navigate={navigate} />{shortcuts}{heading}{review}{agenda}{intro}</>}
+  </ScrollView>
+}
+
+function UndoBar({ undo, edit, restore }: { undo: Undo; edit: (entry: FoodEntry) => void; restore: () => void }) {
+  return <View style={{ backgroundColor: colors.ink, paddingHorizontal: 20 }}>
+    <View style={[styles.spread, { minHeight: 56 }]}>
+      <Text accessibilityRole="alert" numberOfLines={1} style={[styles.strong, styles.grow, { color: colors.bg }]}>{undo.text}</Text>
+      {undo.entry && <Tap label="Edit entry" onPress={() => edit(undo.entry!)} style={styles.touch}>
+        <Text style={[styles.strong, { color: colors.bg }]}>Edit</Text>
+      </Tap>}
+      <Tap label="Undo" onPress={restore} style={styles.touch}><Text style={[styles.strong, { color: colors.bg }]}>Undo</Text></Tap>
+    </View>
   </View>
 }
 
-export default function Food({ page, ...props }: FoodProps & { page?: FoodPage; date: string; select: (date: string) => void }) {
+function Content({ page, ...props }: FoodProps & { page?: FoodPage; date: string }) {
   switch (page?.kind) {
     case 'meal': return <MealPage {...props} id={page.id} />
     case 'plan': return <PlanMeal {...props} page={page} />
@@ -226,4 +223,20 @@ export default function Food({ page, ...props }: FoodProps & { page?: FoodPage; 
     case 'log': return <LogFood {...props} page={page} />
     default: return <Week {...props} />
   }
+}
+
+export default function Food(props: Omit<FoodProps, 'offerUndo'> & { page?: FoodPage; date: string }) {
+  const [undo, offerUndo] = useState<Undo>()
+  useEffect(() => {
+    if (!undo) return
+    const timeout = setTimeout(() => offerUndo(undefined), 6000)
+    return () => clearTimeout(timeout)
+  }, [undo])
+  return <View style={styles.grow}>
+    <Content {...props} offerUndo={offerUndo} />
+    {undo && <UndoBar undo={undo} edit={entry => props.navigate({ kind: 'log', id: entry.id, date: props.date })} restore={() => {
+      props.save(undo.restore(props.record))
+      offerUndo(undefined)
+    }} />}
+  </View>
 }

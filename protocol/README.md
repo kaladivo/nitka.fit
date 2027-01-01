@@ -77,7 +77,7 @@ The shopping list for a week is worked out from the record. Only the person's ow
 
 1. Take every planned meal from that Monday through Sunday that has an available recipe. Skip proposed meals and leftovers.
 2. Multiply each ingredient amount by the servings to cook, divided by the recipe's servings.
-3. Add up ingredients that share the same name and unit, which means the same [shopping item ID](#shopping-item-ids) for that week. Names match in lower case. Convert `kg` to `g` and `l` to `ml`. No other units convert, so 200 g of onion and 2 onions stay on separate lines. An ingredient without an amount stays on the list without one.
+3. Add up ingredients that share the same name and unit, which means the same [shopping item ID](#shopping-item-ids) for that week. An ingredient with neither an amount nor a unit joins a measured line with its name, and the line then shows a minimum. Names match in lower case. Convert `kg` to `g` and `l` to `ml`. No other units convert, so 200 g of onion and 2 onions stay on separate lines. An ingredient without an amount stays on the list without one.
 4. Apply the week's shopping items to the lines with the same name and unit.
 
 When showing the list, name accepted meals without an available recipe so the reader knows the list may be incomplete. Assistant views also list unaccepted proposals.

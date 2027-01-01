@@ -2,18 +2,18 @@ import { portion } from '../../../shared/food'
 import type { FitnessRecord, FoodEntry, Meal, Nutrition } from '../../../shared/types'
 import { id, timestamp, ymd } from '../record'
 
-export type FoodPage = { kind: 'meal'; id: string } | { kind: 'plan'; id?: string; date: string; recipeId?: string }
+export type FoodPage = { kind: 'meal'; id: string } | { kind: 'plan'; id?: string; date: string; recipeId?: string; servings?: number }
   | { kind: 'recipes' } | { kind: 'recipe'; id: string } | { kind: 'edit-recipe'; id?: string }
   | { kind: 'shopping'; date: string } | { kind: 'suggestions' }
-  | { kind: 'cook'; recipeId: string; mealId?: string }
+  | { kind: 'cook'; recipeId: string; mealId?: string; servings?: number }
   | { kind: 'log'; id?: string; mealId?: string; recipeId?: string; date: string }
 export type Navigate = (page?: FoodPage, mode?: 'replace' | 'finish') => void
 
 const hours: Record<string, string> = { breakfast: '08:00', lunch: '12:30', dinner: '19:00', snack: '16:00' }
 
-/** Logging today means now. An earlier day gets the meal's usual hour, in this device's time zone. */
+/** Logging today, or a meal eaten ahead of its day, means now. An earlier day gets the meal's usual hour, in this device's time zone. */
 export function eatenAt(date: string, slot = '') {
-  return date === ymd() ? timestamp() : timestamp(new Date(date + 'T' + (hours[slot.toLowerCase()] ?? '12:00')))
+  return date >= ymd() ? timestamp() : timestamp(new Date(date + 'T' + (hours[slot.toLowerCase()] ?? '12:00')))
 }
 
 export const recipeOf = (record: FitnessRecord, item: { recipeId?: string }) => record.recipes.find(r => r.id === item.recipeId)

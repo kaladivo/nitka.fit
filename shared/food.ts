@@ -43,10 +43,19 @@ export type ShoppingLine = {
   partial: boolean
 }
 
+const loose = ({ amount, unit }: Ingredient) => !amount && !unit
+
+/** The line an ingredient belongs to. Without an amount or unit it joins any line with its name. */
+export function findLine(lines: ShoppingLine[], weekStart: string, ingredient: Ingredient) {
+  const id = shoppingId(weekStart, ingredient.name, ingredient.unit)
+  return lines.find(line => line.id === id) ?? (loose(ingredient) ? lines.find(line => line.id.startsWith(id + '--')) : undefined)
+}
+
 export function shoppingList(record: FitnessRecord, weekStart: string): ShoppingLine[] {
   const recipes = new Map(record.recipes.map(r => [r.id, r]))
   const lines = new Map<string, ShoppingLine>()
   const unspecified = new Set<ShoppingLine>()
+  const wanted: { ingredient: Ingredient; meal: Meal; factor: number }[] = []
   function line(name: string, unit?: string) {
     const id = shoppingId(weekStart, name, unit)
     const current = lines.get(id) ?? { id, name, unit: base(1, unit).unit, meals: [], need: 0, remaining: 0, done: false, partial: false }
@@ -56,13 +65,17 @@ export function shoppingList(record: FitnessRecord, weekStart: string): Shopping
   for (const meal of record.meals) {
     const recipe = meal.recipeId && recipes.get(meal.recipeId)
     if (!recipe || meal.proposed || meal.servings === 0 || monday(meal.date) !== weekStart) continue
-    for (const { name, unit, amount, aisle } of recipe.ingredients) {
-      const entry = line(name, unit)
-      if (amount) entry.need += base(amount, unit).amount * (meal.servings ?? recipe.servings) / recipe.servings
-      else unspecified.add(entry)
-      entry.aisle ??= aisle
-      if (!entry.meals.includes(meal.name)) entry.meals.push(meal.name)
-    }
+    for (const ingredient of recipe.ingredients) wanted.push({ ingredient, meal, factor: (meal.servings ?? recipe.servings) / recipe.servings })
+  }
+  // Measured ingredients first, so "salt" can join "2 tsp salt" whichever recipe comes first.
+  wanted.sort((a, b) => Number(loose(a.ingredient)) - Number(loose(b.ingredient)))
+  for (const { ingredient, meal, factor } of wanted) {
+    const { name, unit, amount, aisle } = ingredient
+    const entry = findLine([...lines.values()], weekStart, ingredient) ?? line(name, unit)
+    if (amount) entry.need += base(amount, unit).amount * factor
+    else unspecified.add(entry)
+    entry.aisle ??= aisle
+    if (!entry.meals.includes(meal.name)) entry.meals.push(meal.name)
   }
   for (const item of record.shopping) {
     if (item.weekStart !== weekStart) continue
@@ -77,7 +90,7 @@ export function shoppingList(record: FitnessRecord, weekStart: string): Shopping
     entry.need = round(entry.need)
     entry.partial = entry.need > 0 && unspecified.has(entry)
     entry.remaining = typeof got === 'number' ? Math.max(0, round(entry.need - base(got, entry.item?.unit).amount)) : entry.need
-    entry.done = got === true || got !== undefined && !entry.remaining && !entry.partial
+    entry.done = got === true || got !== undefined && !entry.remaining
   }
   return [...lines.values()].sort((a, b) => a.name.localeCompare(b.name))
 }

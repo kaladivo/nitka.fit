@@ -7,7 +7,8 @@ import { dateText, id, upsert } from '../record'
 import { Action, colors, Field, Icon, Page, Row, styles, Tap } from '../ui'
 import type { FoodProps } from './Food'
 import { accept, recipeOf, suggestions, type FoodPage } from './model'
-import { Chips, RecipeBody, RecipeFacts, Stepper } from './parts'
+import { isCooking } from './cooking'
+import { Chips, RecipeBody, RecipeFacts, ServingsToCook } from './parts'
 import { nutritionText } from './text'
 
 const slotOptions = slots.map(slot => [slot, slot[0].toUpperCase() + slot.slice(1)] as const)
@@ -19,58 +20,68 @@ export function Gone({ close }: { close: () => void }) {
   return <Page title="Not found" onBack={close}><Text style={styles.detail}>This is no longer in your record.</Text></Page>
 }
 
-export function MealPage({ record, save, navigate, id }: FoodProps & { id: string }) {
+export function MealPage({ record, save, navigate, offerUndo, id }: FoodProps & { id: string }) {
   const meal = record.meals.find(m => m.id === id)
   const close = () => navigate()
   if (!meal) return <Gone close={close} />
   const recipe = recipeOf(record, meal)
   const servings = meal.servings ?? recipe?.servings ?? 1
-  const eaten = record.food.find(f => f.plannedMealId === meal.id)
+  const leftovers = servings === 0
+  const eaten = record.food.filter(f => f.plannedMealId === meal.id)
   const remove = () => {
     save({ ...record, meals: record.meals.filter(m => m.id !== meal.id) })
+    offerUndo({ text: 'Removed ' + meal.name, restore: current => ({ ...current, meals: upsert(current.meals, meal) }) })
     close()
   }
-  const log = <Action title={eaten ? 'Edit what you ate' : 'Log as eaten'} icon={eaten ? 'edit-2' : 'check'}
-    tone={recipe && !eaten ? 'outline' : 'accent'}
-    onPress={() => navigate(eaten ? { kind: 'log', id: eaten.id, date: meal.date } : { kind: 'log', mealId: meal.id, date: meal.date })} />
+  const cook = recipe && !leftovers && !eaten.length
   const footer = meal.proposed ? <>
     <Action title="Add to plan" icon="check" onPress={() => { save({ ...record, meals: accept(record.meals, [meal]) }); close() }} />
     <Action title="Decline" tone="outline" onPress={remove} />
   </> : <>
-    {recipe && !eaten && <Action title="Start cooking" icon="play" onPress={() => navigate({ kind: 'cook', recipeId: recipe.id, mealId: meal.id })} />}
-    {log}
+    {cook && <Action title={isCooking(meal.id) ? 'Continue cooking' : 'Start cooking'} icon="play"
+      onPress={() => navigate({ kind: 'cook', recipeId: recipe.id, mealId: meal.id })} />}
+    <Action title={eaten.length ? 'Log another portion' : 'Log as eaten'} icon={eaten.length ? 'plus' : 'check'}
+      tone={cook || eaten.length ? 'outline' : 'accent'} onPress={() => navigate({ kind: 'log', mealId: meal.id, date: meal.date })} />
   </>
   return <Page title={meal.name} label={[dateText(meal.date), meal.slot].filter(Boolean).join(' · ')} onBack={close} footer={footer}>
     {meal.proposed && <Text style={styles.strong}>Suggested. It stays off your shopping list until you add it.</Text>}
     {!!meal.notes && <Text style={styles.body}>{meal.notes}</Text>}
+    {eaten.length > 0 && <View>
+      <Text style={styles.label}>Eaten</Text>
+      {eaten.map(entry => <Row key={entry.id} title={nutritionText({ kcal: entry.kcal }) || 'Calories not set'}
+        detail={dateText(entry.eatenAt.slice(0, 10)) + ' · ' + entry.eatenAt.slice(11, 16)}
+        onPress={() => navigate({ kind: 'log', id: entry.id, date: meal.date })} />)}
+    </View>}
     {recipe ? <>
-      <RecipeFacts recipe={recipe} />
-      <Stepper label={servings === 1 ? 'Serving to cook' : 'Servings to cook'} zero="Leftovers, nothing to cook or buy" min={0} value={servings}
-        change={value => save({ ...record, meals: upsert(record.meals, { ...meal, servings: value }) })} />
-      <RecipeBody recipe={recipe} factor={(servings || recipe.servings) / recipe.servings} />
-    </> : <Text style={styles.detail}>{meal.recipeId ? 'Linked recipe was deleted. Edit the meal to link another.' : 'No recipe linked. Add one to get ingredients on your shopping list.'}</Text>}
+      <RecipeFacts recipe={leftovers ? { ...recipe, minutes: undefined } : recipe} />
+      <ServingsToCook value={servings} change={value => save({ ...record, meals: upsert(record.meals, { ...meal, servings: value }) })} />
+      {!leftovers && <RecipeBody recipe={recipe} factor={servings / recipe.servings} />}
+    </> : <Text style={styles.detail}>{meal.recipeId ? 'Linked recipe was deleted.' : 'No recipe linked.'} Choose one to get its ingredients on your shopping list.</Text>}
     <View>
+      {!recipe && <Row title="Choose a recipe" icon="book" onPress={() => navigate({ kind: 'plan', id: meal.id, date: meal.date })} />}
+      {recipe && leftovers && <Row title="View recipe" icon="book" onPress={() => navigate({ kind: 'recipe', id: recipe.id })} />}
       <Row title="Edit or move" icon="edit-2" onPress={() => navigate({ kind: 'plan', id: meal.id, date: meal.date })} />
       {!meal.proposed && <Row title="Remove from plan" icon="trash-2" onPress={remove} />}
     </View>
   </Page>
 }
 
-export function PlanMeal({ record, save, navigate, page }: FoodProps & { page: Extract<FoodPage, { kind: 'plan' }> }) {
+export function PlanMeal({ record, save, navigate, select, page }: FoodProps & { page: Extract<FoodPage, { kind: 'plan' }> }) {
   const initial = record.meals.find(m => m.id === page.id)
   const [recipeId, setRecipeId] = useState(initial?.recipeId ?? page.recipeId)
   const recipe = recipeOf(record, { recipeId })
   const [name, setName] = useState(initial?.name ?? recipe?.name ?? '')
   const [date, setDate] = useState(initial?.date ?? page.date)
   const [slot, setSlot] = useState(initial ? initial.slot : 'dinner')
-  const [servings, setServings] = useState(initial?.servings ?? recipe?.servings ?? 2)
-  const query = name.trim().toLowerCase()
+  const [servings, setServings] = useState(initial?.servings ?? page.servings ?? recipe?.servings ?? 2)
+  const query = name === initial?.name ? '' : name.trim().toLowerCase()
   const matches = recipe ? [] : record.recipes.filter(r => r.name.toLowerCase().includes(query))
     .sort((a, b) => a.name.localeCompare(b.name)).slice(0, query ? 5 : 8)
   const validDate = /^\d{4}-\d\d-\d\d$/.test(date)
   function submit() {
     const meal: Meal = { ...initial ?? { version: 1, id: id() }, date, slot, name: name.trim(), recipeId, servings: recipe ? servings : undefined }
     save({ ...record, meals: upsert(record.meals, meal) })
+    select(date)
     if (initial) navigate()
     else navigate(undefined, 'finish')
   }
@@ -90,15 +101,18 @@ export function PlanMeal({ record, save, navigate, page }: FoodProps & { page: E
           setServings(item.servings)
         }} />)}
       </View>}
+      {initial && !record.recipes.length && <Row title="New recipe" icon="plus" onPress={() => navigate({ kind: 'edit-recipe' })} />}
     </View>
     <Chips options={slotOptions} value={slot} change={value => setSlot(slot === value ? undefined : value)} />
-    {recipe && <Stepper label={servings === 1 ? 'Serving to cook' : 'Servings to cook'} zero="Leftovers, nothing to cook or buy" min={0}
-      value={servings} change={setServings} />}
+    {recipe && <View style={{ gap: 8 }}>
+      <ServingsToCook value={servings} change={setServings} />
+      {servings > 0 && <Text style={styles.detail}>Eating leftovers? Set this to 0.</Text>}
+    </View>}
     <DateField value={date} onChange={setDate} />
   </Page>
 }
 
-export function Suggestions({ record, save, navigate }: FoodProps) {
+export function Suggestions({ record, save, navigate, offerUndo }: FoodProps) {
   const meals = suggestions(record).sort(byMealTime)
   const close = () => navigate()
   function take(accepted: Meal[]) {
@@ -107,6 +121,7 @@ export function Suggestions({ record, save, navigate }: FoodProps) {
   }
   function decline(meal: Meal) {
     save({ ...record, meals: record.meals.filter(m => m.id !== meal.id) })
+    offerUndo({ text: 'Declined ' + meal.name, restore: current => ({ ...current, meals: upsert(current.meals, meal) }) })
     if (meals.length === 1) close()
   }
   if (!meals.length) return <Page title="Meal suggestions" onBack={close}>

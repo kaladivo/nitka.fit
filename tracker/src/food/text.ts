@@ -5,14 +5,16 @@ const units = ['g', 'kg', 'ml', 'l', 'tsp', 'tbsp', 'cup', 'cups', 'oz', 'lb', '
   'can', 'cans', 'tin', 'tins', 'pack', 'packs', 'head', 'bunch', 'pinch', 'handful']
 const fractions: Record<string, number> = { '¼': 0.25, '⅓': 1 / 3, '½': 0.5, '⅔': 2 / 3, '¾': 0.75 }
 
+/** Reads "1,250", "12,5" and "650 kcal" the way people type them. */
 export function number(text: string) {
-  const value = text.trim() ? Number(text.trim().replace(',', '.')) : NaN
+  const [, digits] = /^([\d.,]+)\s*(?:kcal|cal|g|min)?$/i.exec(text.trim()) ?? []
+  const value = digits ? Number(/^\d{1,3}(,\d{3})+$/.test(digits) ? digits.replaceAll(',', '') : digits.replace(',', '.')) : NaN
   return Number.isFinite(value) && value >= 0 ? value : undefined
 }
 
 function amount(text: string) {
-  const [, whole, fraction, top, bottom] = /^(\d*(?:[.,]\d+)?)\s*([¼⅓½⅔¾])?$|^(\d+)\/(\d+)$/.exec(text) ?? []
-  if (bottom) return Number(top) / Number(bottom) || undefined
+  const [, whole, fraction, ones, top, bottom] = /^(\d*(?:[.,]\d+)?)\s*([¼⅓½⅔¾])?$|^(?:(\d+)\s+)?(\d+)\/(\d+)$/.exec(text) ?? []
+  if (bottom) return Number(ones ?? 0) + Number(top) / Number(bottom) || undefined
   return (number(whole ?? '') ?? 0) + (fractions[fraction] ?? 0) || undefined
 }
 
@@ -20,12 +22,14 @@ export function ingredientLine({ name, amount, unit, notes }: Ingredient) {
   return [amount !== undefined && amountText(amount, unit), name].filter(Boolean).join(' ') + (notes ? ', ' + notes : '')
 }
 
-function ingredient(line: string): Ingredient {
-  const [, quantity, rest] = /^([\d.,/]*\s?[¼⅓½⅔¾]|[\d.,/]+)\s*(.+)$/.exec(line) ?? []
-  const value = quantity && amount(quantity.trim())
+/** "2-3 carrots" and "100g/4oz butter" have no single amount, so they stay as typed. */
+export function ingredient(line: string): Ingredient {
+  const [, quantity, rest] = /^(\d+\s+\d+\/\d+|[\d.,/]*\s?[¼⅓½⅔¾]|[\d.,/]+)\s*(.+)$/.exec(line) ?? []
+  const value = quantity && !/^[-–]|^[a-z]*\//i.test(rest) && amount(quantity.trim())
   const [text, ...notes] = (value ? rest : line).split(/,\s+/)
   const [first, ...words] = text.split(/\s+/)
-  const unit = value && words.length && units.includes(first.toLowerCase()) ? first : undefined
+  const short = first.replace(/\.$/, '')
+  const unit = value && words.length && units.includes(short.toLowerCase()) ? short : undefined
   return {
     name: unit ? words.join(' ') : text, ...(value && { amount: value }), ...(unit && { unit }),
     ...(notes.length && { notes: notes.join(', ') }),
@@ -47,10 +51,18 @@ export function parseIngredients(text: string, previous: Ingredient[] = []): Ing
   })
 }
 
-const duration = /(\d+)\s*(seconds?|secs?|s|minutes?|mins?|hours?|hrs?|h)\b/i
-function timer(text: string) {
-  const [, count, unit] = duration.exec(text) ?? []
-  return count ? Number(count) * (/^s/i.test(unit) ? 1 : /^m/i.test(unit) ? 60 : 3600) || undefined : undefined
+const count = '(\\d+\\s+\\d+/\\d+|\\d+/\\d+|\\d*(?:[.,]\\d+)?[¼⅓½⅔¾]|\\d+(?:[.,]\\d+)?)'
+const duration = new RegExp(count + '\\s*(s|secs?|seconds?|m|mins?|minutes?|h|hrs?|hours?)\\b(?:\\s*(?:and\\s+)?(\\d+)\\s*(s|secs?|seconds?|m|mins?|minutes?)\\b)?', 'i')
+const inSeconds = (count = '', unit = '') => (amount(count) ?? 0) * (/^s/i.test(unit) ? 1 : /^m/i.test(unit) ? 60 : 3600)
+export function timer(text: string) {
+  const [, first, unit, second, smaller] = duration.exec(text) ?? []
+  return Math.round(inSeconds(first, unit) + (second ? inSeconds(second, smaller) : 0)) || undefined
+}
+
+/** "8:30", "0830" and "8.30" all mean 08:30. */
+export function clockTime(text: string) {
+  const [, hours, minutes] = /^(\d{1,2})[:.]?(\d\d)$/.exec(text.trim()) ?? []
+  return hours && Number(hours) < 24 && Number(minutes) < 60 ? hours.padStart(2, '0') + ':' + minutes : undefined
 }
 
 export function stepLine({ text, timerSeconds }: Recipe['steps'][number]) {
@@ -76,7 +88,13 @@ const words = (text: string) => text.toLowerCase().split(/[\s.,;:!?()/-]+/).map(
 /** Ingredients a step mentions, so their amounts can sit next to it. */
 export function mentioned(text: string, ingredients: Ingredient[]) {
   const said = new Set(words(text))
-  return ingredients.filter(({ name }) => words(name).some(word => said.has(word)))
+  const named = ingredients.filter(({ name }) => words(name).some(word => said.has(word)))
+  // "Fry the chicken" means the chicken, not the chicken stock.
+  const exact = new Set(named.map(({ name }) => words(name)).filter(name => name.every(word => said.has(word))).flat())
+  return named.filter(({ name }) => {
+    const matched = words(name).filter(word => said.has(word))
+    return matched.length === words(name).length || matched.some(word => !exact.has(word))
+  })
 }
 
 const labels = { kcal: '\u00a0kcal', proteinG: '\u00a0g protein', carbsG: '\u00a0g carbs', fatG: '\u00a0g fat' }

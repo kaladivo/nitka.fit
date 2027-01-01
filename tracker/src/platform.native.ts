@@ -107,6 +107,6 @@ export function stayAwake() {
   return () => { void deactivateKeepAwake('food').catch(() => {}) }
 }
 export const chime = () => ({
-  ring: () => { void native?.playCue('rest', false).catch(() => console.warn('Timer sound unavailable.')) },
+  ring: () => { void native?.playCue('bell', true).catch(() => console.warn('Timer sound unavailable.')) },
   stop: () => {},
 })

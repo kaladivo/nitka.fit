@@ -123,8 +123,9 @@ export function getShoppingList(record: FitnessRecord, q: z.infer<typeof shoppin
       return '- ' + [label(name), 'need ' + (need ? quantity(need) + (partial ? ' plus an unspecified amount' : '') : 'unspecified' + (unit ? ` (${label(unit)})` : '')),
         item?.extra && (item.extra === true ? 'extra wanted' : 'of which extra ' + quantity(item.extra, item.unit)),
         item?.got && 'got ' + (item.got === true ? 'all' : quantity(item.got, item.unit)),
-        done ? 'done' : remaining ? 'remaining ' + quantity(remaining) + (partial ? ' plus an unspecified amount' : '')
-          : partial && 'remaining unspecified', meals.length && 'for ' + meals.map(label).join(', '),
+        done ? 'done' + (partial && item?.got !== true ? ' for the known amount' : '')
+          : remaining && 'remaining ' + quantity(remaining) + (partial ? ' plus an unspecified amount' : ''),
+        meals.length && 'for ' + meals.map(label).join(', '),
       ].filter(Boolean).join(' · ')
     }).join('\n'))
   }
