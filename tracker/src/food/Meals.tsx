@@ -11,8 +11,9 @@ import { Chips, RecipeBody, RecipeFacts, Stepper } from './parts'
 import { nutritionText } from './text'
 
 const slotOptions = slots.map(slot => [slot, slot[0].toUpperCase() + slot.slice(1)] as const)
-const facts = (recipe?: Recipe) => recipe && [recipe.minutes && recipe.minutes + ' min', nutritionText({ kcal: recipe.perServing?.kcal })]
-  .filter(Boolean).join(' · ')
+const facts = (recipe?: Recipe, leftovers = false) => [
+  leftovers ? 'Leftovers' : recipe?.minutes && recipe.minutes + ' min', nutritionText({ kcal: recipe?.perServing?.kcal }),
+].filter(Boolean).join(' · ')
 
 export function Gone({ close }: { close: () => void }) {
   return <Page title="Not found" onBack={close}><Text style={styles.detail}>This is no longer in your record.</Text></Page>
@@ -44,7 +45,7 @@ export function MealPage({ record, save, navigate, id }: FoodProps & { id: strin
     {!!meal.notes && <Text style={styles.body}>{meal.notes}</Text>}
     {recipe ? <>
       <RecipeFacts recipe={recipe} />
-      <Stepper label={servings === 1 ? 'serving to cook' : 'servings to cook'} zero="Leftovers, nothing to cook or buy" min={0} value={servings}
+      <Stepper label={servings === 1 ? 'Serving to cook' : 'Servings to cook'} zero="Leftovers, nothing to cook or buy" min={0} value={servings}
         change={value => save({ ...record, meals: upsert(record.meals, { ...meal, servings: value }) })} />
       <RecipeBody recipe={recipe} factor={(servings || recipe.servings) / recipe.servings} />
     </> : <Text style={styles.detail}>No recipe linked. Add one to get ingredients on your shopping list.</Text>}
@@ -91,7 +92,7 @@ export function PlanMeal({ record, save, navigate, page }: FoodProps & { page: E
       </View>}
     </View>
     <Chips options={slotOptions} value={slot} change={value => setSlot(slot === value ? undefined : value)} />
-    {recipe && <Stepper label={servings === 1 ? 'serving to cook' : 'servings to cook'} zero="Leftovers, nothing to cook or buy" min={0}
+    {recipe && <Stepper label={servings === 1 ? 'Serving to cook' : 'Servings to cook'} zero="Leftovers, nothing to cook or buy" min={0}
       value={servings} change={setServings} />}
     <DateField value={date} onChange={setDate} />
   </Page>
@@ -120,7 +121,7 @@ export function Suggestions({ record, save, navigate }: FoodProps) {
         <Tap label={meal.name} onPress={() => navigate({ kind: 'meal', id: meal.id })}
           style={{ ...styles.grow, minHeight: 64, justifyContent: 'center', paddingVertical: 10 }}>
           <Text style={styles.strong}>{meal.name}</Text>
-          <Text style={styles.detail}>{[meal.slot && meal.slot[0].toUpperCase() + meal.slot.slice(1), facts(recipeOf(record, meal))].filter(Boolean).join(' · ')}</Text>
+          <Text style={styles.detail}>{[meal.slot && meal.slot[0].toUpperCase() + meal.slot.slice(1), facts(recipeOf(record, meal), meal.servings === 0)].filter(Boolean).join(' · ')}</Text>
         </Tap>
         <Tap label={'Decline ' + meal.name} onPress={() => decline(meal)} style={{ ...styles.touch, width: 48, height: 48 }}>
           <Icon name="x" color={colors.muted} />

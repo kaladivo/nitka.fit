@@ -79,7 +79,7 @@ export function mentioned(text: string, ingredients: Ingredient[]) {
   return ingredients.filter(({ name }) => words(name).some(word => said.has(word)))
 }
 
-const labels = { kcal: ' kcal', proteinG: ' g protein', carbsG: ' g carbs', fatG: ' g fat' }
+const labels = { kcal: '\u00a0kcal', proteinG: '\u00a0g protein', carbsG: '\u00a0g carbs', fatG: '\u00a0g fat' }
 export function nutritionText(values: Nutrition = {}) {
   return nutrients.filter(key => values[key] !== undefined).map(key => values[key]!.toLocaleString('en') + labels[key]).join(' · ')
 }

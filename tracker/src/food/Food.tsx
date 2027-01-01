@@ -24,7 +24,7 @@ const dayNumber = (date: string) => Number(date.slice(-2))
 
 function calories(entries: FoodEntry[]) {
   const { sum, known } = total(entries, 'kcal')
-  return known ? sum.toLocaleString('en') + (known < entries.length ? '+' : '') + ' kcal' : ''
+  return known ? sum.toLocaleString('en') + (known < entries.length ? '+' : '') + '\u00a0kcal' : ''
 }
 
 function Circle({ done, suggested }: { done?: boolean; suggested?: boolean }) {
@@ -75,7 +75,7 @@ function Day({ record, date, navigate, log }: {
         const entries = record.food.filter(f => f.plannedMealId === meal.id)
         const recipe = recipeOf(record, meal)
         const facts = entries.length ? calories(entries) || 'Eaten · calories not set'
-          : [meal.servings === 0 && 'Leftovers', recipe?.perServing?.kcal && recipe.perServing.kcal + ' kcal'].filter(Boolean).join(' · ')
+          : [meal.servings === 0 && 'Leftovers', nutritionText({ kcal: recipe?.perServing?.kcal })].filter(Boolean).join(' · ')
         return <Line key={meal.id} title={meal.name} done={entries.length > 0} suggested={meal.proposed}
           detail={[meal.proposed && 'Suggested', meal.slot && meal.slot[0].toUpperCase() + meal.slot.slice(1), facts].filter(Boolean).join(' · ')}
           open={() => navigate({ kind: 'meal', id: meal.id })}
@@ -148,7 +148,8 @@ function Week({ record, save, navigate, connect, date, select }: FoodProps & { d
   const end = shift(start, 6)
   const short = (value: string) => dateText(value, { day: 'numeric', month: 'short' })
   const current = start === monday(ymd())
-  const left = shoppingList(record, start).filter(line => !line.done).length
+  const list = shoppingList(record, start)
+  const left = list.filter(line => !line.done).length
   const proposed = suggestions(record).length
   const log = (meal: Meal) => {
     const entry = logged(record, meal)
@@ -165,7 +166,7 @@ function Week({ record, save, navigate, connect, date, select }: FoodProps & { d
     </Tap>)}
   </View>
   const shortcuts = <View style={[styles.row, styles.rule]}>
-    <Shortcut icon="shopping-cart" title="Shopping" detail={left ? left + ' to buy' : 'All done'}
+    <Shortcut icon="shopping-cart" title="Shopping" detail={left ? left + ' to buy' : list.length ? 'All done' : 'Nothing to buy'}
       onPress={() => navigate({ kind: 'shopping', date: start })} />
     <Shortcut icon="book" title="Recipes" detail={record.recipes.length + ' saved'} onPress={() => navigate({ kind: 'recipes' })} />
   </View>

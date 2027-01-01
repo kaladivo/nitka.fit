@@ -44,7 +44,7 @@ export function RecipePage({ record, save, navigate, id }: FoodProps & { id: str
   </>}>
     <RecipeFacts recipe={recipe} />
     {upcoming.length > 0 && <Text style={styles.detail}>Planned for {upcoming.join(', ')}</Text>}
-    <Stepper label={servings === 1 ? 'serving' : 'servings'} value={servings} change={setServings} />
+    <Stepper label={servings === 1 ? 'Serving' : 'Servings'} value={servings} change={setServings} />
     <RecipeBody recipe={recipe} factor={servings / recipe.servings} />
     {confirm ? <View style={{ gap: 12 }}>
       <Text style={styles.body}>Delete this recipe? Planned meals keep their name but lose the ingredients. Logged food stays the same.</Text>
@@ -88,7 +88,7 @@ export function EditRecipe({ record, save, navigate, id }: FoodProps & { id?: st
   return <Page title={initial ? 'Edit recipe' : 'New recipe'} onBack={() => navigate()}
     footer={<Action title="Save recipe" icon="check" disabled={!name.trim()} onPress={submit} />}>
     <Field label="Name" value={name} onChangeText={setName} placeholder="Chicken rice bowl" />
-    <Stepper label={servings === 1 ? 'serving' : 'servings'} value={servings} change={setServings} />
+    <Stepper label={servings === 1 ? 'Serving' : 'Servings'} value={servings} change={setServings} />
     <Field label="Ingredients, one per line" multiline style={{ minHeight: 170 }} value={ingredients} onChangeText={setIngredients}
       placeholder={'400 g chicken breast, diced\n150 g rice\nsalt'} />
     <Field label="Method, one step per line" multiline style={{ minHeight: 170 }} value={steps} onChangeText={setSteps}
